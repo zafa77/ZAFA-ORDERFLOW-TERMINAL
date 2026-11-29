@@ -18,12 +18,51 @@ function analyze(rows,cfg){
  if((cfg.active.stacked||cfg.active.auctions)&&b.flow&&(cfg.observed||b.flowQuality==='verified')){const f=b.flow,fq=b.flowQuality;if(cfg.active.stacked)for(const v of stacks(f,cfg.ratio,cfg.min,cfg.stackCount))emit(b,'stacked',v.side,(v.lo+.5)*cfg.bin,'STACK '+v.count,fq,{lo:v.lo*cfg.bin,hi:(v.hi+1)*cfg.bin});if(cfg.active.auctions&&f.bins.size){let low=Infinity,high=-Infinity;for(const k of f.bins.keys()){low=Math.min(low,k);high=Math.max(high,k)}for(const [k,side,p]of [[low,'buy',b.low],[high,'sell',b.high]]){const r=f.bins.get(k);if((side==='buy'||low!==high)&&r.buy>=cfg.min&&r.sell>=cfg.min&&Math.floor(p/cfg.bin+1e-8)===k)emit(b,'auctions',side,p,'UA',fq)}}}
  if(!eligible){cvd=0;prevLow=prevHigh=null;segment.push({...b,eligible:false,cvd:null});if(segment.length>cfg.lookback+3)segment.shift();continue}
  cvd+=d;const node={...b,eligible,cvd};segment.push(node);
- if(cfg.active.divergence&&segment.length>=3){const [a,p,c]=segment.slice(-3);if(a.eligible&&p.eligible&&c.eligible){if(p.low<a.low&&p.low<c.low){if(prevLow&&p.low<prevLow.low&&p.cvd>prevLow.cvd&&p.time-prevLow.time<=cfg.lookback*step)emit(b,'divergence','buy',b.low,'CVD+',segment.some(x=>x.eligible&&x.quality==='observed')?'observed':p.quality,{pivot:p.time});prevLow=p}if(p.high>a.high&&p.high>c.high){if(prevHigh&&p.high>prevHigh.high&&p.cvd<prevHigh.cvd&&p.time-prevHigh.time<=cfg.lookback*step)emit(b,'divergence','sell',b.high,'CVD−',p.quality,{pivot:p.time});prevHigh=p}}}
+
  if(segment.length>cfg.lookback+3)segment.shift();
- }return out
+ }if(cfg.active.divergence)out.push(...divergence(rows,cfg).signals);return out
 }
 function depth(book,n){if(!book||book.bids.length<n||book.asks.length<n)return null;const bid=sum(book.bids.slice(0,n).map(x=>x[1])),ask=sum(book.asks.slice(0,n).map(x=>x[1]));return {bid,ask,pct:bid+ask?100*(bid-ask)/(bid+ask):null}}
 function changes(a,b){if(!a||!b||a.market!==b.market||b.t<=a.t||b.t-a.t>5000)return null;const out={};for(const side of ['bids','asks']){const x=a[side],y=b[side];if(!x.length||!y.length)return null;const low=Math.max(Math.min(x[0][0],x.at(-1)[0]),Math.min(y[0][0],y.at(-1)[0])),high=Math.min(Math.max(x[0][0],x.at(-1)[0]),Math.max(y[0][0],y.at(-1)[0]));if(low>high)return null;const old=new Map(x),next=new Map(y);let added=0,removed=0;for(const p of new Set([...old.keys(),...next.keys()]))if(p>=low&&p<=high){const d=(next.get(p)||0)-(old.get(p)||0);if(d>0)added+=d;else removed-=d}out[side]={added,removed,low,high}}return out}
 function tape(rows,end,seconds){let n=0,buy=0,sell=0;const start=end-seconds*1000;for(let i=rows.length-1;i>=0;i--){const t=rows[i];if(t.t<start)break;if(t.t>end)continue;n++;if(t.side==='buy')buy+=t.q;else sell+=t.q}return {n,buy,sell,eps:n/seconds,vps:(buy+sell)/seconds,coverage:!!rows.length&&rows[0].t<=start}}
-root.ZafaAdvanced={flow,stacks,analyze,depth,changes,tape};
+
+// CVD is relative to each uninterrupted eligible segment. Price pivots are
+// confirmed by one closed bar to their right. Both CVD samples use the same times.
+function divergence(rows,cfg){
+ const points=[],signals=[],step=cfg.tf*60000;let segment=0,cvd=0,observedCount=0,prev=null,prevLow=null,prevHigh=null,tail=[];
+ function reset(){segment++;cvd=0;observedCount=0;prevLow=prevHigh=null;tail=[]}
+ for(const b of rows){if(b.time+step>cfg.closedBefore)break;
+  if(prev!==null&&b.time-prev!==step)reset();prev=b.time;
+  if(b.empty||![b.time,b.high,b.low,b.delta,b.vol].every(finite)||b.high<b.low||b.vol<0||Math.abs(b.delta)>b.vol+1e-8||(!cfg.observed&&!['exchange','verified'].includes(b.quality))){reset();continue}
+  cvd+=b.delta;if(b.quality==='observed')observedCount++;
+  const p={time:b.time,low:b.low,high:b.high,cvd,segment,quality:b.quality,observedCount};points.push(p);tail.push(p);
+  if(tail.length<3)continue;
+  const [a,m,c]=tail;tail.shift();
+  for(const [side,key,old] of [['buy','low',prevLow],['sell','high',prevHigh]]){
+   const bull=side==='buy',isPivot=bull?m.low<a.low&&m.low<c.low:m.high>a.high&&m.high>c.high;if(!isPivot)continue;
+   if(old&&m.time-old.time<=cfg.lookback*step&&(bull?m.low<old.low&&m.cvd>old.cvd:m.high>old.high&&m.cvd<old.cvd)){
+    const quality=old.quality==='observed'||m.observedCount>old.observedCount||c.quality==='observed'?'observed':'exchange';
+    signals.push({k:'divergence',side,time:c.time,p:c[key],label:bull?'CVD+':'CVD−',quality,pivot:m.time,
+     first:{time:old.time,price:old[key],cvd:old.cvd},second:{time:m.time,price:m[key],cvd:m.cvd},segment});
+   }
+   if(bull)prevLow=m;else prevHigh=m;
+  }
+ }
+ return {points,signals}
+}
+// Track grouped displayed top-of-book levels at sampled timestamps. Absence or
+// a sampling gap resets age; age never means the same individual order survived.
+function trackZones(previous,book,bin){
+ if(!book||!finite(book.t)||!finite(bin)||bin<=0)return null;
+ if(previous&&previous.market===book.market&&previous.bin===bin&&book.t===previous.t)return previous;
+ const continuity=previous&&previous.market===book.market&&previous.bin===bin&&book.t>previous.t&&book.t-previous.t<=3000;
+ const levels=new Map(),mid=(book.bids[0]?.[0]+book.asks[0]?.[0])/2;
+ for(const [side,arr]of [['bid',book.bids],['ask',book.asks]]){
+  const groups=new Map(),total=sum(arr.map(x=>x[1]));for(const [p,q]of arr){if(!finite(p)||!finite(q)||q<=0)continue;const k=Math.floor(p/bin+1e-8),g=groups.get(k)||{q:0,notional:0,low:p,high:p};g.q+=q;g.notional+=p*q;g.low=Math.min(g.low,p);g.high=Math.max(g.high,p);groups.set(k,g)}
+  for(const [k,g]of groups){const id=side+':'+k,old=continuity?previous.levels.get(id):null;levels.set(id,{...g,id,side,first:old?.first??book.t,last:book.t,initial:old?.initial??g.q,samples:(old?.samples??0)+1,share:total>0?g.q/total:0,distance:finite(mid)&&mid>0?100*((g.low+g.high)/2-mid)/mid:null})}
+ }
+ return {market:book.market,t:book.t,bin,levels}
+}
+
+root.ZafaAdvanced={flow,stacks,analyze,depth,changes,tape,divergence,trackZones};
 })(typeof window==='undefined'?globalThis:window);
