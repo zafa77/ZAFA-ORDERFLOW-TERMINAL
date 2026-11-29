@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile,mkdir} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+const live=process.env.ZAFA_TEST_LIVE==='1',root=resolve('dist'),shots=resolve('qa-results');
+await mkdir(shots,{recursive:true});
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css'};
+let server,base;
+if(live)base='https://zafa77.github.io/ZAFA-ORDERFLOW-TERMINAL/';
+else{
+ server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),path=resolve(root,'.'+(u.pathname==='/'?'/index.html':decodeURIComponent(u.pathname)));if(!path.startsWith(root+sep)){res.writeHead(403);res.end();return}const data=await readFile(path);res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream','Cache-Control':'no-store'});res.end(data)}catch{res.writeHead(404);res.end()}});
+ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)});base='http://127.0.0.1:'+server.address().port+'/';
+}
+let browser;
+try{
+ browser=await chromium.launch({headless:true});
+ const issues=[];
+ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  const suffix=viewport.width<500?'mobile':'desktop',context=await browser.newContext({viewport});
+  // Offline browser checks intentionally isolate public feeds. Live checks do not mock them.
+  if(!live){await context.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());await context.routeWebSocket('**/*',ws=>ws.close({code:1000,reason:'offline QA'}))}
+  const page=await context.newPage();page.setDefaultTimeout(10000);let current='';
+  page.on('pageerror',err=>issues.push(current+' '+suffix+': '+err.message));
+  page.on('console',msg=>{if(msg.type()==='error'&&/content security policy|violates.*directive/i.test(msg.text()))issues.push(current+' CSP: '+msg.text())});
+  async function visit(name){current=name;const response=await page.goto(base+name,{waitUntil:'domcontentloaded',timeout:30000});assert.ok(response?.ok(),name+' HTTP failure')}
+  async function shot(name){await page.screenshot({path:resolve(shots,name+'-'+suffix+'.png'),animations:'disabled'})}
+  async function visible(selector){await page.locator(selector).waitFor({state:'visible'})}
+  try{
+   await visit('index.html');await visible('#preview');await page.locator('[data-demo="heatmap"]').click();assert.match(await page.locator('#demoTitle').textContent(),/lichiditate/i);await page.locator('[data-demo="dom"]').click();await page.locator('#demoRange').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});assert.equal(await page.locator('#demoStep').textContent(),'36 / 36');await shot('home');
+   for(const name of ['academy.html','liquidity.html','privacy.html','terms.html','community.html','calendar.html']){await visit(name);assert.ok((await page.title()).length>0);await page.locator('body').waitFor({state:'visible'});if(name==='academy.html'||name==='liquidity.html')await shot(name.replace('.html',''))}
+   await visit('terminal.html');await visible('#chart');
+   if(live){await page.waitForFunction(()=>/LIVE/.test(document.getElementById('charttitle')?.textContent||'')||/OHLC:\s*[\d,.]+\s*\//.test(document.getElementById('historyState')?.textContent||''),{},{timeout:45000}).catch(()=>{throw Error('Live feed / candle history unavailable from runner; check network and provider region')})}
+   await shot('terminal');
+   await page.locator(suffix==='mobile'?'#mobileSettings':'#indicatorOpen').click();await visible('#indicatorCatalog');await page.locator('#indicatorSearch').fill('CVD Divergence');await visible('[data-indicator="divergence"]');await page.locator('#indAdd-divergence').click();await page.locator('#indSettings-divergence').click();await visible('#divergenceSettings');assert.equal(await page.locator('#advdivergenceMode').inputValue(),'full');await page.locator('[data-window-close="divergenceSettings"]').click();await page.locator('#indicatorSearch').fill('Liquidity');await page.locator('#indAdd-zones').click();await page.locator('[data-window-close="indicatorCatalog"]').click();await visible('#advZoneSummary');await shot('advanced-flow');
+   console.log('PASS '+suffix+' browser controls ('+(live?'live':'offline')+')');
+  }catch(err){issues.push(current+' '+suffix+': '+err.message);await shot('failure').catch(()=>{})}finally{await context.close()}
+ }
+ assert.equal(issues.length,0,issues.join('\n'));console.log('PASS browser smoke tests. Screenshots: qa-results/');
+}finally{await browser?.close();if(server)await new Promise(ok=>server.close(ok))}
