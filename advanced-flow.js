@@ -52,17 +52,26 @@ function divergence(rows,cfg){
 }
 // Track grouped displayed top-of-book levels at sampled timestamps. Absence or
 // a sampling gap resets age; age never means the same individual order survived.
+// Select actual available depth within a requested percentage of mid.
+// The coverage returned is observed, not a promise of complete depth.
+function zoneWindow(book,rangePct,maxLevels=1000){
+ if(!book?.bids?.length||!book?.asks?.length||!finite(rangePct)||rangePct<=0)return null;
+ const mid=(book.bids[0][0]+book.asks[0][0])/2;if(!finite(mid)||mid<=0||book.bids[0][0]>=book.asks[0][0])return null;
+ const limit=Math.max(1,Math.min(1000,Math.floor(maxLevels))),bids=book.bids.filter(([p,q])=>finite(p)&&finite(q)&&q>0&&p>=mid*(1-rangePct/100)&&p<mid).slice(0,limit),asks=book.asks.filter(([p,q])=>finite(p)&&finite(q)&&q>0&&p<=mid*(1+rangePct/100)&&p>mid).slice(0,limit);
+ if(!bids.length||!asks.length)return null;
+ return {...book,bids,asks,mid,scope:rangePct+'/'+limit,bidCoverage:100*(mid-bids.at(-1)[0])/mid,askCoverage:100*(asks.at(-1)[0]-mid)/mid}
+}
 function trackZones(previous,book,bin){
  if(!book||!finite(book.t)||!finite(bin)||bin<=0)return null;
- if(previous&&previous.market===book.market&&previous.bin===bin&&book.t===previous.t)return previous;
- const continuity=previous&&previous.market===book.market&&previous.bin===bin&&book.t>previous.t&&book.t-previous.t<=3000;
+ if(previous&&previous.market===book.market&&previous.bin===bin&&previous.scope===book.scope&&book.t===previous.t)return previous;
+ const continuity=previous&&previous.market===book.market&&previous.bin===bin&&previous.scope===book.scope&&book.t>previous.t&&book.t-previous.t<=3000;
  const levels=new Map(),mid=(book.bids[0]?.[0]+book.asks[0]?.[0])/2;
  for(const [side,arr]of [['bid',book.bids],['ask',book.asks]]){
   const groups=new Map(),total=sum(arr.map(x=>x[1]));for(const [p,q]of arr){if(!finite(p)||!finite(q)||q<=0)continue;const k=Math.floor(p/bin+1e-8),g=groups.get(k)||{q:0,notional:0,low:p,high:p};g.q+=q;g.notional+=p*q;g.low=Math.min(g.low,p);g.high=Math.max(g.high,p);groups.set(k,g)}
   for(const [k,g]of groups){const id=side+':'+k,old=continuity?previous.levels.get(id):null;levels.set(id,{...g,id,side,bandLow:k*bin,bandHigh:(k+1)*bin,first:old?.first??book.t,last:book.t,initial:old?.initial??g.q,samples:(old?.samples??0)+1,share:total>0?g.q/total:0,distance:finite(mid)&&mid>0?100*((g.low+g.high)/2-mid)/mid:null})}
  }
- return {market:book.market,t:book.t,bin,levels}
+ return {market:book.market,t:book.t,bin,scope:book.scope,mid,bidCount:book.bids.length,askCount:book.asks.length,bidCoverage:book.bidCoverage,askCoverage:book.askCoverage,bidTotal:sum(book.bids.map(x=>x[1])),askTotal:sum(book.asks.map(x=>x[1])),levels}
 }
 
-root.ZafaAdvanced={flow,stacks,analyze,depth,changes,tape,divergence,trackZones};
+root.ZafaAdvanced={flow,stacks,analyze,depth,changes,tape,divergence,trackZones,zoneWindow};
 })(typeof window==='undefined'?globalThis:window);
