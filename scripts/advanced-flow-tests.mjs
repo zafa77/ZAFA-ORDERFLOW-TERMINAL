@@ -30,4 +30,29 @@ eq(change.bids.added,2,'exclude moving edge');eq(change.bids.removed,2,'bid redu
 eq(E.changes(book,{...next,market:'OTHER'}),null,'market isolation');eq(E.changes(book,{...next,t:9000}),null,'stale L2');
 const tape=E.tape([{t:1000,q:3,side:'buy'},{t:1500,q:2,side:'sell'},{t:2000,q:1,side:'buy'}],2000,1);
 eq(tape.eps,3,'events/sec');eq(tape.vps,6,'volume/sec');eq(tape.coverage,true,'tape coverage');
+
+const pivotRow=(i,low,delta,quality='exchange')=>({time:i*60000,low,high:low+10,vol:20,delta,quality});
+const series=[pivotRow(0,100,1),pivotRow(1,97,-2),pivotRow(2,99,8),pivotRow(3,95,3),pivotRow(4,98,1)];
+const divCfg={tf:1,closedBefore:300000,lookback:30,observed:true};
+const divData=E.divergence(series,divCfg),bull=divData.signals.find(a=>a.side==='buy');
+eq(bull.first.time,60000,'first pivot');eq(bull.second.time,180000,'second pivot');
+eq(bull.first.price,97,'price LL start');eq(bull.second.price,95,'price LL end');
+eq(bull.first.cvd,-1,'CVD start');eq(bull.second.cvd,10,'CVD end');eq(bull.time,240000,'confirmation');
+eq(divData.points.find(p=>p.time===bull.second.time).cvd,bull.second.cvd,'synchronized point');
+eq(E.divergence(series,{...divCfg,closedBefore:240000}).signals.length,0,'no future candle');
+const bear=E.divergence(series.map(r=>({...r,high:210-r.low,low:200-r.low,delta:-r.delta})),divCfg).signals.find(a=>a.side==='sell');
+eq(bear.first.price<bear.second.price,true,'HH');eq(bear.first.cvd>bear.second.cvd,true,'LH');
+eq(E.divergence(series.map((r,i)=>i===2?{...r,delta:null}:r),divCfg).signals.length,0,'missing reset');
+eq(E.divergence(series.map((r,i)=>i===2?{...r,quality:'observed'}:r),divCfg).signals[0].quality,'observed','quality across pivots');
+const zoneBook={market:'BTC',t:1000,bids:[[100,5],[99,3]],asks:[[101,2],[102,4]]};
+const zone=E.trackZones(null,zoneBook,5);eq(zone.levels.get('bid:20').q,5,'group size');
+eq(zone.levels.get('ask:20').q,6,'ask group size');eq(zone.levels.get('ask:20').notional,610,'notional');eq(zone.levels.get('ask:20').share,1,'share');
+eq(zone.levels.get('ask:20').bandLow,100,'fixed band lower');eq(zone.levels.get('ask:20').bandHigh,105,'fixed band upper');
+const zone2=E.trackZones(zone,{...zoneBook,t:2000,asks:[[101,3],[102,5]]},5);
+eq(zone2.levels.get('ask:20').first,1000,'age');eq(zone2.levels.get('ask:20').initial,6,'initial');eq(zone2.levels.get('ask:20').q,8,'net change');eq(zone2.levels.get('ask:20').samples,2,'samples');
+eq(E.trackZones(zone2,{...zoneBook,t:6000},5).levels.get('ask:20').first,6000,'gap reset');
+eq(E.trackZones(zone2,{...zoneBook,t:3000,market:'OTHER'},5).levels.get('ask:20').first,3000,'market reset');
+const absent=E.trackZones(zone2,{...zoneBook,t:3000,asks:[[106,8]]},5);
+eq(absent.levels.has('ask:20'),false,'absent zone removed');eq(E.trackZones(absent,{...zoneBook,t:4000},5).levels.get('ask:20').first,4000,'reappearance age resets');
+
 console.log('ZAFA Advanced Flow: '+assertions+' calculation assertions passed.');
