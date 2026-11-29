@@ -59,7 +59,7 @@ function trackZones(previous,book,bin){
  const levels=new Map(),mid=(book.bids[0]?.[0]+book.asks[0]?.[0])/2;
  for(const [side,arr]of [['bid',book.bids],['ask',book.asks]]){
   const groups=new Map(),total=sum(arr.map(x=>x[1]));for(const [p,q]of arr){if(!finite(p)||!finite(q)||q<=0)continue;const k=Math.floor(p/bin+1e-8),g=groups.get(k)||{q:0,notional:0,low:p,high:p};g.q+=q;g.notional+=p*q;g.low=Math.min(g.low,p);g.high=Math.max(g.high,p);groups.set(k,g)}
-  for(const [k,g]of groups){const id=side+':'+k,old=continuity?previous.levels.get(id):null;levels.set(id,{...g,id,side,first:old?.first??book.t,last:book.t,initial:old?.initial??g.q,samples:(old?.samples??0)+1,share:total>0?g.q/total:0,distance:finite(mid)&&mid>0?100*((g.low+g.high)/2-mid)/mid:null})}
+  for(const [k,g]of groups){const id=side+':'+k,old=continuity?previous.levels.get(id):null;levels.set(id,{...g,id,side,bandLow:k*bin,bandHigh:(k+1)*bin,first:old?.first??book.t,last:book.t,initial:old?.initial??g.q,samples:(old?.samples??0)+1,share:total>0?g.q/total:0,distance:finite(mid)&&mid>0?100*((g.low+g.high)/2-mid)/mid:null})}
  }
  return {market:book.market,t:book.t,bin,levels}
 }
