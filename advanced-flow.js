@@ -1,0 +1,29 @@
+/* ZAFA Advanced Flow Engine. Pure calculations over supplied observations; no network. */
+(function(root){
+'use strict';
+const sum=(a)=>a.reduce((s,x)=>s+x,0), finite=Number.isFinite;
+function flow(rows,step){const bins=new Map();let buy=0,sell=0;if(!finite(step)||step<=0)return null;for(const t of rows||[]){if(!finite(t.p)||!finite(t.q)||t.q<=0||!['buy','sell'].includes(t.side))continue;const k=Math.floor(t.p/step+1e-8),r=bins.get(k)||{buy:0,sell:0};r[t.side]+=t.q;bins.set(k,r);if(t.side==='buy')buy+=t.q;else sell+=t.q}return {bins,buy,sell,vol:buy+sell,delta:buy-sell}}
+function stacks(f,ratio,min,count){const out=[];if(!f?.bins.size)return out;for(const side of ['buy','sell']){const other=side==='buy'?'sell':'buy',dir=side==='buy'?-1:1,levels=[...f.bins].filter(([k,v])=>{const opposite=f.bins.get(k+dir);return opposite&&v[side]>=min&&opposite[other]>0&&v[side]>=opposite[other]*ratio}).map(([k])=>k).sort((a,b)=>a-b);let run=[];function flush(){if(run.length>=count)out.push({side,lo:run[0],hi:run.at(-1),count:run.length});run=[]}for(const k of levels){if(run.length&&k!==run.at(-1)+1)flush();run.push(k)}flush()}return out}
+function analyze(rows,cfg){
+ const out=[],step=cfg.tf*60000;let segment=[],cvd=0,prevLow=null,prevHigh=null;
+ const valid=b=>b&&!b.empty&&[b.time,b.high,b.low,b.open,b.close].every(finite)&&b.high>=b.low;
+ function emit(b,k,side,p,label,quality,extra={}){out.push({time:b.time,k,side,p,label,quality,...extra})}
+ for(let i=0;i<rows.length;i++){const b=rows[i],prev=rows[i-1];if(!valid(b)||b.time+step>cfg.closedBefore||prev&&b.time-prev.time!==step){segment=[];cvd=0;prevLow=prevHigh=null;if(!valid(b)||b.time+step>cfg.closedBefore)continue}
+ const d=b.delta,vol=b.vol,has=finite(d)&&finite(vol)&&vol>0,eligible=has&&(cfg.observed||b.quality==='exchange'||b.quality==='verified'),q=b.quality||'observed',range=b.high-b.low,body=Math.abs(b.close-b.open),fraction=has?Math.abs(d)/vol:0;
+ const prior=segment.slice(-cfg.lookback),vols=prior.filter(x=>x.eligible).map(x=>x.vol),base=vols.length>=Math.min(5,cfg.lookback)?sum(vols)/vols.length:null;
+ if(cfg.active.absorption&&eligible&&base>0&&vol>=base*cfg.volFactor&&fraction>=cfg.deltaFraction&&range>0&&body/range<=cfg.bodyFraction){if(d<0&&b.close>=b.low+range*.5)emit(b,'absorption','buy',b.low,'ABS+',q);if(d>0&&b.close<=b.high-range*.5)emit(b,'absorption','sell',b.high,'ABS−',q)}
+ if(cfg.active.velocity&&eligible&&base>0&&vol>=base*cfg.velocityFactor)emit(b,'velocity',d>=0?'buy':'sell',d>=0?b.low:b.high,'VOL ×'+(vol/base).toFixed(1),q);
+ if(cfg.active.exhaustion&&eligible&&prior.length>=2){const a=prior.at(-1),z=prior.at(-2);if(a.eligible&&z.eligible&&Math.sign(d)===Math.sign(a.delta)&&Math.sign(d)===Math.sign(z.delta)&&Math.abs(a.delta)<Math.abs(z.delta)&&Math.abs(d)<=Math.abs(a.delta)*cfg.exhaustFactor){if(d>0&&b.high>=a.high)emit(b,'exhaustion','sell',b.high,'EXH−',q);if(d<0&&b.low<=a.low)emit(b,'exhaustion','buy',b.low,'EXH+',q)}}
+ if(cfg.active.sweep&&prior.length>=cfg.lookback){const hi=Math.max(...prior.map(x=>x.high)),lo=Math.min(...prior.map(x=>x.low));if(b.high>hi&&b.close<hi)emit(b,'sweep','sell',b.high,'SWEEP−','OHLC heuristic');if(b.low<lo&&b.close>lo)emit(b,'sweep','buy',b.low,'SWEEP+','OHLC heuristic')}
+ if((cfg.active.stacked||cfg.active.auctions)&&b.flow&&(cfg.observed||b.flowQuality==='verified')){const f=b.flow,fq=b.flowQuality;if(cfg.active.stacked)for(const v of stacks(f,cfg.ratio,cfg.min,cfg.stackCount))emit(b,'stacked',v.side,(v.lo+.5)*cfg.bin,'STACK '+v.count,fq,{lo:v.lo*cfg.bin,hi:(v.hi+1)*cfg.bin});if(cfg.active.auctions&&f.bins.size){const keys=[...f.bins.keys()],low=Math.min(...keys),high=Math.max(...keys);for(const [k,side,p]of [[low,'buy',b.low],[high,'sell',b.high]]){const r=f.bins.get(k);if(r.buy>=cfg.min&&r.sell>=cfg.min&&Math.floor(p/cfg.bin+1e-8)===k)emit(b,'auctions',side,p,'UA',fq)}}}
+ if(!eligible){cvd=0;prevLow=prevHigh=null;segment.push({...b,eligible:false,cvd:null});continue}
+ cvd+=d;const node={...b,eligible,cvd};segment.push(node);
+ if(cfg.active.divergence&&segment.length>=3){const [a,p,c]=segment.slice(-3);if(a.eligible&&p.eligible&&c.eligible){if(p.low<a.low&&p.low<c.low){if(prevLow&&p.low<prevLow.low&&p.cvd>prevLow.cvd&&p.time-prevLow.time<=cfg.lookback*step)emit(b,'divergence','buy',b.low,'CVD+',p.quality,{pivot:p.time});prevLow=p}if(p.high>a.high&&p.high>c.high){if(prevHigh&&p.high>prevHigh.high&&p.cvd<prevHigh.cvd&&p.time-prevHigh.time<=cfg.lookback*step)emit(b,'divergence','sell',b.high,'CVD−',p.quality,{pivot:p.time});prevHigh=p}}}
+ if(segment.length>cfg.lookback+3)segment.shift();
+ }return out
+}
+function depth(book,n){if(!book||book.bids.length<n||book.asks.length<n)return null;const bid=sum(book.bids.slice(0,n).map(x=>x[1])),ask=sum(book.asks.slice(0,n).map(x=>x[1]));return {bid,ask,pct:bid+ask?100*(bid-ask)/(bid+ask):null}}
+function changes(a,b){if(!a||!b||a.market!==b.market||b.t<=a.t||b.t-a.t>5000)return null;const out={};for(const side of ['bids','asks']){const x=a[side],y=b[side];if(!x.length||!y.length)return null;const low=Math.max(Math.min(x[0][0],x.at(-1)[0]),Math.min(y[0][0],y.at(-1)[0])),high=Math.min(Math.max(x[0][0],x.at(-1)[0]),Math.max(y[0][0],y.at(-1)[0]));if(low>high)return null;const old=new Map(x),next=new Map(y);let added=0,removed=0;for(const p of new Set([...old.keys(),...next.keys()]))if(p>=low&&p<=high){const d=(next.get(p)||0)-(old.get(p)||0);if(d>0)added+=d;else removed-=d}out[side]={added,removed,low,high}}return out}
+function tape(rows,end,seconds){let n=0,buy=0,sell=0;const start=end-seconds*1000;for(let i=rows.length-1;i>=0;i--){const t=rows[i];if(t.t<start)break;if(t.t>end)continue;n++;if(t.side==='buy')buy+=t.q;else sell+=t.q}return {n,buy,sell,eps:n/seconds,vps:(buy+sell)/seconds,coverage:!!rows.length&&rows[0].t<=start}}
+root.ZafaAdvanced={flow,stacks,analyze,depth,changes,tape};
+})(typeof window==='undefined'?globalThis:window);
