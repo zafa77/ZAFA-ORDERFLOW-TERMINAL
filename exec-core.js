@@ -14,7 +14,8 @@ const MARKETS={
  'xyz:SP500':{name:'SP500 (proxy S&P 500)',venue:'Hyperliquid HIP-3',tick:.1,specs:{MES:{label:'MES-style · 5 $/punct',pointValue:5},ES:{label:'ES-style · 50 $/punct',pointValue:50}}},
  'xyz:GOLD':{name:'GOLD (proxy aur)',venue:'Hyperliquid HIP-3',tick:.1,specs:{MGC:{label:'MGC-style · 10 $/punct',pointValue:10},GC:{label:'GC-style · 100 $/punct',pointValue:100}}}
 };
-const decimals=tick=>Math.max(0,Math.ceil(-Math.log10(tick)-1e-9));
+// decimals of the tick itself: 0.25 → 2, 0.1 → 1, 1 → 0 (log10 would give 1 for 0.25 and break quarter ticks)
+const decimals=tick=>{const t=String(Number(tick));if(/e-/i.test(t))return Number(t.split('e-')[1]);return t.includes('.')?t.split('.')[1].length:0};
 const roundTick=(p,tick)=>Number((Math.round(p/tick)*tick).toFixed(decimals(tick)));
 const nyDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 // CME-style trading day: a new day starts at 18:00 New York time.
@@ -113,6 +114,8 @@ class SimBroker{
  toJSON(){return this.s}
 }
 // Live adapters are listed so the UI can show what stage 2 will add; none of them can send orders in this version.
-const ADAPTERS=[{id:'sim',name:'Simulator ZAFA',available:true,note:'Execuție simulată pe prețuri publice.'},{id:'rithmic',name:'Rithmic (R|Protocol)',available:false,note:'Etapa 2: aplicație locală după acordul Lucid și conformitatea Rithmic.'},{id:'tradovate',name:'Tradovate',available:false,note:'API indisponibil pentru conturi prop/evaluare (conform surselor publice).'}];
-root.ZafaExec={MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules};
+const ADAPTERS=[{id:'sim',name:'Simulator ZAFA',available:true,note:'Execuție simulată pe prețuri publice.'},{id:'rithmic',name:'Rithmic (R|Protocol)',available:false,note:'Live prin conectorul local ZAFA Bridge (bridge/), numai pe calculatorul tău.'},{id:'tradovate',name:'Tradovate',available:false,note:'API indisponibil pentru conturi prop/evaluare (conform surselor publice).'}];
+// Extra markets (e.g. CME contracts streamed by the local ZAFA Bridge) can be registered for paper trading at runtime.
+function addMarket(sym,def){if(MARKETS[sym])return MARKETS[sym];if(typeof sym!=='string'||!def||!pos(def.tick)||!def.specs||typeof def.specs!=='object')return null;const specs={};for(const [k,v] of Object.entries(def.specs))if(v&&pos(v.pointValue))specs[k]={label:String(v.label||k),pointValue:v.pointValue};if(!Object.keys(specs).length)return null;MARKETS[sym]={name:String(def.name||sym),venue:String(def.venue||''),tick:def.tick,specs};return MARKETS[sym]}
+root.ZafaExec={MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket};
 })(typeof window!=='undefined'?window:globalThis);

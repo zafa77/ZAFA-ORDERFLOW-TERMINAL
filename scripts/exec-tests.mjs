@@ -12,7 +12,7 @@ let clock=Date.UTC(2026,11,7,15,0,0);const now=()=>clock;
 const mk=(rules={})=>{const b=new SimBroker({now,rules:{startBalance:50000,dailyLossLimit:1000,maxDrawdown:2000,maxContracts:5,...rules}});b.setSpec('xyz:XYZ100','MNQ');return b};
 const q=(b,bid,ask,last=(bid+ask)/2)=>b.quote('xyz:XYZ100',{bid,ask,last,t:clock});
 const t=(b,p)=>b.trade('xyz:XYZ100',{p,t:clock});
-eq(roundTick(26455.37,1),26455,'tick rounding');eq(roundTick(7225.26,.1),7225.3,'decimal tick rounding');
+eq(roundTick(26455.37,1),26455,'tick rounding');eq(roundTick(20995.3,.25),20995.25,'quarter tick keeps 2 decimals');eq(roundTick(70.123,.01),70.12);eq(ctx.ZafaExec.decimals(.25),2);eq(roundTick(7225.26,.1),7225.3,'decimal tick rounding');
 // trading day starts 18:00 New York
 eq(tradingDay(Date.UTC(2026,11,7,22,59)),'2026-12-07');eq(tradingDay(Date.UTC(2026,11,7,23,1)),'2026-12-08');
 // stale feed blocks orders
@@ -61,4 +61,7 @@ const copy=new SimBroker({now,state:JSON.parse(JSON.stringify(b.toJSON()))});eq(
 // spec cannot change while a position is open
 b=mk();q(b,100,101);b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1});eq(b.setSpec('xyz:XYZ100','NQ'),false);
 ok(Object.keys(MARKETS).length===4);
+// runtime market for paper trading on a CME contract streamed by the local bridge
+const {addMarket}=ctx.ZafaExec;eq(addMarket('rt:MNQ',{name:'MNQZ6',tick:.25,specs:{MNQ:{label:'MNQ',pointValue:2}}}).tick,.25);eq(addMarket('rt:BAD',{tick:0,specs:{}}),null,'invalid market refused');
+b=new SimBroker({now,rules:{startBalance:50000,dailyLossLimit:0,maxDrawdown:0}});b.quote('rt:MNQ',{bid:21000,ask:21000.25,last:21000,t:clock});eq(b.place({sym:'rt:MNQ',side:'buy',type:'limit',qty:1,price:20990.1}).order.price,20990,'tick rounding on runtime market');
 console.log('ZAFA Execution Core: '+n+' assertions passed (simulated only, no network).');

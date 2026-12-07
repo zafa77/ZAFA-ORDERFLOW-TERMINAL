@@ -16,5 +16,5 @@ users' accounts or accessing data without authorization.
 
 See [deployment and GDPR launch runbook](SECURITY-LAUNCH.md).
 
-The execution workspace (`trade.html`) is simulation only: it holds no credentials and sends no orders.
-Live execution has preconditions, listed in [EXECUTION.md](EXECUTION.md).
+On the public site, the Trade panel in the terminal is Paper only: it holds no credentials and cannot reach a broker.
+Live orders exist only through the local ZAFA Bridge (`bridge/`), which binds 127.0.0.1, requires a per-start token and the local origin, keeps credentials in memory for the login call only, and runs a risk guard before every order. The licensed Rithmic protocol kit is never committed. See [EXECUTION.md](EXECUTION.md) and [bridge/README.md](bridge/README.md).

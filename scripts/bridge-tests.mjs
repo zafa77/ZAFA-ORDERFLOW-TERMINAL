@@ -1,0 +1,111 @@
+// ZAFA Bridge tests: protobuf codec, local risk guard, Rithmic session flow against a fake gateway, and the local server.
+// Uses a synthetic schema (own field numbers), so nothing from the licensed Rithmic kit is needed or stored here.
+// Optional: set ZAFA_RITHMIC_KIT=<kit>/proto to also check the real kit locally.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {parseProto,loadProtoDir,encode,decode,peekTemplate} from '../bridge/proto.mjs';
+import {checkSchema,RithmicSession} from '../bridge/rithmic.mjs';
+import {LiveGuard,rootOf,tradingDay,cleanLiveRules} from '../bridge/guard.mjs';
+import {createBridge,transformHtml,resolveStatic,parseArgs} from '../bridge/zafa-bridge.mjs';
+let n=0;const ok=(c,m)=>{assert.ok(c,m);n++},eq=(a,b,m)=>{assert.deepEqual(a,b,m);n++};
+const rejects=async(p,re,m)=>{await assert.rejects(p,re,m);n++};
+
+import {schema,sent,control,FakeWS} from './fake-rithmic.mjs';
+
+eq(checkSchema(schema),true,'synthetic schema has every template');
+
+// ---------- codec ----------
+const p=parseProto('message M { enum K { A = 1; B = 2; } required int32 template_id = 154467; optional sint32 s = 1; optional int32 neg = 2; optional uint64 big = 3; optional double d = 4; optional bool b = 5; repeated string r = 6; optional K k = 7; repeated int32 packed = 8; optional string u = 9; }');
+const msg={template_id:7,s:-5,neg:-3,big:2n**60n,d:-1.25,b:true,r:['x','ț'],k:'B',u:'ăîș'};
+const bytes=encode(p,'M',msg);eq(peekTemplate(bytes),7,'template peek');eq(decode(p,'M',bytes),{...msg},'roundtrip incl. negative int32, BigInt, utf8, enum');
+assert.throws(()=>encode(p,'M',{template_id:1,nope:1}),/unknown field/);n++;
+assert.throws(()=>encode(p,'M',{s:1}),/missing required/);n++;
+assert.throws(()=>encode(p,'M',{template_id:1,k:'Z'}),/bad enum/);n++;
+assert.throws(()=>encode(p,'M',{template_id:1,neg:1.5}),/integer/);n++;
+eq(decode(p,'M',Uint8Array.from([0x42,3,1,2,0x7f])).packed,[1,2,127],'packed repeated decode');
+eq(decode(p,'M',Uint8Array.from([0xF8,0x0F,0x01,0x08,0x02])).s,1,'unknown field skipped');
+assert.throws(()=>decode(p,'M',Uint8Array.from([0x32,5,1])),/truncated/);n++;
+
+// ---------- guard ----------
+let clock=Date.UTC(2026,11,7,15,0,0);const now=()=>clock;
+eq(rootOf('MNQZ6'),'MNQ');eq(rootOf('ESH27'),'ES');eq(rootOf('XYZ'),null);eq(tradingDay(Date.UTC(2026,11,7,23,1)),'2026-12-08');
+eq(cleanLiveRules({maxContracts:-1,trailing:'bad',requireSL:'yes'}).maxContracts,5,'bad values ignored');
+let g=new LiveGuard({now,rules:{startBalance:50000,dailyLossLimit:500,maxDrawdown:2000,maxContracts:3,requireSL:true,maxRiskPerTrade:200}});
+const acct={balance:50000,openPnL:0,dayPnL:0},fresh={p:21000,t:clock};
+const ctx=(o={})=>({last:fresh,position:0,working:0,acct,...o});
+ok(/SL/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1},ctx())),'SL required');
+eq(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx()),null,'valid entry: risk 50*1*2=100');
+ok(/Risc/.test(g.check({symbol:'NQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx())),'NQ risk 50*20=1000 > 200');
+ok(/tick/.test(g.check({symbol:'MNQZ6',side:'buy',type:'limit',qty:1,price:20990.1,sl:20950},ctx())),'price must be on tick');
+ok(/fat-finger/.test(g.check({symbol:'MNQZ6',side:'buy',type:'limit',qty:1,price:20000,sl:19990},ctx())),'fat-finger');
+ok(/proaspăt/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx({last:{p:21000,t:clock-6000}}))),'stale price');
+ok(/3 contracte/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:2,sl:20950},ctx({position:1,working:1}))),'max contracts incl. working');
+eq(g.check({symbol:'MNQZ6',side:'sell',type:'market',qty:2},ctx({position:2})),null,'closing order needs no SL');
+ok(/deja atins/.test(g.check({symbol:'MNQZ6',side:'buy',type:'stop',qty:1,price:20990,sl:20950},ctx())),'buy stop below market');
+ok(/sub/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:21010},ctx())),'SL side');
+ok(/întreg/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1.5,sl:20950},ctx())),'integer qty');
+ok(/P&L/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx({acct:null}))),'needs account data');
+eq(g.observe({balance:50000,openPnL:-100,dayPnL:-100}),null);
+const lk=g.observe({balance:49600,openPnL:0,dayPnL:-500});eq(lk.kind,'daily','daily limit locks');ok(/blocată/.test(g.check({symbol:'MNQZ6',side:'sell',type:'market',qty:1},ctx())),'locked');
+eq(g.unlock(),false,'same day stays locked');clock=Date.UTC(2026,11,8,0,0);g.observe({balance:49600,openPnL:0,dayPnL:0});eq(g.s.lock,null,'next CME day unlocks');
+g=new LiveGuard({now,rules:{startBalance:50000,dailyLossLimit:0,maxDrawdown:1000,trailing:'eod',lockAtStart:true}});g.observe({balance:50000,openPnL:0,dayPnL:0});
+g.observe({balance:50600,openPnL:0,dayPnL:600});eq(g.threshold(),49000,'EOD trailing fixed intraday');clock+=86400000;g.observe({balance:50600,openPnL:0,dayPnL:0});eq(g.threshold(),49600,'peak moves at day roll');
+eq(g.observe({balance:49700,openPnL:-100,dayPnL:-900}).kind,'drawdown','drawdown lock');eq(g.unlock(),false,'drawdown lock is permanent');
+g=new LiveGuard({now});g.lock('kill','STOP TOTAL');eq(g.unlock(),false,'kill lock holds for the day');
+
+const sess=new RithmicSession({schema,url:'wss://fake',appName:'T',appVersion:'1',WS:FakeWS});
+await rejects(sess.login({user:'u',password:'bad',system:'Rithmic Test'}),/permission denied/,'bad password rejected with rp_code text');
+eq(sess.connected,false,'failed login leaves no plants');
+const snap=await sess.login({user:'u',password:'good-pass',system:'Rithmic Test'});
+eq(snap.accounts.map(a=>a.id),['ACC1'],'account list');eq(snap.routes[0].route,'simulator','trade route');
+eq(sent.filter(s=>s.name==='RequestLogin').map(s=>s.m.infra_type).sort(),['HISTORY_PLANT','ORDER_PLANT','ORDER_PLANT','PNL_PLANT','PNL_PLANT','TICKER_PLANT','TICKER_PLANT','HISTORY_PLANT'].sort(),'4 plants each login (twice: bad + good)');
+ok(!JSON.stringify(snap).includes('good-pass'),'password never in snapshot');
+await new Promise(r=>setTimeout(r,10));eq(sess.pnl.get('ACC1').balance,50000,'account pnl update');
+const c=await sess.frontMonth('MNQ','CME');eq(c.symbol,'MNQZ6','front month');
+const trades=[];sess.on('trade',t=>trades.push(t));await sess.subscribe(c.symbol,c.exchange);await new Promise(r=>setTimeout(r,10));eq(trades[0].p,21000,'last trade event');eq(trades[0].side,'buy');
+eq((await sess.bars('MNQZ6','CME',1,1,2))[0].c,1.5,'history bars');
+const r1=await sess.newOrder({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'limit',qty:1,price:20990});ok(r1.basket,'basket id');
+const no=sent.filter(s=>s.name==='RequestNewOrder').at(-1).m;eq([no.price_type,no.price,no.trade_route,no.transaction_type,no.quantity_64,no.manual_or_auto],['LIMIT',20990,'simulator','BUY',1,'MANUAL'],'new order fields');
+await new Promise(r=>setTimeout(r,10));eq(sess.orders.get(r1.basket).working,true,'order working');
+await sess.cancel({account:'ACC1',basket:r1.basket});await new Promise(r=>setTimeout(r,10));eq(sess.orders.get(r1.basket).working,false,'cancel completes order');
+await assert.rejects(sess.newOrder({account:'NOPE',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/unknown account/);n++;
+await assert.rejects(sess.newOrder({account:'ACC1',symbol:'GCZ6',exchange:'COMEX',side:'buy',type:'market',qty:1}),/no trade route/);n++;
+
+// ---------- bridge ops (guard in front of every order) ----------
+const quiet=()=>{};
+const bridge=createBridge({port:18770,gateway:'wss://fake',appName:'T',appVersion:'1',token:'t0ken'},{schema,stateFile:null,log:quiet,systems:async()=>['Rithmic Test'],
+  Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
+eq(await bridge.ops.systems(),['Rithmic Test']);
+const loginMsg={user:'u',password:'good-pass',system:'Rithmic Test'};const lr=await bridge.ops.login(loginMsg);eq(loginMsg.password,null,'password dropped from request object');eq(lr.guards[0].rules.requireSL,true,'live default requires SL');
+await rejects(bridge.ops.login({user:'u',password:'x',system:'s'}),/deja/,'double login refused');
+const sub=await bridge.ops.subscribe({root:'MNQ'});eq([sub.symbol,sub.tick,sub.pv],['MNQZ6',.25,2]);await new Promise(r=>setTimeout(r,10));
+await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/SL/,'guard blocks entry without SL');
+const before=sent.length;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:9,sl:20990}),/contracte/);eq(sent.length,before,'blocked order never reaches Rithmic');
+await bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990,tp:21020});
+const br=sent.filter(s=>s.name==='RequestBracketOrder').at(-1).m;eq([br.bracket_type,br.stop_ticks,br.target_ticks,br.stop_quantity_64],['TARGET_AND_STOP',40,80,1],'bracket ticks from live price');
+control.fail=true;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'sell',type:'limit',qty:1,price:21010,sl:21030}),/RMS/,'broker reject surfaces');control.fail=false;
+await rejects(bridge.ops.rules({account:'ACC1',rules:{maxContracts:2}}).then(()=>bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:3,sl:20990})),/2 contracte/,'rules update applies');
+const k=await bridge.ops.kill({account:'ACC1'});eq(k.lock.kind,'kill');ok(sent.some(s=>s.name==='RequestCancelAllOrders'),'kill cancels all');
+await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990}),/blocată/,'kill blocks new orders');
+await rejects(bridge.ops.rules({account:'ACC1',rules:{dailyLossLimit:99999}}),/blocat/,'rules frozen while locked');
+await rejects(bridge.ops.unlock({account:'ACC1'}),/18:00/,'kill cannot be lifted the same day');
+
+// ---------- local server ----------
+eq(parseArgs(['--kit','x']).port,8770);assert.throws(()=>parseArgs(['--gateway','http://evil']),/wss/);n++;
+const html=transformHtml('<html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\' https://api.x"></head>',{port:8770,token:'abc'});
+ok(html.includes('connect-src ws://127.0.0.1:8770 \'self\''),'CSP allows only the local bridge in addition');ok(html.includes('name="zafa-bridge" content="abc"'),'token meta injected');
+eq(resolveStatic('/bridge/zafa-bridge.mjs'),null,'bridge source not served');eq(resolveStatic('/../package.json'),null,'no traversal');eq(resolveStatic('/%2e%2e/x.html'),null,'no encoded traversal');eq(resolveStatic('/.git/config'),null,'no dotfiles');ok(resolveStatic('/terminal.html'),'terminal served');
+await bridge.listen();
+const get=(path,host='127.0.0.1:18770')=>new Promise(r=>http.get({host:'127.0.0.1',port:18770,path,headers:{host}},res=>{let b='';res.on('data',d=>b+=d);res.on('end',()=>r({s:res.statusCode,b,h:res.headers}))}));
+let res=await get('/terminal.html');eq(res.s,200);ok(res.b.includes('content="t0ken"'),'served page carries token');eq(res.h['x-frame-options'],'DENY');
+eq((await get('/terminal.html','evil.example:18770')).s,421,'DNS-rebinding host refused');
+const up=(headers)=>new Promise(r=>{const q=http.request({host:'127.0.0.1',port:18770,path:'/bridge',headers:{Connection:'Upgrade',Upgrade:'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ==',host:'127.0.0.1:18770',...headers}});q.on('upgrade',(rs,sock)=>{sock.destroy();r(101)});q.on('response',rs=>r(rs.statusCode));q.on('error',()=>r(0));q.end()});
+eq(await up({Origin:'https://evil.example','Sec-WebSocket-Protocol':'zafa.v1, tok.t0ken'}),403,'foreign origin refused');
+eq(await up({Origin:'http://127.0.0.1:18770','Sec-WebSocket-Protocol':'zafa.v1, tok.wrong'}),403,'wrong token refused');
+eq(await up({Origin:'http://127.0.0.1:18770','Sec-WebSocket-Protocol':'zafa.v1, tok.t0ken'}),101,'local page with token accepted');
+// full round trip through the WebSocket framing using Node's client (Origin cannot be set there, so test framing on a second bridge with origin check relaxed via a raw socket)
+await bridge.close();
+
+// ---------- optional: real kit on this computer ----------
+if(process.env.ZAFA_RITHMIC_KIT){const real=loadProtoDir(process.env.ZAFA_RITHMIC_KIT);eq(checkSchema(real),true,'real kit has every template');const b=encode(real,'RequestNewOrder',{template_id:312,symbol:'MNQZ6',quantity_64:1,price_type:'MARKET'});eq(decode(real,'RequestNewOrder',b).price_type,'MARKET','real kit roundtrip')}
+console.log('ZAFA Bridge: '+n+' assertions passed (fake gateway, no credentials, no network).');

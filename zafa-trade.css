@@ -1,0 +1,73 @@
+/* ZAFA Trade panel — lives in the terminal's right rail, same palette as the terminal. */
+#widget-trade{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#widget-trade[hidden]{display:none!important}
+#widget-trade .head{display:flex;align-items:center;gap:8px}
+#widget-trade.is-live{box-shadow:inset 0 3px #ff5267}
+.zt-mode{font:700 10px/1 system-ui,Arial,sans-serif;letter-spacing:.08em;padding:4px 7px;border-radius:4px;background:#1b3a2f;color:#41d8ab;border:1px solid #2d6b55}
+.zt-mode.live{background:#3a1520;color:#ff9aa8;border-color:#a43b3b}
+.zt-body{flex:1;min-height:0;overflow:auto;padding:8px 10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--text,#f3eadc)}
+.zt-body label{display:flex;flex-direction:column;align-items:stretch;gap:3px;color:var(--muted,#9baec8);font-size:11px;min-width:0;text-align:left}
+.zt-body input:not([type=checkbox]),.zt-body select{width:100%;box-sizing:border-box;background:#0b1522;color:var(--text,#f3eadc);border:1px solid #344354;border-radius:5px;padding:6px 7px;font:inherit;font-size:12px;min-width:0}
+.zt-body input:focus,.zt-body select:focus{outline:2px solid #7caeff;outline-offset:0}
+.zt-body button{font:inherit;font-size:12px;cursor:pointer;border-radius:5px;border:1px solid #344354;background:#15263a;color:var(--text,#f3eadc);padding:6px 8px}
+.zt-body button:hover:not(:disabled){background:#20364c}
+.zt-body button:disabled{opacity:.4;cursor:not-allowed}
+.zt-row{flex-direction:row!important;align-items:center;justify-content:space-between}
+.zt-row select{flex:1;margin-left:8px;width:auto}
+.zt-live{border:1px solid #344354;border-radius:6px;padding:8px;background:#0c1826;display:flex;flex-direction:column;gap:6px}
+.zt-bridge .ok{color:#41d8ab}.zt-bridge .bad{color:#ff7188}
+.zt-login{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.zt-login label:first-child,.zt-login button,.zt-login small{grid-column:1/-1}
+.zt-login small{color:var(--muted,#9baec8);font-size:10px}
+.zt-login button{background:#27475e;border-color:#536075;font-weight:600}
+.zt-session{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#41d8ab}
+.zt-instr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zt-instr b{color:var(--gold,#e5bc77);font-size:13px}
+.zt-instr select{flex:1 1 120px;width:auto}
+.zt-quote{margin-left:auto;color:var(--muted,#9baec8);font-variant-numeric:tabular-nums}
+.zt-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:4px}
+.zt-metrics div{background:#0c1826;border:1px solid #22344a;border-radius:5px;padding:5px 6px;min-width:0}
+.zt-metrics small{display:block;color:var(--muted,#9baec8);font-size:10px}
+.zt-metrics strong{display:block;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zt-metrics .neg{color:#ff7188}.zt-metrics .posv{color:#41d8ab}
+.zt-lock{background:#3a1520;border:1px solid #a43b3b;color:#ffd5db;border-radius:5px;padding:6px 8px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.zt-lock[hidden],.zt-why[hidden],.zt-ask[hidden],#ztPriceRow[hidden],.zt-live[hidden],.zt-login[hidden],.zt-session[hidden],#ztSpec[hidden]{display:none!important}
+.zt-why{background:#2b2414;border:1px solid #6b5a2e;color:#f4dfb2;border-radius:5px;padding:6px 8px}
+.zt-types{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.zt-types button[aria-pressed=true],.zt-tabs button[aria-pressed=true]{background:linear-gradient(90deg,#27475e,#172c3c);border-color:#536075;box-shadow:inset 0 -2px var(--gold,#e5bc77)}
+.zt-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:end}
+.zt-brk{grid-template-columns:1fr 1fr}.zt-brk .zt-check{grid-column:1/-1}
+.zt-check{flex-direction:row!important;align-items:center;gap:6px!important;color:var(--text,#f3eadc)!important;font-size:12px!important}
+.zt-check input{margin:0}
+.zt-sides{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.zt-sides button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 6px;font-weight:800;letter-spacing:.06em;font-size:14px;border:0}
+.zt-sides small{font-weight:600;font-size:11px;letter-spacing:0;font-variant-numeric:tabular-nums;opacity:.9}
+.zt-body .zt-sell{background:#b8364a;color:#fff}.zt-body .zt-sell:hover:not(:disabled){background:#d0405a}
+.zt-body .zt-buy{background:#2a6fdb;color:#fff}.zt-body .zt-buy:hover:not(:disabled){background:#3a82f0}
+.zt-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.zt-body .zt-kill{background:#5a0f1c;border:1px solid #ff5267;color:#fff;font-weight:800;letter-spacing:.08em;padding:8px}
+.zt-body .zt-kill:hover:not(:disabled){background:#7a1527}
+.zt-opts{display:flex;gap:12px;flex-wrap:wrap}
+.zt-ask{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#13263a;border:1px solid #536075;border-radius:6px;padding:8px}
+.zt-ask span{flex:1 1 100%;font-weight:600}
+.zt-ask.live{background:#3a1520;border-color:#ff5267}
+.zt-body #ztAskYes{background:#2a6fdb;border:0;color:#fff;font-weight:700}
+.zt-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.zt-table{min-height:60px}
+.zt-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.zt-table th{color:var(--muted,#9baec8);font-weight:600;text-align:left;font-size:10px;padding:3px 4px;border-bottom:1px solid #22344a}
+.zt-table td{padding:4px;border-bottom:1px solid #16263a}
+.zt-table td.b{color:#7fb2ff}.zt-table td.s{color:#ff8a9a}
+.zt-table td button{padding:1px 7px}
+.zt-table .muted{color:var(--muted,#9baec8);margin:4px 0}
+.zt-rules{display:flex;flex-direction:column;gap:6px}
+.zt-rules small{color:var(--muted,#9baec8);font-size:10px}
+.zt-row2{display:flex;gap:6px;margin-top:6px}
+.zt-note{color:var(--muted,#9baec8);font-size:10px;margin:0}
+.zt-toast{position:sticky;bottom:0;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;background:#13263a;border:1px solid #536075;border-radius:6px;padding:7px 9px;pointer-events:none}
+.zt-toast.show{opacity:1;transform:none}
+.zt-toast.bad{background:#3a1520;border-color:#ff5267}
+#dom .dom-row.zt-has-order{box-shadow:inset 3px 0 #e5bc77}
+#dom .dom-row.zt-has-order>span:nth-child(2)::after{content:" ◆ " attr(data-zt);color:#e5bc77;font-size:10px}
+#dom .depth{cursor:default}
+@media (max-width:760px){.zt-body{padding:8px}.zt-login{grid-template-columns:1fr}}

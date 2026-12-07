@@ -1,0 +1,70 @@
+# ZAFA Bridge (local Rithmic connector)
+
+ZAFA Bridge connects the ZAFA terminal to Rithmic R|Protocol. It runs **only on your computer**.
+
+## What it does
+
+- Serves the terminal at `http://127.0.0.1:8770/terminal.html` (127.0.0.1 only).
+- Adds a **Live** account to the Trade panel:
+  - CME data (trades, best bid/offer, order book, history bars) for NQ, MNQ, ES, MES, YM, MYM, RTY, M2K, GC, MGC, CL and MCL, front month;
+  - orders: market, limit, stop and bracket (TP/SL);
+  - drag an order line to move it, ✕ to cancel;
+  - flatten, cancel all and STOP TOTAL;
+  - positions and P&L from Rithmic.
+- Checks every live order with a **local risk guard** before it reaches Rithmic:
+  - SL required (on by default), max contracts including working orders, max risk per trade;
+  - daily loss limit and trailing drawdown (taken from Rithmic account P&L);
+  - stale price, off-tick price, fat-finger distance (more than 2% from the last price);
+  - STOP TOTAL locks the account until 18:00 New York.
+
+  The broker's own risk system (RMS) still applies.
+
+## Requirements
+
+- Node.js 22 or newer. There is nothing to install: no npm packages.
+- Your R|Protocol API kit, kept on your computer. The licensed `.proto` files are **not** in this repository and must never be committed. Point to the kit's `proto` folder with `--kit`.
+- Rithmic credentials for the chosen system. Start with **Rithmic Test**, then your evaluation account. Use a funded account only after the prop firm confirms in writing that a self-built application is allowed.
+- For production systems, Rithmic requires conformance and an approved app name. Set the name with `--app-name` and the gateway address Rithmic gives you with `--gateway`.
+
+## Run
+
+```
+node bridge/zafa-bridge.mjs --kit "E:\RProtocolAPI\0.90.0.0\proto"
+```
+
+Then open the address it prints, and in the terminal:
+
+1. Open **Trade (Paper / Live)**.
+2. Log in to Rithmic in the panel.
+3. Choose a Rithmic contract from **Market**.
+4. Choose the **LIVE** account.
+
+Ctrl+C stops the bridge and logs out.
+
+Options:
+
+- `--port 8770`
+- `--gateway wss://rituz00100.rithmic.com:443` (Rithmic Test, the default)
+- `--app-name "ZAFA Terminal"`
+- `--app-version 0.1.0`
+
+## Security
+
+- **Network:**
+  - listens on 127.0.0.1 only;
+  - refuses other Host headers (DNS rebinding);
+  - the WebSocket needs the page's own origin plus a random token, created at each start and placed only in pages served by the bridge.
+- **Credentials:**
+  - you type them in the local page;
+  - they are passed to the login call and then dropped;
+  - they are never written to disk, logged, or sent anywhere but Rithmic;
+  - the gateway connection verifies TLS.
+- **What is saved on disk:** only risk-guard state (rules, peak balance, locks), in `~/.zafa-bridge/guard.json`. No secrets.
+- **What is not served:** the bridge source, scripts and dotfiles.
+- **Market data:** data received through your broker is for your personal use. It is not published on the public site.
+
+## Tests
+
+- `node scripts/bridge-tests.mjs` runs the codec, guard, session and local-server tests against a fake gateway with a synthetic schema. It needs no kit, no credentials and no network.
+- `ZAFA_RITHMIC_KIT=<kit>/proto node scripts/bridge-tests.mjs` also checks your real kit.
+- `node scripts/bridge-demo.mjs` runs the UI against the fake gateway with **synthetic** prices, for checking the screens only. Log in with any user and the password `good-pass`.

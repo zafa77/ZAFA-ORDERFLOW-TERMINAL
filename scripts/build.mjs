@@ -4,8 +4,9 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages=['index.html','terminal.html','liquidity.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html','hyperliquid.html'];
-const scripts=['terminal.js','liquidity-app.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','exec-core.js','exec-app.js'];
-const assets=[...pages,...scripts,'_headers'];
+const scripts=['terminal.js','liquidity-app.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','exec-core.js','zafa-trade.js'];
+const styles=['zafa-trade.css'];
+const assets=[...pages,...scripts,...styles,'_headers'];
 const secretPatterns=[
  /sb_secret_[a-zA-Z0-9_-]{20,}/,
  /gh[pousr]_[a-zA-Z0-9]{30,}/,
@@ -19,6 +20,7 @@ for(const path of assets){const text=readFileSync(resolve(root,path),'utf8');if(
 if(!readFileSync(resolve(root,'_headers'),'utf8').includes("frame-ancestors 'none'"))fail('Missing frame protection');
 const rights=spawnSync(process.execPath,[resolve(root,'scripts/security-tests.mjs')],{cwd:root,encoding:'utf8'});if(rights.status!==0)fail('Account rights mock tests failed: '+rights.stderr);console.log(rights.stdout.trim());
 const advanced=spawnSync(process.execPath,[resolve(root,'scripts/advanced-flow-tests.mjs')],{cwd:root,encoding:'utf8'});if(advanced.status!==0)fail('Advanced flow tests failed: '+advanced.stderr);console.log(advanced.stdout.trim());
+const bridgeTests=spawnSync(process.execPath,[resolve(root,'scripts/bridge-tests.mjs')],{cwd:root,encoding:'utf8'});if(bridgeTests.status!==0)fail('Bridge tests failed: '+bridgeTests.stderr);console.log(bridgeTests.stdout.trim());
 const exec=spawnSync(process.execPath,[resolve(root,'scripts/exec-tests.mjs')],{cwd:root,encoding:'utf8'});if(exec.status!==0)fail('Execution core tests failed: '+exec.stderr);console.log(exec.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
 console.log('ZAFA: verified '+assets.length+' public assets. Deployment output: dist/. No server code, secrets or SQL copied.');

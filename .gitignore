@@ -18,3 +18,7 @@ node_modules/
 dist/
 *.log
 qa-results/
+
+# Licensed Rithmic kit must never be committed
+*.proto
+RProtocolAPI*/

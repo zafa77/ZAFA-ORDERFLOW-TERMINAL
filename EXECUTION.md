@@ -1,67 +1,72 @@
 # ZAFA Execution
 
-`trade.html` is the execution workspace (an alternative to trading from TradingView). **Version 1 is simulation only.**
-No order leaves the browser, the page holds no credentials, and it only reads public market data.
+Trading happens **on the terminal's own chart and DOM**: Orderflow Terminal → **Trade (Paper / Live)**.
+`trade.html` now redirects there.
 
-## Stage 1: available now (simulation)
+## Paper (public site and local)
 
-- Markets: BTCUSDT (Binance Futures) and Hyperliquid HIP-3 `xyz:XYZ100`, `xyz:SP500`, `xyz:GOLD`, all from public feeds.
-- Practice contract specs (MNQ/NQ, MES/ES, MGC/GC, MBT-style): only the dollar value per point is used. Prices come from
-  the venue shown and are **not** CME prices.
-- Chart:
-  - candles from 1m, 5m or 15m public history, updated live from public trades;
-  - right-click to place a limit or stop order;
-  - drag an order line to move it, click ✕ to cancel;
-  - position line shows open P&L.
-- DOM ladder:
-  - shows bid/ask size from the public book, traded volume at each price and your working orders;
-  - click the Bid column to buy (limit below the market, stop above it);
-  - click the Ask column to sell (limit above the market, stop below it);
-  - click one of your own orders to cancel it.
-- Order ticket:
-  - order types: market, limit, stop, with an optional bracket (TP + SL as OCO);
-  - Flatten, Cancel all, Reverse;
-  - **STOP TOTAL**: closes everything and blocks trading until the next trading day, which starts at 18:00 New York;
-  - per-order confirmation (on by default);
-  - optional hotkeys (B/S/F/C).
-- Risk guard. The user enters their own account rules; the default values are examples:
+- **Simulated broker** (`exec-core.js`). It works on the prices the terminal is already showing:
+  - Binance BTCUSDT and Hyperliquid HIP-3 XYZ100, SP500 and GOLD, from public feeds;
+  - CME contracts streamed by the local bridge (see Live).
+- **Practice contract specs** for the public markets: MNQ/NQ, MES/ES, MGC/GC and MBT-style. Only the dollar value per point is used. These prices are **not** CME prices.
+- **Fill model:**
+  - market orders fill at the best bid or ask;
+  - limit orders fill when a trade prints through the price;
+  - stop orders fill at the worse of the trigger and the trade price, plus slippage;
+  - brackets are OCO.
+- **Risk rules:**
   - daily loss limit;
-  - max drawdown (trailing EOD, trailing intraday or static, optionally capped at the start balance);
-  - max contracts, including working orders;
+  - trailing drawdown: EOD, intraday or static;
+  - max contracts;
   - SL required, and max risk per trade;
-  - commission and stop slippage;
-  - a stale feed blocks new orders.
+  - STOP TOTAL locks until 18:00 New York.
+- **Journal:** fills, CSV export and reset. The state is stored in this browser only.
 
-  When a rule is breached, the guard flattens and locks. A drawdown lock is only lifted by resetting the account.
-- Fill model (simulated):
-  - market orders fill at the best ask or bid;
-  - limit orders fill only when a public trade prints through the price (configurable);
-  - stop orders fill at the worse of the trigger and the trade price, plus slippage ticks.
-- Journal: positions, orders, fills, statistics, equity curve and CSV export. State is kept only in this browser
-  (`localStorage`).
-- Code:
-  - `exec-core.js` holds the logic, tested by `scripts/exec-tests.mjs`;
-  - `exec-app.js` holds the UI;
-  - the browser QA checks that an order is rejected when there is no live data, and that STOP TOTAL locks entries.
+## Live (local only, through ZAFA Bridge)
 
-## Stage 2: live execution (not built)
+- `bridge/zafa-bridge.mjs` runs on the owner's computer. See [bridge/README.md](bridge/README.md).
+- **Serving:**
+  - it serves the same terminal on `127.0.0.1`;
+  - it adds Rithmic contracts (NQ, MNQ, ES, MES, YM, MYM, RTY, M2K, GC, MGC, CL, MCL) to **Market**;
+  - it adds a **LIVE** account to the Trade panel.
+- **Order flow:**
+  - Real orders go to Rithmic R|Protocol: market, limit, stop and bracket.
+  - Orders can be moved by dragging their line, cancelled with ✕, and placed from right-click on the chart or a click on the DOM.
+  - Flatten, cancel all and STOP TOTAL are available.
+- **Local risk guard:**
+  - Every live order passes it first. The SL requirement is on by default.
+  - The broker's RMS still applies.
+- **The public site:**
+  - It has no login and no broker connection.
+  - Its CSP only allows public feeds.
+  - The `ws://127.0.0.1` permission exists only in pages served by the bridge.
+- **The Rithmic kit:**
+  - The licensed protocol definitions are read from the owner's local kit.
+  - They are never committed.
 
-The `SimBroker` methods are the contract a live adapter must implement:
-`place`, `cancel`, `cancelAll`, `modify`, `flatten`, `kill`, `unlock`, plus `quote`/`trade` market input and events
-(`order`, `fill`, `reject`, `lock`).
+### Status
 
-Conditions before any live adapter is written:
+- **Verified:**
+  - TLS connection and system list on the Rithmic Test gateway;
+  - login encoding: a made-up user received Rithmic's `13 permission denied`;
+  - the full UI flow against a fake gateway: login, market data, brackets, drag-to-modify, guard refusals and STOP TOTAL.
+- **Not yet verified:** a real login and real orders. They need the owner's Rithmic Test credentials.
 
-1. The owner explicitly lifts the "no real order execution" rule.
-2. The prop firm confirms in writing that API connection from a self-built application is allowed for the account type
-   (evaluation and funded).
-3. Rithmic grants developer access to R|Protocol, and the application passes Rithmic conformance on their test system.
-   Tradovate's API is reported to exclude prop and evaluation accounts.
-4. The owner approves any costs (API, conformance, market data).
-5. The live adapter runs as a **local application** on the owner's computer, never on GitHub Pages:
-   - the owner types the credentials only into that local app;
-   - credentials are never committed, logged or sent to an LLM.
-6. The risk guard stays in front of every live order. Testing goes through the Rithmic test system, then the
-   evaluation account, before any funded account.
+### Before trading a real account
 
-Live market data obtained through a broker is for the owner's personal use and is not published on the public sites.
+1. Test on **Rithmic Test**, then on the evaluation account.
+2. The prop firm (Lucid) confirms in writing that a self-built R|Protocol application is allowed, for evaluation and funded accounts.
+3. Rithmic approves the app name and passes conformance for production systems. The owner approves any cost.
+4. Enter your firm's exact rules in **Reguli** (daily loss, drawdown, max contracts).
+
+Market data received through a broker is for the owner's personal use and is not published on the public sites.
+
+## Code and tests
+
+| Area | Code | Tests |
+|---|---|---|
+| Simulated broker | `exec-core.js` | `scripts/exec-tests.mjs` |
+| Trade panel, chart lines, DOM click | `zafa-trade.js`, `zafa-trade.css` | |
+| Hooks in the terminal | `terminal.js` (`window.ZafaTerminal`, draw hook, Rithmic feed) | |
+| Bridge: codec, client, guard, local server | `bridge/proto.mjs`, `bridge/rithmic.mjs`, `bridge/guard.mjs`, `bridge/zafa-bridge.mjs` | `scripts/bridge-tests.mjs` (fake gateway, synthetic schema) |
+| Panel in the browser (offline order rejected, STOP TOTAL locks) | | `scripts/browser-qa.mjs` |
