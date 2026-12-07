@@ -59,7 +59,7 @@ Trading happens **on the terminal's own chart and DOM**: Orderflow Terminal → 
 ### Before trading a real account
 
 1. Test on **Rithmic Test**, then on the evaluation account.
-2. The prop firm (Lucid) confirms in writing that a self-built R|Protocol application is allowed, for evaluation and funded accounts.
+2. ✅ The prop firm (Lucid) confirmed in writing (7 Dec 2026) that a self-built app is allowed on evaluation and funded accounts, as long as trading follows its rules. Rithmic system **LucidTrading**, gateway **Chicago Area**. The platform choice is locked once an account is funded.
 3. Rithmic approves the app name and passes conformance for production systems. The owner approves any cost.
 4. Enter your firm's exact rules in **Reguli** (daily loss, drawdown, max contracts).
 
