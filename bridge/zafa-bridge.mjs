@@ -85,7 +85,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
   function wire(s){
     s.on('trade',t=>{last.set(t.symbol,{p:t.p,t:now()});broadcast('trade',t)});
     s.on('bbo',b=>{const l=last.get(b.symbol);if(l)l.t=now();else if(b.bid>0&&b.ask>0)last.set(b.symbol,{p:(b.bid+b.ask)/2,t:now()});broadcast('bbo',b)});
-    s.on('book',b=>broadcast('book',b));
+    s.on('book',b=>{const l=last.get(b.symbol);if(l)l.t=now();broadcast('book',b)});
     s.on('order',o=>broadcast('order',o));s.on('fill',f=>{log('fill',f.side,f.qty,f.symbol,'@',f.price);broadcast('fill',f)});
     s.on('reject',r=>{log('reject',r.symbol,r.text);broadcast('reject',r)});
     s.on('position',p=>broadcast('position',p));
