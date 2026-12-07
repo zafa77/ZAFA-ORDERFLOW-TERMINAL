@@ -138,8 +138,10 @@ export class RithmicSession extends EventEmitter{
     this.on('trade',tr);this.on('bbo',bb);
     try{for(const s of cands)await this.plants.ticker.request('RequestMarketDataUpdate',{symbol:s,exchange,request:'SUBSCRIBE',update_bits:1|2}).catch(()=>{});await new Promise(r=>setTimeout(r,probeMs))}
     finally{this.off('trade',tr);this.off('bbo',bb);for(const s of cands)if(!this.md.has(s+'.'+exchange))await this.plants.ticker.request('RequestMarketDataUpdate',{symbol:s,exchange,request:'UNSUBSCRIBE',update_bits:1|2}).catch(()=>{})}
-    const best=[...seen].sort((x,y)=>y[1]-x[1])[0];if(!best)throw Error('Rithmic nu trimite date pentru '+root+' ('+cands.join(', ')+')');
-    return {symbol:best[0],exchange};
+    // nearest listed contract with data is the front month; move to the next one only when it clearly trades more (roll week)
+    const [c0,c1]=cands,v0=seen.get(c0),v1=seen.get(c1);let pick=v0!=null?c0:v1!=null?c1:null;if(v0!=null&&v1!=null&&v1>=10&&v1>2*v0)pick=c1;
+    if(!pick)throw Error('Rithmic nu trimite date pentru '+root+' ('+cands.join(', ')+')');
+    return {symbol:pick,exchange};
   }
   async subscribe(symbol,exchange){const k=symbol+'.'+exchange;if(this.md.has(k))return;await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'SUBSCRIBE',update_bits:1|2|4});this.md.set(k,{symbol,exchange})}
   async unsubscribe(symbol,exchange){const k=symbol+'.'+exchange;if(!this.md.has(k))return;this.md.delete(k);await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'UNSUBSCRIBE',update_bits:1|2|4}).catch(()=>{})}
@@ -177,7 +179,7 @@ export class RithmicSession extends EventEmitter{
   route(plant,name,m){
     switch(name){
       case 'LastTrade':if(m.trade_price!=null&&!m.is_snapshot)this.emit('trade',{symbol:m.symbol,exchange:m.exchange,p:m.trade_price,q:Number(m.trade_size_64??m.trade_size??0),side:m.aggressor==='BUY'?'buy':m.aggressor==='SELL'?'sell':null,t:m.ssboe?m.ssboe*1000+Math.floor((m.usecs||0)/1000):Date.now(),vol:m.volume!=null?Number(m.volume):null});break;
-      case 'BestBidOffer':this.emit('bbo',{symbol:m.symbol,exchange:m.exchange,bid:m.bid_price,bidSize:Number(m.bid_size_64??m.bid_size??0),ask:m.ask_price,askSize:Number(m.ask_size_64??m.ask_size??0),t:m.ssboe?m.ssboe*1000:Date.now()});break;
+      case 'BestBidOffer':this.emit('bbo',{symbol:m.symbol,exchange:m.exchange,bid:m.bid_price,bidSize:m.bid_size_64??m.bid_size,ask:m.ask_price,askSize:m.ask_size_64??m.ask_size,t:m.ssboe?m.ssboe*1000:Date.now()});break;
       case 'OrderBook':this.emit('book',{symbol:m.symbol,exchange:m.exchange,type:m.update_type,bids:(m.bid_price||[]).map((p,i)=>[p,Number((m.bid_size_64||m.bid_size||[])[i]||0)]),asks:(m.ask_price||[]).map((p,i)=>[p,Number((m.ask_size_64||m.ask_size||[])[i]||0)]),t:m.ssboe?m.ssboe*1000:Date.now()});break;
       case 'RithmicOrderNotification':{
         if(!m.basket_id)break;const prev=this.orders.get(m.basket_id)||{};
