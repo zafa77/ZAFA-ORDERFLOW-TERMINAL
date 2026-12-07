@@ -30,7 +30,7 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
   event(ev,d){
     switch(ev){
       case 'trade':if(this.cur?.info&&d.symbol===this.cur.info.symbol)this.cur.h.trade?.(d);break;
-      case 'bbo':if(this.cur?.info&&d.symbol===this.cur.info.symbol){const q={...this.cur.bbo};for(const k of ['bid','ask','bidSize','askSize','t'])if(d[k]!=null)q[k]=d[k];this.cur.bbo=q;d=q;const key='rt:'+this.cur.info.root;if(pos(d.bid)&&pos(d.ask))sim.quote(key,{bid:d.bid,ask:d.ask,last:this.cur.last||(d.bid+d.ask)/2,t:Date.now()})}break;
+      case 'bbo':if(this.cur?.info&&d.symbol===this.cur.info.symbol){const q={...this.cur.bbo};for(const k of ['bid','ask','bidSize','askSize','t'])if(d[k]!=null)q[k]=d[k];this.cur.bbo=q;d=q;const key='rt:'+this.cur.info.root;if(pos(d.bid)&&pos(d.ask))sim.quote(key,{bid:d.bid,ask:d.ask,last:this.cur.last||(d.bid+d.ask)/2,t:Date.now()});const n=Date.now();if(n-ticket.lastQuote>250){ticket.lastQuote=n;ui.quote()}}break;
       case 'book':if(this.cur?.info&&d.symbol===this.cur.info.symbol)this.applyBook(d);break;
       case 'order':this.orders.set(d.basket,d);ui.soon();break;
       case 'fill':this.fills.unshift(d);this.fills.length=Math.min(this.fills.length,200);ui.toast((d.side==='buy'?'Cumpărat ':'Vândut ')+d.qty+' '+d.symbol+' @ '+d.price);ui.soon();break;
