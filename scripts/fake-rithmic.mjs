@@ -22,7 +22,7 @@ function synth(){
 }
 
 export const schema=synth();
-export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map()};
+export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map(),noFront:false};
 
 
 export class FakeWS{
@@ -38,7 +38,7 @@ export class FakeWS{
       case 'RequestAccountList':this.reply(R,{...u,rq_handler_rp_code:['0'],account_id:'ACC1',account_name:'Eval 50K',fcm_id:'FCM',ib_id:'IB'});done();break;
       case 'RequestTradeRoutes':this.reply(R,{...u,rq_handler_rp_code:['0'],fcm_id:'FCM',ib_id:'IB',exchange:'CME',trade_route:'simulator',status:'UP',is_default:true});done();break;
       case 'RequestPnLPositionSnapshot':done();this.reply('AccountPnLPositionUpdate',{account_id:'ACC1',account_balance:'50000',open_position_pnl:'0',day_pnl:'0'});break;
-      case 'RequestFrontMonthContract':done({symbol:m.symbol,trading_symbol:m.symbol+'Z6',trading_exchange:m.exchange});break;
+      case 'RequestFrontMonthContract':if(control.noFront){this.reply(R,{...u,rp_code:['7','no data']});break}done({symbol:m.symbol,trading_symbol:m.symbol+'Z6',trading_exchange:m.exchange});break;
       case 'RequestMarketDataUpdate':done();if(m.request==='SUBSCRIBE'){this.reply('LastTrade',{symbol:m.symbol,exchange:m.exchange,trade_price:21000,trade_size_64:2,aggressor:'BUY',ssboe:Math.floor(Date.now()/1000)});this.reply('BestBidOffer',{symbol:m.symbol,exchange:m.exchange,bid_price:20999.75,ask_price:21000,bid_size_64:5,ask_size_64:7})}break;
       case 'RequestTimeBarReplay':{const span=m.finish_index-m.start_index,step=(m.bar_type==='DAILY_BAR'?1440:m.bar_type_period||1)*60;if(span<120){this.reply(R,{...u,rq_handler_rp_code:['0'],marker:1765000000,open_price:1,high_price:2,low_price:.5,close_price:1.5,volume:10});done();break}
         let c=control.last;const rows=[];for(let t=Math.floor(m.finish_index/step)*step-step;t>=m.start_index&&rows.length<300;t-=step){const o=c+Math.round((Math.random()-.5)*16)*.25,h=Math.max(o,c)+Math.round(Math.random()*8)*.25,l=Math.min(o,c)-Math.round(Math.random()*8)*.25;rows.push({marker:t,open_price:o,high_price:h,low_price:l,close_price:c,volume:100+Math.floor(Math.random()*900)});c=o}

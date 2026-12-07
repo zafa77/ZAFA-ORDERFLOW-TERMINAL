@@ -63,6 +63,7 @@ ok(!JSON.stringify(snap).includes('good-pass'),'password never in snapshot');
 await new Promise(r=>setTimeout(r,10));eq(sess.pnl.get('ACC1').balance,50000,'account pnl update');
 const c=await sess.frontMonth('MNQ','CME');eq(c.symbol,'MNQZ6','front month');
 const trades=[];sess.on('trade',t=>trades.push(t));await sess.subscribe(c.symbol,c.exchange);await new Promise(r=>setTimeout(r,10));eq(trades[0].p,21000,'last trade event');eq(trades[0].side,'buy');
+control.noFront=true;const fb=await sess.resolveContract('MNQ','CME','HMUZ',{probeMs:30,now:new Date(Date.UTC(2026,11,7))});eq(fb.symbol,'MNQZ6','calendar fallback when front month has no data');control.noFront=false;
 eq((await sess.bars('MNQZ6','CME',1,1,2))[0].c,1.5,'history bars');
 const r1=await sess.newOrder({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'limit',qty:1,price:20990});ok(r1.basket,'basket id');
 const no=sent.filter(s=>s.name==='RequestNewOrder').at(-1).m;eq([no.price_type,no.price,no.trade_route,no.transaction_type,no.quantity_64,no.manual_or_auto],['LIMIT',20990,'simulator','BUY',1,'MANUAL'],'new order fields');

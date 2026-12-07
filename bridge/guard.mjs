@@ -3,12 +3,12 @@
 
 // Contracts the bridge can trade. Point value = $ per 1.00 price move; tick = minimum price step.
 export const FUTURES={
-  NQ:{exchange:'CME',tick:.25,pv:20,name:'E-mini Nasdaq-100'},MNQ:{exchange:'CME',tick:.25,pv:2,name:'Micro E-mini Nasdaq-100'},
-  ES:{exchange:'CME',tick:.25,pv:50,name:'E-mini S&P 500'},MES:{exchange:'CME',tick:.25,pv:5,name:'Micro E-mini S&P 500'},
-  YM:{exchange:'CBOT',tick:1,pv:5,name:'E-mini Dow'},MYM:{exchange:'CBOT',tick:1,pv:.5,name:'Micro E-mini Dow'},
-  RTY:{exchange:'CME',tick:.1,pv:50,name:'E-mini Russell 2000'},M2K:{exchange:'CME',tick:.1,pv:5,name:'Micro E-mini Russell 2000'},
-  GC:{exchange:'COMEX',tick:.1,pv:100,name:'Gold'},MGC:{exchange:'COMEX',tick:.1,pv:10,name:'Micro Gold'},
-  CL:{exchange:'NYMEX',tick:.01,pv:1000,name:'Crude Oil'},MCL:{exchange:'NYMEX',tick:.01,pv:100,name:'Micro Crude Oil'}
+  NQ:{exchange:'CME',months:'HMUZ',tick:.25,pv:20,name:'E-mini Nasdaq-100'},MNQ:{exchange:'CME',months:'HMUZ',tick:.25,pv:2,name:'Micro E-mini Nasdaq-100'},
+  ES:{exchange:'CME',months:'HMUZ',tick:.25,pv:50,name:'E-mini S&P 500'},MES:{exchange:'CME',months:'HMUZ',tick:.25,pv:5,name:'Micro E-mini S&P 500'},
+  YM:{exchange:'CBOT',months:'HMUZ',tick:1,pv:5,name:'E-mini Dow'},MYM:{exchange:'CBOT',months:'HMUZ',tick:1,pv:.5,name:'Micro E-mini Dow'},
+  RTY:{exchange:'CME',months:'HMUZ',tick:.1,pv:50,name:'E-mini Russell 2000'},M2K:{exchange:'CME',months:'HMUZ',tick:.1,pv:5,name:'Micro E-mini Russell 2000'},
+  GC:{exchange:'COMEX',months:'GJMQVZ',tick:.1,pv:100,name:'Gold'},MGC:{exchange:'COMEX',months:'GJMQVZ',tick:.1,pv:10,name:'Micro Gold'},
+  CL:{exchange:'NYMEX',months:'FGHJKMNQUVXZ',tick:.01,pv:1000,name:'Crude Oil'},MCL:{exchange:'NYMEX',months:'FGHJKMNQUVXZ',tick:.01,pv:100,name:'Micro Crude Oil'}
 };
 export const rootOf=sym=>{const m=/^([A-Z0-9]+?)([FGHJKMNQUVXZ]\d{1,2})$/.exec(String(sym||''));return m&&FUTURES[m[1]]?m[1]:FUTURES[sym]?sym:null};
 

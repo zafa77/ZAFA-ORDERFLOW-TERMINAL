@@ -116,7 +116,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
       finally{password=null}
     },
     async logout(){if(session){const s=session;session=null;await s.logout()}return true},
-    async subscribe(m){const s=need(),root=rootOf(m.root);if(!root)throw Error('Contract necunoscut.');const f=FUTURES[root];const c=await s.frontMonth(root,f.exchange);await s.subscribe(c.symbol,c.exchange);return {...c,root,tick:f.tick,pv:f.pv,name:f.name}},
+    async subscribe(m){const s=need(),root=rootOf(m.root);if(!root)throw Error('Contract necunoscut.');const f=FUTURES[root];const c=await s.resolveContract(root,f.exchange,f.months);await s.subscribe(c.symbol,c.exchange);return {...c,root,tick:f.tick,pv:f.pv,name:f.name}},
     async unsubscribe(m){await need().unsubscribe(String(m.symbol),String(m.exchange));return true},
     async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.symbol),String(m.exchange),min,from,to)},
     async rules(m){const a=String(m.account);const g=guard(a);if(g.s.lock)throw Error('Regulile nu pot fi schimbate cât timp contul e blocat.');g.setRules(cleanLiveRules({...g.rules,...m.rules}));for(const x of guards.values())if(x!==g&&!x.s.lock)x.setRules(g.rules);persist();return guardView(a)},

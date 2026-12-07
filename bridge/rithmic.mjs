@@ -129,6 +129,18 @@ export class RithmicSession extends EventEmitter{
 
   // ---------- market data ----------
   async frontMonth(root,exchange){const r=await this.plants.ticker.request('RequestFrontMonthContract',{symbol:root,exchange,need_updates:false});return {symbol:r.last.trading_symbol||r.last.symbol,exchange:r.last.trading_exchange||exchange}}
+  /** Front month from Rithmic; when the system has no front-month data (e.g. Rithmic Test answers "7 no data"),
+   *  try the next listed contracts by calendar and keep the one that trades most in a short probe. */
+  async resolveContract(root,exchange,months,{probeMs=3000,now=new Date()}={}){
+    try{return await this.frontMonth(root,exchange)}catch(e){if(!/no data/i.test(e.message)||!months)throw e}
+    const cands=[];for(let i=0;cands.length<2&&i<14;i++){const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+i,1)),code='FGHJKMNQUVXZ'[d.getUTCMonth()];if(months.includes(code))cands.push(root+code+(d.getUTCFullYear()%10))}
+    const seen=new Map(),tr=t=>{if(cands.includes(t.symbol))seen.set(t.symbol,(seen.get(t.symbol)||0)+(t.q||1))},bb=b=>{if(cands.includes(b.symbol)&&!seen.has(b.symbol))seen.set(b.symbol,0)};
+    this.on('trade',tr);this.on('bbo',bb);
+    try{for(const s of cands)await this.plants.ticker.request('RequestMarketDataUpdate',{symbol:s,exchange,request:'SUBSCRIBE',update_bits:1|2}).catch(()=>{});await new Promise(r=>setTimeout(r,probeMs))}
+    finally{this.off('trade',tr);this.off('bbo',bb);for(const s of cands)if(!this.md.has(s+'.'+exchange))await this.plants.ticker.request('RequestMarketDataUpdate',{symbol:s,exchange,request:'UNSUBSCRIBE',update_bits:1|2}).catch(()=>{})}
+    const best=[...seen].sort((x,y)=>y[1]-x[1])[0];if(!best)throw Error('Rithmic nu trimite date pentru '+root+' ('+cands.join(', ')+')');
+    return {symbol:best[0],exchange};
+  }
   async subscribe(symbol,exchange){const k=symbol+'.'+exchange;if(this.md.has(k))return;await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'SUBSCRIBE',update_bits:1|2|4});this.md.set(k,{symbol,exchange})}
   async unsubscribe(symbol,exchange){const k=symbol+'.'+exchange;if(!this.md.has(k))return;this.md.delete(k);await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'UNSUBSCRIBE',update_bits:1|2|4}).catch(()=>{})}
   async bars(symbol,exchange,minutes,fromSec,toSec){
