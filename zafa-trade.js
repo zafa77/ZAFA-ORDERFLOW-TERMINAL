@@ -261,7 +261,7 @@ const ui={open:false,timer:null,askResolve:null,
       if(b.dataset.ztUnlock!==undefined){if(acc.kind==='paper'){if(!sim.unlock())this.toast('Blocajul de drawdown cere reset.',true)}else bridge.req('unlock',{account:acc.id}).then(g=>bridge.guards.set(acc.id,g),e=>this.toast(e.message,true));this.render(true)}
       if(b.dataset.ztReset!==undefined)this.ask('Resetezi contul Paper (sold, istoric, blocaje)?').then(y=>{if(y){sim.reset();this.render(true)}});
       if(b.dataset.ztCsv!==undefined){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([sim.csv()],{type:'text/csv'}));a.download='zafa-paper-fills.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}});
-    if(meta){const g=document.createElement('optgroup');g.label='Rithmic · local (CME)';for(const r of Object.keys(FUT)){const o=document.createElement('option');o.value='rt:'+r;o.textContent=r+' · Rithmic';g.appendChild(o)}$('marketSelect')?.appendChild(g)}
+    
     setInterval(()=>{if(this.open)this.render()},1000);
     return true;
   },

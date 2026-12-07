@@ -26,7 +26,7 @@ free/open tooling; no billing plan, domain or provider account was created.
   allowed for current Canvas/UI layouts. connect-src allows only observed public
   market endpoints; Academy/privacy have no network connections. If a data provider
   changes endpoints, verify and explicitly add only the exact necessary origin.
-- Current code is split into terminal.js, liquidity-app.js, academy-app.js; update
+- Current code is split into terminal.js, zen.js, academy-app.js; update
   those JS files for behavior changes. Do not reintroduce inline script/event attributes.
 - Test live WS/REST feeds, market switching, replay imports/exports, alerts/audio,
   Ctrl-select/Delete, drawings, privacy page and Academy on desktop/mobile under
