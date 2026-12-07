@@ -86,7 +86,6 @@ const mc=$('miniChart');if(mc){const m=mc.getContext('2d'),data=[];let p=100;for
   if(!reduce)setInterval(()=>{const l=data.at(-1),o=l.c,c=o+(Math.random()-.5)*2;data.push({o,c,h:Math.max(o,c)+Math.random(),l:Math.min(o,c)-Math.random()});draw()},900)}
 
 // ---- page polish: solid nav after scroll, reveals, card spotlight
-const nav=$('nav'),onScroll=()=>nav.classList.toggle('solid',scrollY>40);addEventListener('scroll',onScroll,{passive:true});onScroll();
 const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15}):null;
 document.querySelectorAll('.reveal').forEach(el=>io?io.observe(el):el.classList.add('in'));
 document.querySelectorAll('.card').forEach(c=>c.addEventListener('pointermove',e=>{const b=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-b.left)+'px');c.style.setProperty('--my',(e.clientY-b.top)+'px')}));

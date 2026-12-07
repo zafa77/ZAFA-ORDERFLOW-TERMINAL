@@ -130,3 +130,6 @@ body.zen [data-indicator="heat"],body.zen #widget-heat,body.zen #correlationOpen
 }
 @media (prefers-reduced-motion:reduce){body.zen *{animation:none!important;transition:none!important}}
 body.zen.zen-rail #zenTheme{right:370px}
+.lang-switch{display:inline-flex;padding:3px;border-radius:999px;border:1px solid var(--z-line);background:var(--z-panel);gap:2px}
+.lang-switch button{border:0;background:transparent;color:var(--z-muted);font:800 11px Manrope,"Segoe UI",sans-serif;letter-spacing:.08em;padding:6px 9px;border-radius:999px;cursor:pointer}
+.lang-switch button[aria-pressed=true]{background:#262C42;color:var(--z-text)}
