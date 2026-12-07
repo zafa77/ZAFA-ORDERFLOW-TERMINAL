@@ -50,8 +50,11 @@ Trading happens **on the terminal's own chart and DOM**: Orderflow Terminal → 
   - TLS connection and system list on the Rithmic Test gateway;
   - login encoding: a made-up user received Rithmic's `13 permission denied`;
   - the full UI flow against a fake gateway: login, market data, brackets, drag-to-modify, guard refusals and STOP TOTAL.
-  - on **Rithmic Test** with the owner's account (7 Dec 2026): login, account list, MNQZ6 market data and history, a limit bracket order placed, moved by dragging its line, and cancelled with ✕. Rithmic confirmed each step.
-- **Not yet verified:** a filled entry with its TP/SL legs, flatten and STOP TOTAL on Rithmic.
+  - on **Rithmic Test** with the owner's account (7 Dec 2026), each step confirmed by Rithmic:
+    - login, account list, MNQZ6 market data and history;
+    - a limit bracket order placed, moved by dragging its line, and cancelled with ✕;
+    - a market buy filled with its stop-loss leg working, then closed: flatten filled the exit and cancelled the stop.
+- **Not yet verified:** STOP TOTAL and the daily-loss lock on Rithmic.
 
 ### Before trading a real account
 
