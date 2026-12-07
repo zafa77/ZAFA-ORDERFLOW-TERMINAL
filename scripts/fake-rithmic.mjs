@@ -22,7 +22,7 @@ function synth(){
 }
 
 export const schema=synth();
-export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map(),noFront:false};
+export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map(),noFront:false,denyLogin:false};
 
 
 export class FakeWS{
@@ -33,7 +33,7 @@ export class FakeWS{
     const name=TEMPLATES[peekTemplate(buf)],m=decode(schema,name,buf),u={user_msg:m.user_msg};sent.push({name,m,ws:this});
     const R=TEMPLATES[TID[name]+1],done=x=>this.reply(R,{...u,rp_code:['0'],...x});
     switch(name){
-      case 'RequestLogin':if(m.password!=='good-pass'){this.reply(R,{...u,rp_code:['13','permission denied']});break}this.infra=m.infra_type;done({heartbeat_interval:60,fcm_id:'FCM',ib_id:'IB'});break;
+      case 'RequestLogin':if(m.password!=='good-pass'||control.denyLogin){this.reply(R,{...u,rp_code:['13','permission denied']});break}this.infra=m.infra_type;done({heartbeat_interval:60,fcm_id:'FCM',ib_id:'IB'});break;
       case 'RequestLoginInfo':done({fcm_id:'FCM',ib_id:'IB',user_type:'USER_TYPE_TRADER'});break;
       case 'RequestAccountList':this.reply(R,{...u,rq_handler_rp_code:['0'],account_id:'ACC1',account_name:'Eval 50K',fcm_id:'FCM',ib_id:'IB'});done();break;
       case 'RequestTradeRoutes':this.reply(R,{...u,rq_handler_rp_code:['0'],fcm_id:'FCM',ib_id:'IB',exchange:'CME',trade_route:'simulator',status:'UP',is_default:true});done();break;

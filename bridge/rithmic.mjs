@@ -38,7 +38,7 @@ export class Plant extends EventEmitter{
     });
   }
   frame(type,obj={}){const tid=TID[type];if(!tid)throw Error('no template for '+type);return encode(this.schema,type,{template_id:tid,...obj})}
-  send(type,obj){if(this.ws?.readyState!==1)throw Error(this.name+': not connected');this.ws.send(this.frame(type,obj))}
+  send(type,obj){if(this.ws?.readyState!==1)throw Error(this.name+': not connected');this.ws.send(this.frame(type,obj));this.emit('trace','out',type,obj)}
   /** Send a request and collect every response row until the one carrying rp_code. */
   request(type,obj={}){
     const key=this.name[0]+(++this.seq),respType=TEMPLATES[TID[type]+1];
@@ -51,6 +51,7 @@ export class Plant extends EventEmitter{
   receive(buf){
     let tid,name,msg;
     try{tid=peekTemplate(buf);name=TEMPLATES[tid];if(!name){this.emit('unknown',tid);return}msg=decode(this.schema,name,buf)}catch(e){this.emit('error',Error(this.name+': decode failed · '+e.message));return}
+    this.emit('trace','in',name,msg);
     const key=msg.user_msg?.[0];let p=key&&this.pending.get(key);
     if(!p&&(msg.rp_code||msg.rq_handler_rp_code))for(const v of this.pending.values())if(v.respType===name){p=v;break}
     if(p&&(name===p.respType||name==='Reject')){
@@ -86,27 +87,35 @@ export function indexFront(root,now=new Date()){
   throw Error('no contract');
 }
 export class RithmicSession extends EventEmitter{
-  constructor({schema,url,appName,appVersion,WS}={}){super();Object.assign(this,{schema,url,appName,appVersion,WS});this.plants={};this.accounts=[];this.routes=[];this.orders=new Map();this.positions=new Map();this.pnl=new Map();this.md=new Map();this.user=null;this.fcm=null;this.ib=null;this.userType=3}
+  #cred=null;
+  constructor({schema,url,appName,appVersion,WS,retryDelays=[1000,2000,5000,10000,20000,30000,30000,30000]}={}){super();Object.assign(this,{schema,url,appName,appVersion,WS,retryDelays});this.plants={};this.accounts=[];this.routes=[];this.orders=new Map();this.positions=new Map();this.pnl=new Map();this.md=new Map();this.user=null;this.fcm=null;this.ib=null;this.userType=3;this.system=null;this.kinds=null;this.reconnecting=false}
   get connected(){return !!this.plants.order}
-  async login({user,password,system,plants=['ticker','order','pnl','history']}){
-    if(this.connected)throw Error('already logged in');
+  /** keep:true holds the credentials in this process's memory only, so a dropped connection can log in again; logout or a forced logout clears them. */
+  async login({user,password,system,plants=['ticker','order','pnl','history'],keep=false}){
+    if(this.connected||this.reconnecting)throw Error('already logged in');
     if(!user||!password||!system)throw Error('user, password and system are required');
+    await this.openPlants(user,password,system,plants);
+    this.system=system;this.kinds=plants;if(keep){const c=Object.freeze({user,password});this.#cred=()=>c}else this.#cred=null;
+    await this.loadAccounts();
+    return this.snapshot();
+  }
+  get autoReconnect(){return !!this.#cred}
+  async openPlants(user,password,system,plants){
     const opened=[];
     try{
       const results=await Promise.all(plants.map(async kind=>{
-        const p=new Plant(this.schema,this.url,kind,{WS:this.WS});await p.open();opened.push(p);
+        const p=new Plant(this.schema,this.url,kind,{WS:this.WS});p.on('trace',(dir,n,m)=>this.emit('trace',kind,dir,n,m));await p.open();opened.push(p);
         const r=await p.request('RequestLogin',{template_version:'5.55',user,password,app_name:this.appName,app_version:this.appVersion,system_name:system,infra_type:INFRA[kind]});
         p.startHeartbeat(r.last.heartbeat_interval);
         p.on('message',(n,m)=>this.route(kind,n,m));
         p.on('closed',()=>this.lost(kind));
         p.on('error',e=>this.emit('log',e.message));
-        this.plants[kind]=p;return [kind,r.last];
+        return [kind,p,r.last];
       }));
-      const order=Object.fromEntries(results).order;
+      for(const [kind,p] of results)this.plants[kind]=p;
+      const order=results.find(r=>r[0]==='order')?.[2];
       this.user=user;this.fcm=order?.fcm_id;this.ib=order?.ib_id;
     }catch(e){for(const p of opened){p.closed=true;try{p.ws.close()}catch{}}this.plants={};throw e}
-    await this.loadAccounts();
-    return this.snapshot();
   }
   async loadAccounts(){
     const op=this.plants.order;
@@ -128,8 +137,19 @@ export class RithmicSession extends EventEmitter{
     this.emit('accounts',this.snapshot());
   }
   snapshot(){return {user:this.user,accounts:this.accounts,routes:this.routes.map(({exchange,route,status,isDefault})=>({exchange,route,status,isDefault})),orders:[...this.orders.values()],positions:[...this.positions.values()],pnl:[...this.pnl.values()]}}
-  lost(kind){this.emit('status',{state:'lost',plant:kind});this.logout().catch(()=>{})}
-  async logout(){const ps=Object.values(this.plants);this.plants={};this.md.clear();await Promise.all(ps.map(p=>p.close()));this.user=null;this.emit('status',{state:'logged-out'})}
+  lost(kind){if(this.reconnecting)return;if(this.#cred){this.reconnect(kind);return}this.emit('status',{state:'lost',plant:kind});this.logout().catch(()=>{})}
+  /** A plant dropped: close the others, log in again with backoff, then restore accounts, order/P&L updates and market data. */
+  async reconnect(kind){
+    this.reconnecting=true;const subs=[...this.md.values()],ps=Object.values(this.plants);this.plants={};this.md.clear();
+    for(const p of ps){p.closed=true;p.stopHeartbeat();try{p.ws?.close()}catch{}}
+    for(let i=0;i<this.retryDelays.length&&this.#cred;i++){
+      this.emit('status',{state:'reconnecting',plant:kind,attempt:i+1});await new Promise(r=>setTimeout(r,this.retryDelays[i]));if(!this.#cred)break;
+      try{const c=this.#cred();await this.openPlants(c.user,c.password,this.system,this.kinds);await this.loadAccounts();
+        for(const x of subs)await this.subscribe(x.symbol,x.exchange).catch(e=>this.emit('log','resubscribe failed: '+e.message));
+        this.reconnecting=false;this.emit('status',{state:'reconnected',attempt:i+1});return true}
+      catch(e){for(const p of Object.values(this.plants)){p.closed=true;try{p.ws?.close()}catch{}}this.plants={};this.emit('log','reconnect attempt '+(i+1)+' failed: '+e.message)}}
+    this.reconnecting=false;const gaveUp=!!this.#cred;this.#cred=null;if(gaveUp){this.emit('status',{state:'lost',plant:kind});await this.logout().catch(()=>{})}return false}
+  async logout(){this.#cred=null;const ps=Object.values(this.plants);this.plants={};this.md.clear();await Promise.all(ps.map(p=>p.close()));this.user=null;this.emit('status',{state:'logged-out'})}
   account(id){const a=this.accounts.find(x=>x.id===id);if(!a)throw Error('unknown account');return a}
   routeFor(a,exchange){const rs=this.routes.filter(r=>r.exchange===exchange&&(!r.fcm||r.fcm===a.fcm)&&(!r.ib||r.ib===a.ib));const r=rs.find(x=>x.isDefault)||rs[0];if(!r)throw Error('no trade route for '+exchange);return r.route}
 
@@ -148,7 +168,7 @@ export class RithmicSession extends EventEmitter{
     finally{this.off('trade',tr);this.off('bbo',bb);for(const s of cands)if(!this.md.has(s+'.'+exchange))await this.plants.ticker.request('RequestMarketDataUpdate',{symbol:s,exchange,request:'UNSUBSCRIBE',update_bits:1|2}).catch(()=>{})}
     // nearest listed contract with data is the front month; move to the next one only when it clearly trades more (roll week)
     const [c0,c1]=cands,v0=seen.get(c0),v1=seen.get(c1);let pick=v0!=null?c0:v1!=null?c1:null;if(v0!=null&&v1!=null&&v1>=10&&v1>2*v0)pick=c1;
-    if(!pick)throw Error('Rithmic nu trimite date pentru '+root+' ('+cands.join(', ')+')');
+    if(!pick)throw Error('Rithmic sends no data for '+root+' ('+cands.join(', ')+')');
     return {symbol:pick,exchange};
   }
   async subscribe(symbol,exchange){const k=symbol+'.'+exchange;if(this.md.has(k))return;await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'SUBSCRIBE',update_bits:1|2|4});this.md.set(k,{symbol,exchange})}
@@ -203,7 +223,7 @@ export class RithmicSession extends EventEmitter{
         break;
       case 'InstrumentPnLPositionUpdate':{const k=m.account_id+'|'+m.symbol+'|'+m.exchange;const p={account:m.account_id,symbol:m.symbol,exchange:m.exchange,qty:Number(m.net_quantity??0),avg:num(m.avg_open_fill_price),openPnL:num(m.open_position_pnl),dayPnL:num(m.day_pnl),buyQty:Number(m.order_buy_qty||0),sellQty:Number(m.order_sell_qty||0)};this.positions.set(k,p);this.emit('position',p);break}
       case 'AccountPnLPositionUpdate':{const p={account:m.account_id,balance:num(m.account_balance),openPnL:num(m.open_position_pnl),closedPnL:num(m.closed_position_pnl),dayPnL:num(m.day_pnl),buyingPower:num(m.available_buying_power),t:Date.now()};this.pnl.set(m.account_id,p);this.emit('pnl',p);break}
-      case 'ForcedLogout':this.emit('status',{state:'forced-logout',plant});this.logout().catch(()=>{});break;
+      case 'ForcedLogout':this.#cred=null;this.emit('status',{state:'forced-logout',plant});this.logout().catch(()=>{});break;
       case 'Reject':this.emit('log',plant+': reject · '+rpText(m));break;
       case 'TradeRoute':{const r={fcm:m.fcm_id,ib:m.ib_id,exchange:m.exchange,route:m.trade_route,status:m.status,isDefault:!!m.is_default};const i=this.routes.findIndex(x=>x.exchange===r.exchange&&x.route===r.route&&x.fcm===r.fcm);if(i>=0)this.routes[i]=r;else if(r.route)this.routes.push(r);break}
       default:break;

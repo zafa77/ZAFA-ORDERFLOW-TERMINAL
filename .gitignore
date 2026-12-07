@@ -22,3 +22,6 @@ qa-results/
 # Licensed Rithmic kit must never be committed
 *.proto
 RProtocolAPI*/
+
+# Rithmic session logs (bridge --log)
+*.jsonl

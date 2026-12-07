@@ -25,12 +25,15 @@ ZAFA Bridge connects the ZAFA terminal to Rithmic R|Protocol. It runs **only on 
 - Your R|Protocol API kit, kept on your computer. The licensed `.proto` files are **not** in this repository and must never be committed. Point to the kit's `proto` folder with `--kit`.
 - Rithmic credentials for the chosen system. Start with **Rithmic Test**, then your evaluation account. Use a funded account only after the prop firm confirms in writing that a self-built application is allowed.
 - For production systems, Rithmic requires conformance and an approved app name. Set the name with `--app-name` and the gateway address Rithmic gives you with `--gateway`.
+  The bridge refuses production systems (anything other than Rithmic Test / Paper Trading) until it is started with `--approved`. See [CONFORMANCE.md](CONFORMANCE.md) for the test run and the session log (`--log`).
 
 ## Run
 
 ```
 node bridge/zafa-bridge.mjs --kit "E:\RProtocolAPI\0.90.0.0\proto"
 ```
+
+Options: `--log session.jsonl` records every Rithmic request and response (user and password redacted; add `--log-md` for market data). `--approved` allows production systems after Rithmic's approval.
 
 Then open the address it prints, and in the terminal:
 
@@ -68,3 +71,7 @@ Options:
 - `node scripts/bridge-tests.mjs` runs the codec, guard, session and local-server tests against a fake gateway with a synthetic schema. It needs no kit, no credentials and no network.
 - `ZAFA_RITHMIC_KIT=<kit>/proto node scripts/bridge-tests.mjs` also checks your real kit.
 - `node scripts/bridge-demo.mjs` runs the UI against the fake gateway with **synthetic** prices, for checking the screens only. Log in with any user and the password `good-pass`.
+
+## Connection loss
+
+If a plant drops, the bridge reports it and the panel asks you to log in again. Tick **Reconnect automatically** at login to let the bridge log in again by itself (backoff up to ~2 minutes). It then restores accounts, order and P&L updates and market data. With that option the password stays in the bridge's memory on this computer only, until you log out. After a `ForcedLogout` from Rithmic the bridge never reconnects.

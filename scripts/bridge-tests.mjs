@@ -73,13 +73,29 @@ await sess.cancel({account:'ACC1',basket:r1.basket});await new Promise(r=>setTim
 await assert.rejects(sess.newOrder({account:'NOPE',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/unknown account/);n++;
 await assert.rejects(sess.newOrder({account:'ACC1',symbol:'GCZ6',exchange:'COMEX',side:'buy',type:'market',qty:1}),/no trade route/);n++;
 
+// ---------- connection loss, auto-reconnect, forced logout ----------
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+{const s2=new RithmicSession({schema,url:'wss://fake',appName:'T',appVersion:'1',WS:FakeWS,retryDelays:[5,5,5]}),st=[];s2.on('status',x=>st.push(x.state));
+ await s2.login({user:'u',password:'good-pass',system:'Rithmic Test',keep:true});eq(s2.autoReconnect,true,'auto-reconnect on when asked');await s2.subscribe('MNQZ6','CME');
+ ok(!(await import('node:util')).inspect(s2,{depth:1}).includes('good-pass')&&!Object.values(s2).some(v=>typeof v==='string'&&v.includes('good-pass'))&&!JSON.stringify(s2.snapshot()).includes('good-pass'),'kept password is not reachable from the session object');
+ const logins=sent.filter(x=>x.name==='RequestLogin').length;s2.plants.ticker.ws.close();for(let i=0;i<100&&st.at(-1)!=="reconnected";i++)await wait(20);
+ eq(st.includes('reconnecting')&&st.at(-1),'reconnected','dropped plant: reconnects');eq(s2.connected,true,'connected again');eq(sent.filter(x=>x.name==='RequestLogin').length-logins,4,'all 4 plants log in again');
+ eq(s2.md.has('MNQZ6.CME'),true,'market data restored');ok(sent.filter(x=>x.name==='RequestSubscribeForOrderUpdates').length>=2,'order updates re-subscribed');
+ control.denyLogin=true;st.length=0;s2.plants.order.ws.close();for(let i=0;i<100&&st.at(-1)!=="logged-out";i++)await wait(20);control.denyLogin=false;
+ eq(st.filter(x=>x==='reconnecting').length,3,'gives up after the retry list');eq(st.at(-1),'logged-out','then logs out');eq(s2.connected,false);eq(s2.autoReconnect,false,'credentials dropped after giving up');}
+{const s3=new RithmicSession({schema,url:'wss://fake',appName:'T',appVersion:'1',WS:FakeWS,retryDelays:[5]}),st=[];s3.on('status',x=>st.push(x.state));
+ await s3.login({user:'u',password:'good-pass',system:'Rithmic Test'});eq(s3.autoReconnect,false,'off by default');s3.plants.pnl.ws.close();await wait(40);eq(st[0],'lost','without auto-reconnect a drop is reported');eq(s3.connected,false);}
+{const s4=new RithmicSession({schema,url:'wss://fake',appName:'T',appVersion:'1',WS:FakeWS,retryDelays:[5]}),st=[];s4.on('status',x=>st.push(x.state));
+ await s4.login({user:'u',password:'good-pass',system:'Rithmic Test',keep:true});s4.plants.order.ws.reply('ForcedLogout',{});await wait(40);
+ eq(st[0],'forced-logout','forced logout reported');ok(!st.includes('reconnecting'),'never reconnects after a forced logout');eq(s4.connected,false);eq(s4.autoReconnect,false);}
+
 // ---------- bridge ops (guard in front of every order) ----------
 const quiet=()=>{};
 const bridge=createBridge({port:18770,gateway:'wss://fake',appName:'T',appVersion:'1',token:'t0ken'},{schema,stateFile:null,log:quiet,systems:async()=>['Rithmic Test'],
   Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
 eq(await bridge.ops.systems(),['Rithmic Test']);
 const loginMsg={user:'u',password:'good-pass',system:'Rithmic Test'};const lr=await bridge.ops.login(loginMsg);eq(loginMsg.password,null,'password dropped from request object');eq(lr.guards[0].rules.requireSL,true,'live default requires SL');
-await rejects(bridge.ops.login({user:'u',password:'x',system:'s'}),/deja/,'double login refused');
+await rejects(bridge.ops.login({user:'u',password:'x',system:'Rithmic Test'}),/deja/,'double login refused');
 const sub=await bridge.ops.subscribe({root:'MNQ'});eq([sub.symbol,sub.tick,sub.pv],['MNQZ6',.25,2]);await new Promise(r=>setTimeout(r,10));
 await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/SL/,'guard blocks entry without SL');
 const before=sent.length;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:9,sl:20990}),/contracte/);eq(sent.length,before,'blocked order never reaches Rithmic');
@@ -92,6 +108,16 @@ await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',sid
 await rejects(bridge.ops.rules({account:'ACC1',rules:{dailyLossLimit:99999}}),/blocat/,'rules frozen while locked');
 await rejects(bridge.ops.unlock({account:'ACC1'}),/18:00/,'kill cannot be lifted the same day');
 
+// production systems stay locked until Rithmic approves the app; session log never holds credentials
+{const nlog=sent.filter(x=>x.name==='RequestLogin').length;await rejects(bridge.ops.login({user:'u',password:'good-pass',system:'LucidTrading'}),/approval/,'production system refused without --approved');eq(sent.filter(x=>x.name==='RequestLogin').length,nlog,'nothing sent to Rithmic');}
+{const {mkdtempSync,readFileSync:rf,rmSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join:jn}=await import('node:path');const dir=mkdtempSync(jn(tmpdir(),'zafa-')),file=jn(dir,'s.jsonl');
+ const b2=createBridge({port:18771,gateway:'wss://fake',appName:'T',appVersion:'1',token:'x',log:file},{schema,stateFile:null,log:quiet,Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
+ await b2.ops.login({user:'someone',password:'good-pass',system:'Rithmic Test',keep:true});await b2.ops.subscribe({root:'MNQ'});await wait(20);await b2.ops.logout();const txt=rf(file,'utf8');
+ ok(txt.includes('"msg":"RequestLogin"')&&txt.includes('"msg":"ResponseLogin"'),'session log has requests and responses');ok(!txt.includes('good-pass')&&!txt.includes('someone'),'session log has no user or password');
+ ok(!txt.includes('"msg":"LastTrade"'),'market data left out by default');rmSync(dir,{recursive:true,force:true});
+ const b3=createBridge({port:18772,gateway:'wss://fake',appName:'T',appVersion:'1',token:'x',approved:true},{schema,stateFile:null,log:quiet,Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
+ await b3.ops.login({user:'u',password:'good-pass',system:'LucidTrading'});ok(b3.session.connected,'with --approved the production system is allowed');await b3.ops.logout();}
+eq(parseArgs(['--kit','x','--approved','--log','a.jsonl']).approved,true);eq(parseArgs(['--kit','x']).approved,false,'approval is off by default');
 // ---------- local server ----------
 eq(parseArgs(['--kit','x']).port,8770);assert.throws(()=>parseArgs(['--gateway','http://evil']),/wss/);n++;
 const html=transformHtml('<html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\' https://api.x"></head>',{port:8770,token:'abc'});

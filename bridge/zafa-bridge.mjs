@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // ZAFA Bridge — local connector between the ZAFA terminal and Rithmic R|Protocol.
-// Usage: node bridge/zafa-bridge.mjs --kit "<path to your R|Protocol kit>/proto" [--port 8770] [--gateway wss://...]
+// Usage: node bridge/zafa-bridge.mjs --kit "<path to your R|Protocol kit>/proto" [--port 8770] [--gateway wss://...] [--log session.jsonl] [--approved]
 // Binds 127.0.0.1 only. Credentials are typed in the local terminal, kept in memory for the login call only, never logged.
 import http from 'node:http';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
-import {readFileSync,existsSync,statSync,mkdirSync,writeFileSync} from 'node:fs';
+import {readFileSync,existsSync,statSync,mkdirSync,writeFileSync,appendFileSync} from 'node:fs';
 import {resolve,dirname,extname,join,sep} from 'node:path';
 import {homedir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -14,12 +14,14 @@ import {FUTURES,LiveGuard,cleanLiveRules,rootOf} from './guard.mjs';
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const TEST_GATEWAY='wss://rituz00100.rithmic.com:443';
+// Systems usable before Rithmic approves the app. Anything else (e.g. LucidTrading) needs --approved.
+export const TEST_SYSTEMS=/^Rithmic (Test|Paper Trading)$/i;
 
 export function parseArgs(argv){
-  const o={port:8770,gateway:TEST_GATEWAY,appName:'ZAFA Terminal',appVersion:'0.1.0',kit:process.env.ZAFA_RITHMIC_KIT||null};
+  const o={port:8770,gateway:TEST_GATEWAY,appName:'ZAFA Terminal',appVersion:'0.1.0',kit:process.env.ZAFA_RITHMIC_KIT||null,approved:false,log:null,logMd:false};
   for(let i=0;i<argv.length;i++){const k=argv[i],v=argv[i+1];
     if(k==='--kit'){o.kit=v;i++}else if(k==='--port'){o.port=Number(v);i++}else if(k==='--gateway'){o.gateway=v;i++}
-    else if(k==='--app-name'){o.appName=v;i++}else if(k==='--app-version'){o.appVersion=v;i++}else if(k==='--help'||k==='-h')o.help=true}
+    else if(k==='--app-name'){o.appName=v;i++}else if(k==='--app-version'){o.appVersion=v;i++}else if(k==='--log'){o.log=v;i++}else if(k==='--log-md')o.logMd=true;else if(k==='--approved')o.approved=true;else if(k==='--help'||k==='-h')o.help=true}
   if(!Number.isInteger(o.port)||o.port<1024||o.port>65535)throw Error('--port must be 1024-65535');
   if(!/^wss:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(o.gateway))throw Error('--gateway must be a wss:// address');
   return o;
@@ -81,6 +83,11 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
   const guard=acct=>{if(!guards.has(acct))guards.set(acct,new LiveGuard({rules:stored.rules,state:stored.accounts?.[acct],now}));return guards.get(acct)};
   const persist=()=>{if(!stateFile)return;try{mkdirSync(dirname(stateFile),{recursive:true});const accounts={};for(const [k,g] of guards)accounts[k]=g.s;stored={rules:[...guards.values()][0]?.rules||stored.rules,accounts:{...stored.accounts,...accounts}};writeFileSync(stateFile,JSON.stringify(stored,null,1))}catch(e){log('guard state not saved:',e.message)}};
   const broadcast=(ev,data)=>{for(const c of clients)if(c.open)c.send({ev,data})};
+  // session log for Rithmic support / conformance: every request and response, with user and password redacted
+  const MD=new Set(['LastTrade','BestBidOffer','OrderBook']),SECRET=new Set(['password','user']);
+  const trace=(plant,dir,name,msg)=>{if(!opts.log||(!opts.logMd&&MD.has(name)))return;
+    try{const f={};for(const [k,v] of Object.entries(msg||{}))f[k]=SECRET.has(k)?'***':typeof v==='bigint'?v.toString():v;
+      appendFileSync(opts.log,JSON.stringify({t:new Date(now()).toISOString(),plant,dir,msg:name,...f})+'\n')}catch(e){log('session log not written:',e.message)}};
 
   function wire(s){
     s.on('trade',t=>{last.set(t.symbol,{p:t.p,t:now()});broadcast('trade',t)});
@@ -90,8 +97,8 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
     s.on('reject',r=>{log('reject',r.symbol,r.text);broadcast('reject',r)});
     s.on('position',p=>broadcast('position',p));
     s.on('pnl',p=>{broadcast('pnl',p);const g=guard(p.account),lk=g.observe(p);if(lk){log('RISK LOCK',p.account,lk.reason);persist();flattenAll(p.account,'risk lock').catch(e=>log('flatten failed:',e.message));broadcast('lock',{account:p.account,lock:lk})}});
-    s.on('accounts',a=>broadcast('accounts',a));s.on('status',st=>{log('status',st.state,st.plant||'');broadcast('status',st);if(session===s&&!s.connected)session=null});
-    s.on('log',m=>log(m));
+    s.on('accounts',a=>broadcast('accounts',a));s.on('status',st=>{log('status',st.state,st.plant||'',st.attempt?'attempt '+st.attempt:'');broadcast('status',st);if(session===s&&['logged-out','lost','forced-logout'].includes(st.state))session=null});
+    s.on('log',m=>log(m));s.on('trace',trace);
   }
   async function flattenAll(account,why){
     if(!session)return;log('flatten all',account,why);
@@ -104,13 +111,14 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
   const guardView=a=>{const g=guard(a);return {account:a,rules:g.rules,lock:g.s.lock,threshold:Number.isFinite(g.threshold())?g.threshold():null,peak:g.s.peak}};
 
   const ops={
-    async hello(){return {gateway:opts.gateway,app:opts.appName,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id))}:null}},
+    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id))}:null}},
     async systems(){return await systems(schema,opts.gateway)},
     async login(m){
-      if(session?.connected)throw Error('Ești deja conectat.');
-      const user=String(m.user||''),system=String(m.system||'');let password=String(m.password||'');m.password=null;
+      const user=String(m.user||''),system=String(m.system||''),keep=m.keep===true;let password=String(m.password||'');m.password=null;
+      if(!opts.approved&&!TEST_SYSTEMS.test(system)){password=null;throw Error('Production systems ('+system+') need Rithmic approval first. After approval, start the bridge with --approved, the approved --app-name and the --gateway Rithmic gives you.')}
+      if(session?.connected||session?.reconnecting){password=null;throw Error('Ești deja conectat.')}
       const s=new Session({schema,url:opts.gateway,appName:opts.appName,appVersion:opts.appVersion});wire(s);
-      try{log('login',system,'(credentials not logged)');const snap=await s.login({user,password,system});session=s;broadcast('status',{state:'logged-in',system});
+      try{log('login',system,keep?'(auto-reconnect on; credentials kept in memory only, never logged)':'(credentials not logged)');const snap=await s.login({user,password,system,keep});session=s;broadcast('status',{state:'logged-in',system,autoReconnect:keep});
         return {...snap,guards:snap.accounts.map(a=>guardView(a.id))}}
       catch(e){s.removeAllListeners();const msg=String(e.message);throw Error(password?msg.split(password).join('***'):msg)}
       finally{password=null}
@@ -178,9 +186,9 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
 // ---------------------------------------------------------------- CLI
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   let opts;try{opts=parseArgs(process.argv.slice(2))}catch(e){console.error(e.message);process.exit(2)}
-  if(opts.help||!opts.kit){console.log('ZAFA Bridge\n  node bridge/zafa-bridge.mjs --kit "<R|Protocol kit>/proto" [--port 8770] [--gateway wss://rituz00100.rithmic.com:443] [--app-name "ZAFA Terminal"]\n  The kit stays on your computer; it is not part of this repository.');process.exit(opts.help?0:2)}
+  if(opts.help||!opts.kit){console.log('ZAFA Bridge\n  node bridge/zafa-bridge.mjs --kit "<R|Protocol kit>/proto" [--port 8770] [--gateway wss://rituz00100.rithmic.com:443] [--app-name "ZAFA Terminal"]\n    [--log session.jsonl]  write every Rithmic request/response (user and password redacted); add --log-md for market data too\n    [--approved]           allow production systems, only after Rithmic has approved the app\n  The kit stays on your computer; it is not part of this repository.');process.exit(opts.help?0:2)}
   let schema;try{schema=loadProtoDir(resolve(opts.kit));checkSchema(schema)}catch(e){console.error('Kit error:',e.message);process.exit(2)}
   const b=createBridge(opts,{schema});await b.listen();
-  console.log(`\nZAFA Bridge pornit · gateway ${opts.gateway}\nDeschide terminalul local: http://127.0.0.1:${opts.port}/terminal.html\n(Numai pe acest calculator. Ctrl+C oprește conectorul și face logout.)\n`);
-  const stop=async()=>{console.log('\noprire…');await b.close();process.exit(0)};process.on('SIGINT',stop);process.on('SIGTERM',stop);
+  console.log(`\nZAFA Bridge started · gateway ${opts.gateway} · app "${opts.appName}" ${opts.appVersion}${opts.approved?' · production allowed':' · test systems only'}${opts.log?' · session log '+opts.log:''}\nOpen the local terminal: http://127.0.0.1:${opts.port}/terminal.html\n(This computer only. Ctrl+C stops the bridge and logs out.)\n`);
+  const stop=async()=>{console.log('\nstopping…');await b.close();process.exit(0)};process.on('SIGINT',stop);process.on('SIGTERM',stop);
 }
