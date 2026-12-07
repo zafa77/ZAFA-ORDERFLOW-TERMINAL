@@ -133,3 +133,33 @@ body.zen.zen-rail #zenTheme{right:370px}
 .lang-switch{display:inline-flex;padding:3px;border-radius:999px;border:1px solid var(--z-line);background:var(--z-panel);gap:2px}
 .lang-switch button{border:0;background:transparent;color:var(--z-muted);font:800 11px Manrope,"Segoe UI",sans-serif;letter-spacing:.08em;padding:6px 9px;border-radius:999px;cursor:pointer}
 .lang-switch button[aria-pressed=true]{background:#262C42;color:var(--z-text)}
+body.zen .zt-chip,body.zen .zt-help kbd,body.zen .zt-help{background:#0E1220;border-color:var(--z-line)}
+body.zen .zt-chip[aria-pressed=true]{border-color:var(--z-accent)}
+body.zen .ztj-stats div,body.zen #ztjCurve{border-color:var(--z-line);background:#0E1220}
+/* indicator chips under the price */
+#zenChips{position:fixed;left:16px;top:70px;z-index:44;display:flex;flex-wrap:wrap;gap:6px;max-width:min(720px,calc(100vw - 400px));pointer-events:none}
+body.zen-tools #zenChips{left:72px}
+.zen-chip{pointer-events:auto;display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 11px;border-radius:999px;background:var(--z-panel);border:1px solid var(--z-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font:700 11.5px Manrope,"Segoe UI",sans-serif;color:var(--z-text);animation:zen-pop .35s var(--z-ease) both}
+.zen-chip .zc-name{margin-right:4px;white-space:nowrap}
+.zen-chip button{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:999px;background:transparent;color:var(--z-muted);cursor:pointer;font-size:15px;line-height:1;padding:0}
+.zen-chip button:hover,.zen-chip button:focus-visible{background:#262C42;color:var(--z-text)}
+.zen-chip.off{opacity:.55}.zen-chip.off .zc-name{text-decoration:line-through}
+/* indicator gallery */
+body.zen #indicatorCatalog.zen-gallery{width:min(760px,calc(100vw - 24px))!important;background:var(--z-solid)!important;border:1px solid var(--z-line)!important;border-radius:20px!important}
+body.zen .zen-gtabs{display:flex;gap:4px;flex-wrap:wrap;padding:10px 14px 4px}
+body.zen .zen-gtabs button{border:1px solid var(--z-line);background:transparent;color:var(--z-muted);border-radius:999px;padding:6px 12px;font:700 12px Manrope,sans-serif;cursor:pointer;min-height:0}
+body.zen .zen-gtabs button[aria-selected=true]{background:var(--z-accent);border-color:var(--z-accent);color:var(--z-on-accent)}
+body.zen .zen-gallery #indicatorList{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;padding:10px 14px 16px}
+body.zen .zen-gallery .indicator-row{grid-template-columns:1fr auto auto auto;border:1px solid var(--z-line)!important;border-radius:14px;padding:12px;background:linear-gradient(160deg,#171C2E,#121729);transition:border-color .2s,transform .2s var(--z-ease)}
+body.zen .zen-gallery .indicator-row:hover{transform:translateY(-2px);border-color:#3A4260!important}
+body.zen .zen-gallery .indicator-row[data-active=true]{border-color:var(--z-accent)!important}
+body.zen .zen-gallery .indicator-row[hidden]{display:none!important}
+body.zen .zen-gallery .indicator-row button{border-radius:9px}
+@media (max-width:760px){
+  #zenChips{top:auto;bottom:144px;left:8px;right:8px;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  body.zen-tools #zenChips{left:8px;bottom:196px}
+  body.zen .zen-gallery #indicatorList{grid-template-columns:1fr}
+  body.zen .indicator-window{inset:auto 0 0 0!important;width:100vw!important;max-height:82dvh!important;border-radius:20px 20px 0 0!important}
+  body.zen .zen-chip button{width:30px;height:30px}
+  body.zen #zenDock button,body.zen #zenDock a{min-width:44px;min-height:44px}
+}

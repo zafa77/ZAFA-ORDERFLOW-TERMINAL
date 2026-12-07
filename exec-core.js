@@ -76,6 +76,7 @@ class SimBroker{
   if(!Number.isInteger(o.qty)||o.qty<1)return 'Cantitatea trebuie să fie un număr întreg de contracte (minim 1).';
   if(!this.fresh(o.sym))return 'Fluxul de prețuri nu e proaspăt; ordinul nu a fost trimis.';
   if(r.dailyLossLimit>0&&this.dayPnL()<=-r.dailyLossLimit)return 'Limita de pierdere zilnică a fost atinsă.';
+  {const q=this.market[o.sym],w=m.tick*50;if(pos(q.bid)&&pos(q.ask)&&(q.ask<q.bid||pos(q.last)&&(Math.abs(q.ask-q.last)>w||Math.abs(q.bid-q.last)>w)))return 'Cotația pare greșită (bid/ask departe de ultimul preț); ordinul nu a fost trimis.'}
   const mk=this.market[o.sym],ref=o.type==='market'?(o.side==='buy'?(mk.ask||mk.last):(mk.bid||mk.last)):o.price;
   if(o.type!=='market'&&!pos(o.price))return 'Prețul ordinului lipsește.';
   if(o.type==='stop'&&(o.side==='buy'?o.price<=mk.last:o.price>=mk.last))return 'Stop-ul este deja atins de preț; folosește market sau limit.';
@@ -117,5 +118,22 @@ class SimBroker{
 const ADAPTERS=[{id:'sim',name:'Simulator ZAFA',available:true,note:'Execuție simulată pe prețuri publice.'},{id:'rithmic',name:'Rithmic (R|Protocol)',available:false,note:'Live prin conectorul local ZAFA Bridge (bridge/), numai pe calculatorul tău.'},{id:'tradovate',name:'Tradovate',available:false,note:'API indisponibil pentru conturi prop/evaluare (conform surselor publice).'}];
 // Extra markets (e.g. CME contracts streamed by the local ZAFA Bridge) can be registered for paper trading at runtime.
 function addMarket(sym,def){if(MARKETS[sym])return MARKETS[sym];if(typeof sym!=='string'||!def||!pos(def.tick)||!def.specs||typeof def.specs!=='object')return null;const specs={};for(const [k,v] of Object.entries(def.specs))if(v&&pos(v.pointValue))specs[k]={label:String(v.label||k),pointValue:v.pointValue};if(!Object.keys(specs).length)return null;MARKETS[sym]={name:String(def.name||sym),venue:String(def.venue||''),tick:def.tick,specs};return MARKETS[sym]}
-root.ZafaExec={MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket};
+// Stop management (auto break-even / trailing): which price the protective stops should move to. Pure, no orders sent here.
+// pos {qty, avg}, last price, tick, be {on,trigger,offset}, trail {on,dist,step} in ticks, beDone (already moved for this position),
+// stops [{id,price}] on the closing side. Returns null or {target, why:'be'|'trail', todo:[stops to move]}. Never tightens past 1 tick of the market.
+function stopPlan({qty,avg,last,tick,be={},trail={},beDone=false,stops=[]}){
+  if(!qty||!pos(avg)||!pos(last)||!pos(tick)||!stops.length)return null;const sg=qty>0?1:-1,profit=Math.round(sg*(last-avg)/tick);let target=null,why='';
+  if(be.on&&profit>=Math.max(1,be.trigger||0)&&!beDone){target=roundTick(avg+sg*(be.offset||0)*tick,tick);why='be'}
+  if(trail.on&&profit>=Math.max(1,trail.dist||0)){const tr=roundTick(last-sg*trail.dist*tick,tick);if(target==null||sg*(tr-target)>0){target=tr;why='trail'}}
+  if(target==null||sg*(last-target)<tick-1e-9)return null;
+  const min=(why==='trail'?Math.max(1,trail.step||1):1)*tick-1e-9;return {target,why,todo:stops.filter(o=>pos(o.price)&&sg*(target-o.price)>=min)}}
+// Journal: FIFO round trips from fills [{t,acct,sym,side,qty,price}] (time order). specOf(sym) -> {tick,pointValue} or null.
+function roundTrips(fills,specOf=()=>null){const open=new Map(),out=[];
+  for(const f of fills){const k=f.acct+'|'+f.sym;let o=open.get(k);const sg=f.side==='buy'?1:-1;let q=f.qty;
+    while(q>0){if(!o){o={acct:f.acct,sym:f.sym,side:sg>0?'long':'short',sg,t0:f.t,lots:[],inQ:0,inV:0,outQ:0,outV:0,pnlPts:0,max:0};open.set(k,o)}
+      if(sg===o.sg){o.lots.push({q,p:f.price});o.inQ+=q;o.inV+=q*f.price;o.max=Math.max(o.max,o.lots.reduce((a,l)=>a+l.q,0));q=0;break}
+      const lot=o.lots[0],m=Math.min(q,lot.q);o.pnlPts+=(f.price-lot.p)*o.sg*m;o.outQ+=m;o.outV+=m*f.price;lot.q-=m;q-=m;if(lot.q<=0)o.lots.shift();
+      if(!o.lots.length){const sp=specOf(o.sym)||{},entry=o.inV/o.inQ,exit=o.outV/o.outQ;out.push({id:o.acct+'|'+o.sym+'|'+o.t0,acct:o.acct,sym:o.sym,side:o.side,qty:o.max,entry,exit,t0:o.t0,t1:f.t,pnl:pos(sp.pointValue)?o.pnlPts*sp.pointValue:null,ticks:pos(sp.tick)?Math.round(o.sg*(exit-entry)/sp.tick):null});open.delete(k);o=null}}}
+  return out.reverse()}
+root.ZafaExec={MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket,stopPlan,roundTrips};
 })(typeof window!=='undefined'?window:globalThis);

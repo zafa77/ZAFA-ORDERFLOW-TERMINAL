@@ -64,4 +64,33 @@ ok(Object.keys(MARKETS).length===4);
 // runtime market for paper trading on a CME contract streamed by the local bridge
 const {addMarket}=ctx.ZafaExec;eq(addMarket('rt:MNQ',{name:'MNQZ6',tick:.25,specs:{MNQ:{label:'MNQ',pointValue:2}}}).tick,.25);eq(addMarket('rt:BAD',{tick:0,specs:{}}),null,'invalid market refused');
 b=new SimBroker({now,rules:{startBalance:50000,dailyLossLimit:0,maxDrawdown:0}});b.quote('rt:MNQ',{bid:21000,ask:21000.25,last:21000,t:clock});eq(b.place({sym:'rt:MNQ',side:'buy',type:'limit',qty:1,price:20990.1}).order.price,20990,'tick rounding on runtime market');
+// auto break-even / trailing stop plan (pure)
+{const {stopPlan,roundTrips}=ctx.ZafaExec,T=.25,st=[{id:'s1',price:20995}],BE={on:true,trigger:20,offset:2},TR={on:true,dist:20,step:4};
+eq(stopPlan({qty:1,avg:21000,last:21004,tick:T,be:BE,stops:st}),null,'BE waits for the trigger');
+let r=stopPlan({qty:1,avg:21000,last:21005,tick:T,be:BE,stops:st});eq(r.why,'be','BE fires at trigger');eq(r.target,21000.5,'BE = entry + 2 ticks');eq(r.todo.length,1,'BE moves the stop');
+eq(stopPlan({qty:1,avg:21000,last:21005,tick:T,be:BE,beDone:true,stops:st}),null,'BE only once per position');
+r=stopPlan({qty:-2,avg:21000,last:20995,tick:T,be:BE,stops:[{id:'s',price:21005}]});eq(r.target,20999.5,'short BE = entry - 2 ticks');
+eq(stopPlan({qty:1,avg:21000,last:21005,tick:T,be:BE,stops:[{id:'s',price:21001}]}).todo.length,0,'never loosens a tighter stop');
+eq(stopPlan({qty:1,avg:21000,last:21000.25,tick:T,be:{on:true,trigger:1,offset:2},stops:st}),null,'never within a tick of the market');
+r=stopPlan({qty:1,avg:21000,last:21010,tick:T,trail:TR,stops:st});eq(r.why,'trail','trail engages after its distance');eq(r.target,21005,'trail = last - 20 ticks');
+eq(stopPlan({qty:1,avg:21000,last:21010,tick:T,trail:TR,stops:[{id:'s',price:21004.5}]}).todo.length,0,'trail waits for the step');
+eq(stopPlan({qty:1,avg:21000,last:21010,tick:T,trail:TR,stops:[{id:'s',price:21004}]}).todo.length,1,'trail moves after a full step');
+r=stopPlan({qty:-1,avg:21000,last:20990,tick:T,be:BE,trail:TR,stops:[{id:'s',price:21005}]});eq(r.why,'trail','tighter of BE and trail wins');eq(r.target,20995,'short trail = last + 20 ticks');
+eq(stopPlan({qty:1,avg:21000,last:21010,tick:T,trail:TR,stops:[]}),null,'no stop, nothing to manage');
+// journal round trips (FIFO, scale in/out, flip)
+const sp=()=>({tick:.25,pointValue:2}),F=(t,side,qty,price,acct='paper',sym='rt:MNQ')=>({t,acct,sym,side,qty,price});
+let rt=roundTrips([F(1,'buy',1,21000),F(2,'sell',1,21010)],sp);eq(rt.length,1,'one round trip');eq(rt[0].pnl,20,'MNQ 10 pts = 20 $');eq(rt[0].ticks,40,'40 ticks');eq(rt[0].side,'long','long');
+rt=roundTrips([F(1,'buy',1,21000),F(2,'buy',1,21010),F(3,'sell',2,21020)],sp);eq(rt[0].qty,2,'scaled-in size');eq(rt[0].pnl,60,'scale-in P&L');eq(rt[0].entry,21005,'average entry');
+rt=roundTrips([F(1,'sell',2,21000),F(2,'buy',1,20990),F(3,'buy',1,21010)],sp);eq(rt.length,1,'partial exits close once');eq(rt[0].pnl,0,'short +10 then -10 = 0');
+rt=roundTrips([F(1,'buy',1,21000),F(2,'sell',3,21004),F(3,'buy',2,21000)],sp);eq(rt.length,2,'flip makes two trips');eq(rt[0].side,'short','newest first');eq(rt[0].pnl,16,'short 2 x 4 pts');eq(rt[1].pnl,8,'long 4 pts');
+rt=roundTrips([F(1,'buy',1,21000),F(2,'buy',1,5000,'live:1','rt:MES'),F(3,'sell',1,21001)],sp);eq(rt.length,1,'accounts and symbols kept apart');
+eq(roundTrips([F(1,'buy',1,21000),F(2,'sell',1,21010)])[0].pnl,null,'unknown contract: no $ P&L');}
+// moving a bracket's stop to break-even in the simulator, then getting stopped there
+{const b=mk();q(b,26459,26460,26460);const r=b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1,tp:26500,sl:26440});eq(r.ok,true,'bracket entry');
+const slo=b.working('xyz:XYZ100').find(o=>o.type==='stop');ok(slo&&slo.reduce,'SL child is reduce-only stop');q(b,26469,26470,26470);
+eq(b.modify(slo.id,26461).ok,true,'SL moved to entry + 1');t(b,26461);q(b,26460,26461,26461);t(b,26460);eq(b.position('xyz:XYZ100').qty,0,'stopped out at break-even');eq(b.working('xyz:XYZ100').length,0,'OCO target cancelled');}
+// a stale or wrong ask far from the last trade must never fill a market order (regression: cached ask 890 pts away)
+{const b=mk();b.quote('xyz:XYZ100',{bid:26459,ask:27376.5,last:26460,t:clock});const r=b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1});eq(r.ok,false,'suspect ask refused');ok(/Cotația/.test(r.error),'clear reason');eq(b.position('xyz:XYZ100').qty,0,'no fill');
+b.quote('xyz:XYZ100',{bid:26461,ask:26460,last:26460,t:clock});eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1}).ok,false,'crossed book refused');
+q(b,26459,26460,26460);eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1}).ok,true,'sane quote fills');}
 console.log('ZAFA Execution Core: '+n+' assertions passed (simulated only, no network).');

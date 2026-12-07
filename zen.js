@@ -4,7 +4,7 @@
 const tr=(en,ro)=>window.ZafaI18n?ZafaI18n.tr(en,ro):en,$=id=>document.getElementById(id),T=()=>window.ZafaTerminal,Z=()=>window.ZafaTrade;
 const KEY='zafa-zen-theme-v1',INIT='zafa-zen-init-v1';
 const svg=(d,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',ind:'<path d="M3 17l5-6 4 4 8-9"/><path d="M3 21h18"/>',trade:'<path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/>',draw:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',replay:'<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/><path d="M10 9l5 3-5 3z"/>',space:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',acad:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',theme:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+const I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',ind:'<path d="M3 17l5-6 4 4 8-9"/><path d="M3 21h18"/>',trade:'<path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/>',draw:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',replay:'<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/><path d="M10 9l5 3-5 3z"/>',space:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',acad:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',watch:'<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.5"/>',book:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11M8 8h6"/>',theme:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
  pointer:'<path d="M5 3l14 8-6 2-2 6z"/>',trend:'<path d="M4 20L20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/>',horizontal:'<path d="M3 12h18"/>',ray:'<path d="M5 19L21 3"/><circle cx="5" cy="19" r="1.6"/>',fib:'<path d="M3 5h18M3 10h18M3 14h18M3 19h18"/>',rectangle:'<rect x="4" y="6" width="16" height="12" rx="1"/>',longplan:'<path d="M4 19h16M4 12h16"/><path d="M12 12V4M9 7l3-3 3 3"/>',shortplan:'<path d="M4 5h16M4 12h16"/><path d="M12 12v8M9 17l3 3 3-3"/>',ruler:'<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',textnote:'<path d="M5 6h14M12 6v13"/>',avwap:'<path d="M3 18c4-1 5-9 9-9s5 6 9 4"/><circle cx="3" cy="18" r="1.6"/>',rangevp:'<path d="M4 4v16M4 7h9M4 11h14M4 15h7M4 19h4"/>',undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',live:'<path d="M5 12h12M13 7l5 5-5 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>'};
 const TOOLS=[['pointer',tr('Cursor / pan','Cursor / mutare')],['trend',tr('Trend line','Linie de trend')],['horizontal',tr('Horizontal line','Linie orizontală')],['ray',tr('Ray','Rază')],['fib','Fibonacci'],['rectangle',tr('Rectangle','Dreptunghi')],['longplan',tr('Long plan','Plan Long')],['shortplan',tr('Short plan','Plan Short')],['ruler',tr('Measure','Măsoară')],['avwap',tr('Anchored VWAP','VWAP ancorat')],['rangevp',tr('Volume profile','Profil de volum')],['textnote',tr('Note','Notă')]];
 const ACCENTS=['#FF6B5A','#4FD1C5','#F6C343','#8B7CFF','#5AA9FF','#FF7AC6','#B6F36A'];
@@ -41,6 +41,8 @@ function build(){
   item('home',tr('Home','Acasă'),'./index.html');
   item('ind',tr('Indicators','Indicatori'),()=>$('indicatorOpen')?.click());
   const dTrade=item('trade','Trade',()=>Z()?.open(!Z().isOpen));dTrade.id='zenDockTrade';
+  const dWatch=item('watch','Watchlist',()=>Z()?.watchlist());dWatch.id='zenDockWatch';addEventListener('zafa-watch',e=>dWatch.setAttribute('aria-pressed',String(!!e.detail)));
+  item('book',tr('Journal','Jurnal'),()=>Z()?.journal());
   const dDraw=item('draw',tr('Draw','Desen'),()=>toggleTools());dDraw.id='zenDockDraw';
   item('bell',tr('Alerts','Alerte'),()=>$('alertOpen')?.click());
   item('replay','Replay',()=>$('replayOpen')?.click());
@@ -70,8 +72,38 @@ function build(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!th.hidden)toggleTheme(false)});
   document.addEventListener('pointerdown',e=>{if(!th.hidden&&!th.contains(e.target)&&!dTheme.contains(e.target))toggleTheme(false)});
   if(!localStorage.getItem(INIT)){applyTheme(true);try{localStorage.setItem(INIT,'1')}catch{}}else applyTheme(false);
+  chips();
   tick();
 }
+// indicator chips under the price: one per active indicator, with hide/show, settings and remove.
+// They drive the catalog's own buttons, so the indicator logic stays in one place. Hidden = removed from the chart but kept as a chip.
+const HID='zafa-zen-hidden-ind';
+function chips(){const box=el('div',{id:'zenChips',role:'toolbar','aria-label':tr('Active indicators','Indicatori activi')});document.body.append(box);
+  const rows=()=>[...document.querySelectorAll('#indicatorList .indicator-row[data-indicator]')].filter(r=>r.dataset.indicator!=='heat');
+  let hidden=new Set();try{hidden=new Set(JSON.parse(localStorage.getItem(HID)||'[]'))}catch{}
+  const save=()=>{try{localStorage.setItem(HID,JSON.stringify([...hidden]))}catch{}};
+  const eye=on=>svg('<path d="'+(on?'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6':'M3 3l18 18 M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.1 3.9 M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.4')+'"/>',14);
+  const gear=svg('<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',14);
+  const render=()=>{const list=rows().filter(r=>r.dataset.active==='true'||hidden.has(r.dataset.indicator));
+    for(const r of rows())if(r.dataset.active==='true')hidden.delete(r.dataset.indicator);
+    box.hidden=!list.length;box.innerHTML='';
+    for(const r of list){const k=r.dataset.indicator,name=r.querySelector('strong')?.textContent||k,off=r.dataset.active!=='true';
+      const c=el('div',{class:'zen-chip'+(off?' off':''),'data-ind':k});c.innerHTML=`<span class="zc-name"></span><button type="button" data-a="eye" title="${off?tr('Show','Arată'):tr('Hide','Ascunde')}" aria-label="${off?tr('Show','Arată'):tr('Hide','Ascunde')} ${name}">${eye(!off)}</button>${$('indSettings-'+k)?`<button type="button" data-a="cfg" title="${tr('Settings','Setări')}" aria-label="${tr('Settings','Setări')} ${name}">${gear}</button>`:''}<button type="button" data-a="del" title="${tr('Remove','Elimină')}" aria-label="${tr('Remove','Elimină')} ${name}">×</button>`;
+      c.querySelector('.zc-name').textContent=name;box.append(c)}};
+  box.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const k=b.closest('[data-ind]').dataset.ind,row=document.querySelector(`#indicatorList [data-indicator="${k}"]`),on=row?.dataset.active==='true';
+    if(b.dataset.a==='cfg'){$('indSettings-'+k)?.click();return}
+    if(b.dataset.a==='eye'){if(on){hidden.add(k);save();$('indRemove-'+k)?.click()}else{hidden.delete(k);save();$('indAdd-'+k)?.click()}}
+    else{hidden.delete(k);save();if(on)$('indRemove-'+k)?.click()}
+    setTimeout(render,0)});
+  const mo=new MutationObserver(()=>{clearTimeout(mo.t);mo.t=setTimeout(render,30)});
+  for(const r of rows())mo.observe(r,{attributes:true,attributeFilter:['data-active']});
+  // gallery look for the catalog: category tabs built from what the catalog already lists
+  const cat=$('indicatorCatalog');if(cat){cat.classList.add('zen-gallery');const G=[['all',tr('All','Toate')],['flow',tr('Order flow','Order flow'),['foot','dom','cvd','big','deltabar','stacked','absorption','exhaustion','auctions','divergence','velocity']],['vwap','VWAP / Profile',['daily','avwap','rangevp','envelope','dpoc']],['liq',tr('Liquidity','Lichiditate'),['zones','intelligence','sweep','fvg']],['time',tr('Sessions','Sesiuni'),['sessions']]];
+    const list=$('indicatorList'),tabs=el('div',{class:'zen-gtabs',role:'tablist'});let cur='all';
+    const apply=()=>{const g=G.find(x=>x[0]===cur);for(const r of rows())r.hidden=!!g[2]&&!g[2].includes(r.dataset.indicator);tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.g===cur)))};
+    for(const [k,label] of G){const b=el('button',{type:'button',role:'tab','data-g':k});b.textContent=label;b.onclick=()=>{cur=k;apply()};tabs.append(b)}
+    list?.before(tabs);apply()}
+  render()}
 function toggleTools(on){const r=$('zenTools');if(!r)return;on=on??r.hidden;r.hidden=!on;document.body.classList.toggle('zen-tools',on);$('zenDockDraw')?.setAttribute('aria-pressed',String(on));try{localStorage.setItem('zafa-zen-tools',on?'1':'')}catch{}window.dispatchEvent(new Event('resize'))}
 function toggleTheme(on){const t=$('zenTheme');if(!t)return;on=on??t.hidden;t.hidden=!on;$('zenDockTheme')?.setAttribute('aria-pressed',String(on))}
 // live symbol + price in the header, with a short flash on each change
