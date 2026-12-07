@@ -17,3 +17,4 @@ supabase/.branches/
 node_modules/
 dist/
 *.log
+qa-results/

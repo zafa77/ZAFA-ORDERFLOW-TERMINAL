@@ -15,3 +15,6 @@ Please include reproducible non-sensitive steps and version, avoid probing other
 users' accounts or accessing data without authorization.
 
 See [deployment and GDPR launch runbook](SECURITY-LAUNCH.md).
+
+The execution workspace (`trade.html`) is simulation only: it holds no credentials and sends no orders.
+Live execution has preconditions, listed in [EXECUTION.md](EXECUTION.md).

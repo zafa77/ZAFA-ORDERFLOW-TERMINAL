@@ -33,6 +33,11 @@ try{
    if(live){await page.waitForFunction(()=>/LIVE/.test(document.getElementById('charttitle')?.textContent||'')||/OHLC:\s*[\d,.]+\s*\//.test(document.getElementById('historyState')?.textContent||''),{},{timeout:45000}).catch(()=>{throw Error('Live feed / candle history unavailable from runner; check network and provider region')})}
    await shot('terminal');
    await page.locator(suffix==='mobile'?'#mobileSettings':'#indicatorOpen').click();await visible('#indicatorCatalog');await page.locator('#indicatorSearch').fill('CVD Divergence');await visible('[data-indicator="divergence"]');await page.locator('#indAdd-divergence').click();await page.locator('#indSettings-divergence').click();await visible('#divergenceSettings');assert.equal(await page.locator('#advdivergenceMode').inputValue(),'full');await page.locator('[data-window-close="divergenceSettings"]').click();await page.locator('#indicatorSearch').fill('Liquidity');await page.locator('#indAdd-zones').click();await page.locator('[data-window-close="indicatorCatalog"]').click();await visible('#advZoneSummary');await shot('advanced-flow');
+   await visit('trade.html');await visible('#ladder');await visible('#buyBtn');
+   if(!live){await page.locator('#buyBtn').click();await visible('#confirm');assert.match(await page.locator('#confirmTxt').textContent(),/SIMULAT/);await page.locator('#confirmYes').click();await page.locator('#toast').waitFor({state:'visible'});assert.match(await page.locator('#toast').textContent(),/Respins/,'offline order must be rejected, never filled');
+    await page.locator('#killBtn').click();await page.locator('#confirmYes').click();await visible('#lockTop');assert.ok(await page.locator('#buyBtn').isDisabled(),'kill switch disables entries')}
+   else{await page.waitForFunction(()=>/LIVE/.test(document.getElementById('feed')?.textContent||''),{},{timeout:45000})}
+   await shot('execution');
    console.log('PASS '+suffix+' browser controls ('+(live?'live':'offline')+')');
   }catch(err){issues.push(current+' '+suffix+': '+err.message);await shot('failure').catch(()=>{})}finally{await context.close()}
  }
