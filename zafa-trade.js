@@ -91,7 +91,7 @@ function liveAcc(a){
 let acc=paperAcc;
 
 // ------------------------------------------------------------------ ticket state and helpers
-const ticket={type:'limit',drag:null,hits:[],menuPrice:null,tab:'orders',lastQuote:0};
+const ticket={type:'limit',side:'buy',drag:null,hits:[],menuPrice:null,tab:'orders',lastQuote:0};
 const sym=()=>T()?.symbol||'BTCUSDT';
 const tickOf=()=>acc.tick(sym())||X.MARKETS[sym()]?.tick||.01;
 const dec=t=>X.decimals(t);
@@ -99,7 +99,11 @@ const rt=p=>X.roundTick(p,tickOf());
 const fmtP=p=>pos(p)?Number(p).toFixed(dec(tickOf())):'—';
 const qty=()=>Math.max(1,Math.floor(Number($('ztQty')?.value)||1));
 const lastPrice=()=>bridge.cur?.info&&T()?.rtContract?bridge.cur.last??T()?.last()?.p:T()?.last()?.p;
-function bracketFor(side,entry){if(!$('ztBracket')?.checked||!pos(entry))return {};const t=tickOf(),tp=Math.floor(Number($('ztTp').value)||0),sl=Math.floor(Number($('ztSl').value)||0),s=side==='buy'?1:-1;return {...(tp>0?{tp:rt(entry+s*tp*t)}:{}),...(sl>0?{sl:rt(entry-s*sl*t)}:{})}}
+function bracketFor(side,entry){if(!pos(entry))return {};const t=tickOf(),tp=$('ztTpOn')?.checked?Math.floor(Number($('ztTp').value)||0):0,sl=$('ztSlOn')?.checked?Math.floor(Number($('ztSl').value)||0):0,s=side==='buy'?1:-1;return {...(tp>0?{tp:rt(entry+s*tp*t)}:{}),...(sl>0?{sl:rt(entry-s*sl*t)}:{})}}
+// the price the ticket would enter at: limit/stop price, or the touch for market orders
+function quoteNow(){const s=sym(),fb=bridge.cur?.bbo,b=s.startsWith('rt:')&&fb?fb:bboCache.v,l=lastPrice();return {bid:pos(b.bid)?b.bid:l,ask:pos(b.ask)?b.ask:l,last:l}}
+function entryRef(side=ticket.side){if(ticket.type!=='market'){const p=Number($('ztPrice')?.value);return pos(p)?rt(p):null}const q=quoteNow();return side==='buy'?q.ask:q.bid}
+const tickVal=()=>{const pv=acc.pv(sym()),t=tickOf();return pos(pv)?pv*t:null};
 // limit below / stop above for buys (mirror for sells), like TradingView's chart trading
 function kindAt(side,price){const l=lastPrice();if(!pos(l))return 'limit';return side==='buy'?(price<=l?'limit':'stop'):(price>=l?'limit':'stop')}
 
@@ -113,31 +117,57 @@ async function send(o,why){
 }
 
 // ------------------------------------------------------------------ chart overlay (called from terminal.js draw)
-const COL={buy:'#3d8bfd',sell:'#ff5267',pos:'#e5bc77'};
+const COL={buy:'#3d8bfd',sell:'#ff5267',pos:'#e5bc77',tp:'#2fbf8f',sl:'#ff5267',pv:'#8fa3bf'};
+// gap left free at the right edge of the plot: the terminal's "+ alert" button lives there
+const EDGE=64;
+function previewRows(s){
+  if(!acc.usable(s)||T()?.replay)return [];const side=ticket.side,e=entryRef(side);if(!pos(e))return [];const rows=[],sg=side==='buy'?1:-1,tv=tickVal(),q=qty(),t=tickOf();
+  const d=ticket.drag;const at=(k,p)=>d&&d.id===k?d.price:p;
+  if(ticket.type!=='market')rows.push({kind:'pv',id:'pv-entry',price:at('pv-entry',e),color:side==='buy'?COL.buy:COL.sell,pill:String(q),text:(side==='buy'?'Buy ':'Sell ')+(ticket.type==='stop'?'Stop':'Limit'),ghost:true});
+  const ent=at('pv-entry',e);
+  if($('ztTpOn')?.checked){const n=Math.floor(Number($('ztTp').value)||0);if(n>0){const p=at('pv-tp',rt(ent+sg*n*t));const k=Math.round(Math.abs(p-ent)/t);rows.push({kind:'pv',id:'pv-tp',price:p,color:COL.tp,pill:'TP',text:k+' ticks'+(tv?' · +'+(k*tv*q).toFixed(2)+' $':''),ghost:true})}}
+  if($('ztSlOn')?.checked){const n=Math.floor(Number($('ztSl').value)||0);if(n>0){const p=at('pv-sl',rt(ent-sg*n*t));const k=Math.round(Math.abs(p-ent)/t);rows.push({kind:'pv',id:'pv-sl',price:p,color:COL.sl,pill:'SL',text:k+' ticks'+(tv?' · −'+(k*tv*q).toFixed(2)+' $':''),ghost:true})}}
+  return rows;
+}
+function pill(ctx,g,r,y){
+  // [ qty | text ] [ ✕ ]  — like TradingView's chart-trading labels
+  ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'?20:0;
+  const x1=g.right-EDGE,x0=Math.max(4,x1-(pw+tw+xw+(xw?3:0))),h=18,top=Math.round(y)-9;
+  ctx.globalAlpha=r.ghost?.85:1;ctx.fillStyle=r.color;ctx.fillRect(x0,top,pw,h);ctx.fillStyle='#0b1522';ctx.fillRect(x0+pw,top,tw,h);ctx.strokeStyle=r.color;ctx.lineWidth=1;ctx.strokeRect(x0+.5,top+.5,pw+tw-1,h-1);
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 11px system-ui,Arial,sans-serif';ctx.fillText(r.pill,x0+pw/2,y);ctx.font='600 11px system-ui,Arial,sans-serif';ctx.fillStyle=r.color==='#ff5267'?'#ff9aa8':r.color;ctx.textAlign='left';ctx.fillText(r.text,x0+pw+7,y);
+  const hit={id:r.id,kind:r.kind,y,x0,x1:x0+pw+tw,price:r.price,color:r.color};
+  if(xw){const cx0=x0+pw+tw+3;ctx.fillStyle='#0b1522';ctx.fillRect(cx0,top,xw,h);ctx.strokeStyle=r.color;ctx.strokeRect(cx0+.5,top+.5,xw-1,h-1);ctx.fillStyle='#ff9aa8';ctx.textAlign='center';ctx.fillText('✕',cx0+xw/2,y+.5);hit.cx=cx0+xw/2;hit.x1=cx0+xw}
+  ctx.globalAlpha=1;return hit;
+}
 function draw(ctx,g){
   if(!ui.open)return;const s=sym();if(!acc.usable(s)&&acc.kind==='live')return;
   if(g.phase==='plot'){
-    ticket.hits=[];const p=acc.position(s);ctx.save();ctx.font='600 11px system-ui,Arial,sans-serif';ctx.textBaseline='middle';
-    const rows=[];if(p.qty&&pos(p.avg))rows.push({kind:'pos',price:p.avg,color:COL.pos,text:(p.qty>0?'LONG ':'SHORT ')+Math.abs(p.qty)+' · '+money(p.open),id:'pos'});
-    for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;rows.push({kind:'order',id:o.id,price,color:COL[o.side],text:(o.side==='buy'?'BUY ':'SELL ')+(o.type==='stop'?'STP ':o.type==='limit'?'LMT ':'MKT ')+o.qty+(o.tag?' · '+o.tag:''),moving})}
-    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;ctx.strokeStyle=r.color;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);
-      const tw=ctx.measureText(r.text).width,bw=tw+(r.kind==='order'?34:14),x1=g.right-8,x0=Math.max(4,x1-bw);ctx.fillStyle='#0b1522';ctx.fillRect(x0,y-9,bw,18);ctx.strokeStyle=r.color;ctx.strokeRect(x0+.5,y-8.5,bw-1,17);ctx.fillStyle=r.color;ctx.textAlign='left';ctx.fillText(r.text,x0+7,y);
-      const hit={id:r.id,kind:r.kind,y,x0,x1,price:r.price};if(r.kind==='order'){const cx=x1-12;ctx.fillStyle='#ff9aa8';ctx.textAlign='center';ctx.fillText('✕',cx,y);hit.cx=cx}ticket.hits.push(hit)}
+    ticket.hits=[];const p=acc.position(s);ctx.save();ctx.textBaseline='middle';
+    const rows=[];if(p.qty&&pos(p.avg))rows.push({kind:'pos',price:p.avg,color:COL.pos,pill:String(Math.abs(p.qty)),text:(p.qty>0?'Long':'Short')+' · '+money(p.open),id:'pos'});
+    for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:''),moving})}
+    rows.push(...previewRows(s));
+    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      ticket.hits.push(pill(ctx,g,r,y))}
     ctx.restore();
   }else{
     ctx.save();ctx.font='700 10px system-ui,Arial,sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
-    for(const h of ticket.hits){if(!(h.y>=g.top&&h.y<=g.bottom))continue;const c=h.kind==='pos'?COL.pos:(acc.orders(sym()).find(o=>o.id===h.id)?.side==='buy'?COL.buy:COL.sell);ctx.fillStyle=c;ctx.fillRect(g.axisX+2,h.y-8,g.axis-3,16);ctx.fillStyle='#08111c';ctx.fillText(fmtP(h.price),g.w-5,h.y)}
+    for(const h of ticket.hits){if(!(h.y>=g.top&&h.y<=g.bottom))continue;ctx.fillStyle=h.color;ctx.fillRect(g.axisX+2,h.y-8,g.axis-3,16);ctx.fillStyle='#08111c';ctx.fillText(fmtP(h.price),g.w-5,h.y)}
     ctx.restore();
   }
 }
-function hitAt(x,y){for(const h of ticket.hits){if(h.kind!=='order')continue;if(h.cx&&Math.abs(x-h.cx)<=9&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(Math.abs(y-h.y)<=5||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
+function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos')continue;if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
+// dragging a preview line edits the ticket (no order is sent)
+function applyPreview(id,price){const t=tickOf(),sg=ticket.side==='buy'?1:-1;
+  if(id==='pv-entry'){$('ztPrice').value=fmtP(price);ticket.type=kindAt(ticket.side,price)}
+  else{const e=entryRef();if(!pos(e))return;const n=Math.round(sg*(price-e)/t)*(id==='pv-tp'?1:-1);if(n<1){ui.toast(id==='pv-tp'?'TP trebuie să fie în profit față de intrare.':'SL trebuie să fie în pierdere față de intrare.',true);return}$(id==='pv-tp'?'ztTp':'ztSl').value=String(n)}
+  ui.render(true)}
 function setupChart(){
   const canvas=$('chart');if(!canvas)return;const local=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
   canvas.addEventListener('pointerdown',e=>{if(!ui.open||e.button!==0)return;const {x,y}=local(e),h=hitAt(x,y);if(!h)return;e.stopImmediatePropagation();e.preventDefault();
     if(h.part==='x'){acc.cancel(h.id).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});return}
     ticket.drag={id:h.id,price:h.price,start:h.price,pointer:e.pointerId};try{canvas.setPointerCapture(e.pointerId)}catch{}},true);
   canvas.addEventListener('pointermove',e=>{const {x,y}=local(e);if(ticket.drag){e.stopImmediatePropagation();const p=T()?.priceAtY(y);if(pos(p)){ticket.drag.price=rt(p);T()?.redraw()}return}if(ui.open&&!e.buttons){const h=hitAt(x,y);if(h){canvas.style.cursor=h.part==='x'?'pointer':'ns-resize';canvas.dataset.zt='1'}else if(canvas.dataset.zt){canvas.style.cursor='';delete canvas.dataset.zt}}},true);
-  const end=e=>{const d=ticket.drag;if(!d)return;e.stopImmediatePropagation();ticket.drag=null;try{canvas.releasePointerCapture(d.pointer)}catch{}if(d.price!==d.start)acc.modify(d.id,d.price).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});else T()?.redraw()};
+  const end=e=>{const d=ticket.drag;if(!d)return;e.stopImmediatePropagation();ticket.drag=null;try{canvas.releasePointerCapture(d.pointer)}catch{}if(String(d.id).startsWith('pv-')){if(d.price!==d.start)applyPreview(d.id,d.price);T()?.redraw()}else if(d.price!==d.start)acc.modify(d.id,d.price).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});else T()?.redraw()};
   canvas.addEventListener('pointerup',end,true);canvas.addEventListener('pointercancel',end,true);
   // right-click: remember the price, then add trading items to the terminal's own menu
   canvas.addEventListener('contextmenu',e=>{const {y}=local(e);ticket.menuPrice=T()?.priceAtY(y);setTimeout(addMenuItems,0)},true);
@@ -182,10 +212,16 @@ const ui={open:false,timer:null,askResolve:null,
  <div class="zt-metrics" id="ztMetrics"></div>
  <div class="zt-lock" id="ztLock" hidden></div>
  <div class="zt-why" id="ztWhy" hidden></div>
- <div class="zt-types" role="group" aria-label="Tip ordin"><button type="button" data-zt-type="market">Market</button><button type="button" data-zt-type="limit">Limit</button><button type="button" data-zt-type="stop">Stop</button></div>
- <div class="zt-grid"><label>Cantitate<input id="ztQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label><label id="ztPriceRow">Preț<input id="ztPrice" type="number" step="any" inputmode="decimal"></label></div>
- <div class="zt-grid zt-brk"><label class="zt-check"><input type="checkbox" id="ztBracket"> Bracket TP/SL</label><label>TP ticks<input id="ztTp" type="number" min="0" step="1" value="40"></label><label>SL ticks<input id="ztSl" type="number" min="0" step="1" value="20"></label></div>
- <div class="zt-sides"><button type="button" id="ztSell" class="zt-sell">SELL<small id="ztBid">—</small></button><button type="button" id="ztBuy" class="zt-buy">BUY<small id="ztAsk">—</small></button></div>
+ <div class="zt-quotes" role="group" aria-label="Direcție"><button type="button" id="ztSell" class="zt-q sell" aria-pressed="false"><span>Sell</span><b id="ztBid">—</b></button><span class="zt-spread" id="ztSpread" title="Spread">—</span><button type="button" id="ztBuy" class="zt-q buy" aria-pressed="true"><span>Buy</span><b id="ztAsk">—</b></button></div>
+ <div class="zt-types" role="tablist" aria-label="Tip ordin"><button type="button" role="tab" data-zt-type="market">Market</button><button type="button" role="tab" data-zt-type="limit">Limit</button><button type="button" role="tab" data-zt-type="stop">Stop</button></div>
+ <label id="ztPriceRow">Preț<span class="zt-pair"><input id="ztPrice" type="number" step="any" inputmode="decimal"><em id="ztPriceTicks" class="zt-unit"></em></span></label>
+ <label>Contracte<input id="ztQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+ <div class="zt-info"><span>Valoare tick</span><b id="ztTickVal">—</b></div>
+ <div class="zt-exits"><div class="zt-exit-h">Ieșiri</div>
+  <div class="zt-exit"><label class="zt-sw"><span>Take profit</span><input type="checkbox" id="ztTpOn" role="switch"></label><span class="zt-pair"><input id="ztTpPrice" type="number" step="any" aria-label="Preț take profit"><input id="ztTp" type="number" min="1" step="1" value="40" aria-label="Take profit în ticks"><em class="zt-unit">ticks</em></span><small id="ztTpUsd" class="zt-usd"></small></div>
+  <div class="zt-exit"><label class="zt-sw"><span>Stop loss</span><input type="checkbox" id="ztSlOn" role="switch" checked></label><span class="zt-pair"><input id="ztSlPrice" type="number" step="any" aria-label="Preț stop loss"><input id="ztSl" type="number" min="1" step="1" value="20" aria-label="Stop loss în ticks"><em class="zt-unit">ticks</em></span><small id="ztSlUsd" class="zt-usd"></small></div>
+ </div>
+ <button type="button" id="ztSubmit" class="zt-submit buy">Buy</button>
  <div class="zt-actions"><button type="button" id="ztFlat">Flatten</button><button type="button" id="ztRev">Reverse</button><button type="button" id="ztCxl">Cancel all</button></div>
  <button type="button" id="ztKill" class="zt-kill">STOP TOTAL</button>
  <div class="zt-opts"><label class="zt-check"><input type="checkbox" id="ztConfirm" checked> Confirmă ordinele</label><label class="zt-check"><input type="checkbox" id="ztDom" checked> Click pe DOM</label></div>
@@ -200,10 +236,15 @@ const ui={open:false,timer:null,askResolve:null,
     if(paperBtn)paperBtn.after(btn);else document.body.appendChild(btn);
     btn.onclick=()=>this.toggle(!this.open);$('ztClose').onclick=()=>this.toggle(false);
     $('ztAccount').onchange=()=>this.selectAccount($('ztAccount').value);
-    document.querySelectorAll('[data-zt-type]').forEach(b=>b.onclick=()=>{ticket.type=b.dataset.ztType;if(ticket.type!=='market'&&!pos(Number($('ztPrice').value))){const l=lastPrice();if(pos(l))$('ztPrice').value=fmtP(rt(l))}this.render(true)});
+    document.querySelectorAll('[data-zt-type]').forEach(b=>b.onclick=()=>{ticket.type=b.dataset.ztType;if(ticket.type!=='market'&&!pos(Number($('ztPrice').value))){const l=lastPrice();if(pos(l))$('ztPrice').value=fmtP(rt(l))}this.render(true);T()?.redraw()});
     document.querySelectorAll('[data-zt-tab]').forEach(b=>b.onclick=()=>{ticket.tab=b.dataset.ztTab;this.render(true)});
-    const side=s=>()=>{const price=Number($('ztPrice').value);if(ticket.type!=='market'&&!pos(price)){this.toast('Completează prețul.',true);return}send({side:s,type:ticket.type,price:ticket.type==='market'?undefined:rt(price)})};
-    $('ztBuy').onclick=side('buy');$('ztSell').onclick=side('sell');
+    const pick=s=>()=>{ticket.side=s;this.render(true);T()?.redraw()};$('ztBuy').onclick=pick('buy');$('ztSell').onclick=pick('sell');
+    $('ztSubmit').onclick=()=>{const price=Number($('ztPrice').value);if(ticket.type!=='market'&&!pos(price)){this.toast('Completează prețul.',true);return}send({side:ticket.side,type:ticket.type,price:ticket.type==='market'?undefined:rt(price)})};
+    // TP/SL: price and ticks stay in sync, like TradingView's Exits
+    const exitPrice=k=>()=>{const e=entryRef(),p=Number($(k==='tp'?'ztTpPrice':'ztSlPrice').value);if(!pos(e)||!pos(p))return;const sg=ticket.side==='buy'?1:-1,n=Math.round(sg*(p-e)/tickOf())*(k==='tp'?1:-1);if(n>=1){$(k==='tp'?'ztTp':'ztSl').value=String(n);$(k==='tp'?'ztTpOn':'ztSlOn').checked=true}this.exits(true);T()?.redraw()};
+    $('ztTpPrice').onchange=exitPrice('tp');$('ztSlPrice').onchange=exitPrice('sl');
+    for(const id of ['ztTp','ztSl','ztQty','ztPrice'])$(id).addEventListener('input',()=>{this.exits();this.submitLabel();T()?.redraw()});
+    for(const id of ['ztTpOn','ztSlOn'])$(id).onchange=()=>{this.exits();T()?.redraw()};
     $('ztFlat').onclick=async()=>{const r=await acc.flatten(sym());if(!r.ok)this.toast(r.error,true);this.render(true)};
     $('ztCxl').onclick=async()=>{const r=await acc.cancelAll(sym());if(!r.ok)this.toast(r.error,true);this.render(true)};
     $('ztRev').onclick=async()=>{const p=acc.position(sym());if(!p.qty){this.toast('Nu ai poziție de inversat.',true);return}if(!await this.ask('Inversează '+(p.qty>0?'LONG':'SHORT')+' '+Math.abs(p.qty)+' → '+(p.qty>0?'SHORT':'LONG')+' '+Math.abs(p.qty)))return;const r=await acc.place({sym:sym(),side:p.qty>0?'sell':'buy',type:'market',qty:Math.abs(p.qty)*2});if(!r.ok)this.toast(r.error,true);this.render(true)};
@@ -235,7 +276,12 @@ const ui={open:false,timer:null,askResolve:null,
   answer(y){$('ztAsk2').hidden=true;const r=this.askResolve;this.askResolve=null;r?.(y)},
   toast(text,bad){const t=$('ztToast');if(!t)return;t.textContent=text;t.className='zt-toast show'+(bad?' bad':'');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>t.className='zt-toast',bad?6000:3500)},
   soon(){if(!this.open)return;clearTimeout(this.timer);this.timer=setTimeout(()=>{this.render(true);T()?.redraw()},120)},
-  quote(){if(!this.open)return;const s=sym(),fb=bridge.cur?.bbo,b=s.startsWith('rt:')&&fb?fb:bboCache.v,l=lastPrice();$('ztBid').textContent=fmtP(b.bid||l);$('ztAsk').textContent=fmtP(b.ask||l);$('ztQuote').textContent=pos(l)?'Last '+fmtP(l):'—';const p=acc.position(s);if(p.qty)this.metrics()},
+  quote(){if(!this.open)return;const s=sym(),q=quoteNow();$('ztBid').textContent=fmtP(q.bid);$('ztAsk').textContent=fmtP(q.ask);$('ztSpread').textContent=pos(q.bid)&&pos(q.ask)&&q.ask>q.bid?String(Number((q.ask-q.bid).toFixed(dec(tickOf())))):'—';$('ztQuote').textContent=pos(q.last)?'Last '+fmtP(q.last):'—';this.exits();const p=acc.position(s);if(p.qty)this.metrics()},
+  exits(force){const e=entryRef(),t=tickOf(),sg=ticket.side==='buy'?1:-1,tv=tickVal(),q=qty();
+    for(const k of ['tp','sl']){const on=$(k==='tp'?'ztTpOn':'ztSlOn').checked,n=Math.floor(Number($(k==='tp'?'ztTp':'ztSl').value)||0),pi=$(k==='tp'?'ztTpPrice':'ztSlPrice');pi.step=String(t);pi.disabled=!on;$(k==='tp'?'ztTp':'ztSl').disabled=!on;
+      if((force||document.activeElement!==pi)&&pos(e)&&n>0)pi.value=fmtP(rt(e+(k==='tp'?1:-1)*sg*n*t));$(k==='tp'?'ztTpUsd':'ztSlUsd').textContent=on&&tv&&n>0?(k==='tp'?'+':'−')+(n*tv*q).toFixed(2)+' $':''}
+    const l=lastPrice(),p=Number($('ztPrice').value);$('ztPriceTicks').textContent=ticket.type!=='market'&&pos(l)&&pos(p)?(p>=l?'+':'−')+Math.round(Math.abs(p-l)/t)+' ticks':''},
+  submitLabel(){const b=$('ztSubmit'),k=T()?.rtContract,name=sym().startsWith('rt:')?(k?.symbol||sym().slice(3)):(X.MARKETS[sym()]?.name||sym());b.className='zt-submit '+ticket.side;b.innerHTML='<b>'+(ticket.side==='buy'?'Buy':'Sell')+'</b><small>'+qty()+' '+esc(name)+' '+ticket.type.toUpperCase()+(ticket.type!=='market'&&pos(Number($('ztPrice').value))?' @ '+esc(fmtP(Number($('ztPrice').value))):'')+(acc.kind==='live'?' · REAL':'')+'</small>'},
   metrics(){const m=acc.metrics(),p=acc.position(sym());$('ztMetrics').innerHTML=[['Sold',plain(m.balance)],['P&L zi',money(m.day)],['P&L deschis',money(m.open)],['Poziție',p.qty?(p.qty>0?'LONG ':'SHORT ')+Math.abs(p.qty)+' @ '+fmtP(p.avg):'—'],['Prag drawdown',m.threshold!=null&&fin(m.threshold)?plain(m.threshold):'—']].map(([k,v])=>'<div><small>'+k+'</small><strong class="'+(String(v).startsWith('−')?'neg':String(v).startsWith('+')?'posv':'')+'">'+esc(v)+'</strong></div>').join('');
     const lk=m.lock;$('ztLock').hidden=!lk;if(lk)$('ztLock').innerHTML='⛔ '+esc(lk.reason)+(lk.kind!=='drawdown'?' <button type="button" data-zt-unlock>Deblochează</button>':'');},
   render(force){
@@ -249,8 +295,9 @@ const ui={open:false,timer:null,askResolve:null,
     const specSel=$('ztSpec');const m=X.MARKETS[s];if(force){if(!live&&m){const cur=sim.specOf(s)?.key;specSel.innerHTML=Object.entries(m.specs).map(([key,v])=>'<option value="'+esc(key)+'"'+(key===cur?' selected':'')+'>'+esc(v.label)+'</option>').join('');specSel.hidden=false}else specSel.hidden=true}
     const why=acc.usable(s)?'':acc.why(s);$('ztWhy').hidden=!why;$('ztWhy').textContent=why;
     for(const b of document.querySelectorAll('[data-zt-type]'))b.setAttribute('aria-pressed',String(b.dataset.ztType===ticket.type));
-    $('ztPriceRow').hidden=ticket.type==='market';const tk=tickOf();$('ztPrice').step=String(tk);
-    const locked=!!acc.metrics().lock;for(const id of ['ztBuy','ztSell','ztFlat','ztRev','ztCxl','ztKill'])$(id).disabled=!acc.usable(s)||locked&&['ztBuy','ztSell','ztRev','ztKill'].includes(id);
+    $('ztPriceRow').hidden=ticket.type==='market';if(ticket.type!=='market'&&!$('ztPrice').value&&document.activeElement!==$('ztPrice')){const q=quoteNow(),p=ticket.side==='buy'?q.bid:q.ask;if(pos(p))$('ztPrice').value=fmtP(rt(p))}const tk=tickOf();$('ztPrice').step=String(tk);
+    $('ztBuy').setAttribute('aria-pressed',String(ticket.side==='buy'));$('ztSell').setAttribute('aria-pressed',String(ticket.side==='sell'));const tv=tickVal();$('ztTickVal').textContent=tv?tv.toFixed(2)+' $':'—';this.submitLabel();
+    const locked=!!acc.metrics().lock;for(const id of ['ztSubmit','ztFlat','ztRev','ztCxl','ztKill'])$(id).disabled=!acc.usable(s)||locked&&['ztSubmit','ztRev','ztKill'].includes(id);
     this.metrics();this.quote();
     if(force){for(const b of document.querySelectorAll('[data-zt-tab]'))b.setAttribute('aria-pressed',String(b.dataset.ztTab===ticket.tab));this.table()}
     else if(ticket.tab!=='rules')this.table();
@@ -266,5 +313,5 @@ const ui={open:false,timer:null,askResolve:null,
 };
 
 if(ui.build()){setupChart();setupDOM();if(meta)bridge.open();const fromHash=()=>{if(location.hash==='#trade'){ui.toggle(true);window.history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',fromHash);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fromHash);else setTimeout(fromHash,0)}
-window.ZafaTrade={draw,onTrade,bridge,get account(){return acc.kind},get isOpen(){return ui.open},open:on=>ui.toggle(on)};
+window.ZafaTrade={draw,onTrade,bridge,hit:(x,y)=>ui.open&&!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>ui.toggle(on)};
 })();
