@@ -79,6 +79,12 @@ export async function listSystems(schema,url,opts){
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null};
 const isWorking=o=>!/complete|cancelled|rejected/i.test(String(o.status||''));
 
+// Front contract of a quarterly equity index future: the nearest H/M/U/Z month whose roll date (3rd Friday minus 8 days) has not passed.
+export function indexFront(root,now=new Date()){
+  for(let i=0;i<15;i++){const y=now.getUTCFullYear(),m=now.getUTCMonth()+i,d=new Date(Date.UTC(y,m,1)),code='FGHJKMNQUVXZ'[d.getUTCMonth()];if(!'HMUZ'.includes(code))continue;
+    const fri=1+((5-d.getUTCDay()+7)%7)+14,roll=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),fri-8);if(now.getTime()<roll)return root+code+(d.getUTCFullYear()%10)}
+  throw Error('no contract');
+}
 export class RithmicSession extends EventEmitter{
   constructor({schema,url,appName,appVersion,WS}={}){super();Object.assign(this,{schema,url,appName,appVersion,WS});this.plants={};this.accounts=[];this.routes=[];this.orders=new Map();this.positions=new Map();this.pnl=new Map();this.md=new Map();this.user=null;this.fcm=null;this.ib=null;this.userType=3}
   get connected(){return !!this.plants.order}
@@ -133,6 +139,8 @@ export class RithmicSession extends EventEmitter{
    *  try the next listed contracts by calendar and keep the one that trades most in a short probe. */
   async resolveContract(root,exchange,months,{probeMs=3000,now=new Date()}={}){
     try{return await this.frontMonth(root,exchange)}catch(e){if(!/no data/i.test(e.message)||!months)throw e}
+    // equity index futures (HMUZ): CME rolls 8 days before the 3rd-Friday expiry, the same contract charts call NQ1!/ES1!
+    if(months==='HMUZ')return {symbol:indexFront(root,now),exchange};
     const cands=[];for(let i=0;cands.length<2&&i<14;i++){const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+i,1)),code='FGHJKMNQUVXZ'[d.getUTCMonth()];if(months.includes(code))cands.push(root+code+(d.getUTCFullYear()%10))}
     const seen=new Map(),tr=t=>{if(cands.includes(t.symbol))seen.set(t.symbol,(seen.get(t.symbol)||0)+(t.q||1))},bb=b=>{if(cands.includes(b.symbol)&&!seen.has(b.symbol))seen.set(b.symbol,0)};
     this.on('trade',tr);this.on('bbo',bb);
