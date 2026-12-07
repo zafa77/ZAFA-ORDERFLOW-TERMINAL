@@ -115,7 +115,7 @@ const saveMg=()=>{try{localStorage.setItem(MG_KEY,JSON.stringify(mg))}catch{}};
 const posInt=(v,min=0)=>Math.max(min,Math.floor(Number(v)||0));
 
 // ------------------------------------------------------------------ ticket state and helpers
-const ticket={type:'limit',side:'buy',drag:null,hits:[],menuPrice:null,tab:'orders',lastQuote:0};
+const ticket={type:'market',side:'buy',drag:null,hits:[],menuPrice:null,tab:'orders',lastQuote:0};
 const sym=()=>T()?.symbol||'BTCUSDT';
 const tickOf=()=>acc.tick(sym())||X.MARKETS[sym()]?.tick||.01;
 const dec=t=>X.decimals(t);
@@ -242,7 +242,7 @@ const ui={open:false,timer:null,askResolve:null,
  <div class="zt-info"><span>${L('Tick value','Valoare tick')}</span><b id="ztTickVal">—</b></div>
  <div class="zt-exits"><div class="zt-exit-h">${L('Exits','Ieșiri')}</div><div class="zt-tpl" id="ztTpl" role="group" aria-label="${L('Bracket templates','Template-uri bracket')}"></div>
   <div class="zt-exit"><label class="zt-sw"><span>Take profit</span><input type="checkbox" id="ztTpOn" role="switch"></label><span class="zt-pair"><input id="ztTpPrice" type="number" step="any" aria-label="${L('Take profit price','Preț take profit')}"><input id="ztTp" type="number" min="1" step="1" value="40" aria-label="${L('Take profit in ticks','Take profit în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztTpUsd" class="zt-usd"></small></div>
-  <div class="zt-exit"><label class="zt-sw"><span>Stop loss</span><input type="checkbox" id="ztSlOn" role="switch" checked></label><span class="zt-pair"><input id="ztSlPrice" type="number" step="any" aria-label="${L('Stop loss price','Preț stop loss')}"><input id="ztSl" type="number" min="1" step="1" value="20" aria-label="${L('Stop loss in ticks','Stop loss în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztSlUsd" class="zt-usd"></small></div>
+  <div class="zt-exit"><label class="zt-sw"><span>Stop loss</span><input type="checkbox" id="ztSlOn" role="switch"></label><span class="zt-pair"><input id="ztSlPrice" type="number" step="any" aria-label="${L('Stop loss price','Preț stop loss')}"><input id="ztSl" type="number" min="1" step="1" value="20" aria-label="${L('Stop loss in ticks','Stop loss în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztSlUsd" class="zt-usd"></small></div>
  </div>
  <div class="zt-exits zt-mgmt"><div class="zt-exit-h">${L('Auto management','Management automat')}</div>
   <div class="zt-exit"><label class="zt-sw"><span>Break-even</span><input type="checkbox" id="ztBeOn" role="switch"></label><span class="zt-pair zt-pair2"><input id="ztBeTrig" type="number" min="1" step="1" aria-label="${L('Trigger in ticks of profit','Declanșare la ticks profit')}"><em class="zt-unit">${L('ticks profit','ticks profit')}</em><input id="ztBeOff" type="number" min="0" step="1" aria-label="${L('Ticks beyond entry','Ticks peste intrare')}"><em class="zt-unit">+${L('ticks','ticks')}</em></span></div>
