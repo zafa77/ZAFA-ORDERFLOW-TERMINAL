@@ -131,7 +131,7 @@ function previewRows(s){
 }
 function pill(ctx,g,r,y){
   // [ qty | text ] [ ✕ ]  — like TradingView's chart-trading labels
-  ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'?20:0;
+  ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'||r.kind==='pos'?20:0;
   const x1=g.right-EDGE,x0=Math.max(4,x1-(pw+tw+xw+(xw?3:0))),h=18,top=Math.round(y)-9;
   ctx.globalAlpha=r.ghost?.85:1;ctx.fillStyle=r.color;ctx.fillRect(x0,top,pw,h);ctx.fillStyle='#0b1522';ctx.fillRect(x0+pw,top,tw,h);ctx.strokeStyle=r.color;ctx.lineWidth=1;ctx.strokeRect(x0+.5,top+.5,pw+tw-1,h-1);
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 11px system-ui,Arial,sans-serif';ctx.fillText(r.pill,x0+pw/2,y);ctx.font='600 11px system-ui,Arial,sans-serif';ctx.fillStyle=r.color==='#ff5267'?'#ff9aa8':r.color;ctx.textAlign='left';ctx.fillText(r.text,x0+pw+7,y);
@@ -155,7 +155,7 @@ function draw(ctx,g){
     ctx.restore();
   }
 }
-function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos')continue;if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
+function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos'){if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};continue}if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
 // dragging a preview line edits the ticket (no order is sent)
 function applyPreview(id,price){const t=tickOf(),sg=ticket.side==='buy'?1:-1;
   if(id==='pv-entry'){$('ztPrice').value=fmtP(price);ticket.type=kindAt(ticket.side,price)}
@@ -164,7 +164,7 @@ function applyPreview(id,price){const t=tickOf(),sg=ticket.side==='buy'?1:-1;
 function setupChart(){
   const canvas=$('chart');if(!canvas)return;const local=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
   canvas.addEventListener('pointerdown',e=>{if(!ui.open||e.button!==0)return;const {x,y}=local(e),h=hitAt(x,y);if(!h)return;e.stopImmediatePropagation();e.preventDefault();
-    if(h.part==='x'){acc.cancel(h.id).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});return}
+    if(h.part==='x'&&h.kind==='pos'){ui.closePos();return}if(h.part==='x'){acc.cancel(h.id).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});return}
     ticket.drag={id:h.id,price:h.price,start:h.price,pointer:e.pointerId};try{canvas.setPointerCapture(e.pointerId)}catch{}},true);
   canvas.addEventListener('pointermove',e=>{const {x,y}=local(e);if(ticket.drag){e.stopImmediatePropagation();const p=T()?.priceAtY(y);if(pos(p)){ticket.drag.price=rt(p);T()?.redraw()}return}if(ui.open&&!e.buttons){const h=hitAt(x,y);if(h){canvas.style.cursor=h.part==='x'?'pointer':'ns-resize';canvas.dataset.zt='1'}else if(canvas.dataset.zt){canvas.style.cursor='';delete canvas.dataset.zt}}},true);
   const end=e=>{const d=ticket.drag;if(!d)return;e.stopImmediatePropagation();ticket.drag=null;try{canvas.releasePointerCapture(d.pointer)}catch{}if(String(d.id).startsWith('pv-')){if(d.price!==d.start)applyPreview(d.id,d.price);T()?.redraw()}else if(d.price!==d.start)acc.modify(d.id,d.price).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});else T()?.redraw()};
@@ -208,10 +208,9 @@ const ui={open:false,timer:null,askResolve:null,
   <form id="ztLogin" class="zt-login" autocomplete="on"><label>Sistem <select id="ztSystem"><option>Rithmic Test</option></select></label><label>Utilizator <input id="ztUser" autocomplete="username" spellcheck="false" required></label><label>Parolă <input id="ztPass" type="password" autocomplete="current-password" required></label><button type="submit" id="ztLoginBtn">Conectare Rithmic</button><small>Datele se trimit doar conectorului de pe acest calculator, apoi la Rithmic. Nu sunt salvate.</small></form>
   <div class="zt-session" id="ztSession" hidden><span id="ztSessionText"></span><button type="button" id="ztLogout">Deconectare</button></div>
  </div>
- <div class="zt-instr"><b id="ztSym">—</b><select id="ztSpec" aria-label="Contract"></select><span id="ztQuote" class="zt-quote">—</span></div>
- <div class="zt-metrics" id="ztMetrics"></div>
  <div class="zt-lock" id="ztLock" hidden></div>
  <div class="zt-why" id="ztWhy" hidden></div>
+ <div class="zt-instr"><b id="ztSym">—</b><select id="ztSpec" aria-label="Contract"></select><span id="ztQuote" class="zt-quote">—</span></div>
  <div class="zt-quotes" role="group" aria-label="Direcție"><button type="button" id="ztSell" class="zt-q sell" aria-pressed="false"><span>Sell</span><b id="ztBid">—</b></button><span class="zt-spread" id="ztSpread" title="Spread">—</span><button type="button" id="ztBuy" class="zt-q buy" aria-pressed="true"><span>Buy</span><b id="ztAsk">—</b></button></div>
  <div class="zt-types" role="tablist" aria-label="Tip ordin"><button type="button" role="tab" data-zt-type="market">Market</button><button type="button" role="tab" data-zt-type="limit">Limit</button><button type="button" role="tab" data-zt-type="stop">Stop</button></div>
  <label id="ztPriceRow">Preț<span class="zt-pair"><input id="ztPrice" type="number" step="any" inputmode="decimal"><em id="ztPriceTicks" class="zt-unit"></em></span></label>
@@ -222,13 +221,17 @@ const ui={open:false,timer:null,askResolve:null,
   <div class="zt-exit"><label class="zt-sw"><span>Stop loss</span><input type="checkbox" id="ztSlOn" role="switch" checked></label><span class="zt-pair"><input id="ztSlPrice" type="number" step="any" aria-label="Preț stop loss"><input id="ztSl" type="number" min="1" step="1" value="20" aria-label="Stop loss în ticks"><em class="zt-unit">ticks</em></span><small id="ztSlUsd" class="zt-usd"></small></div>
  </div>
  <button type="button" id="ztSubmit" class="zt-submit buy">Buy</button>
+ <div class="zt-ask" id="ztAsk2" hidden><span id="ztAskText"></span><button type="button" id="ztAskYes">Trimite</button><button type="button" id="ztAskNo">Anulează</button></div>
+ <div class="zt-pos" id="ztPos" hidden></div>
+ <details class="zt-more" id="ztMore"><summary>Cont, ordine și risc</summary><div class="zt-more-body">
+ <div class="zt-metrics" id="ztMetrics"></div>
  <div class="zt-actions"><button type="button" id="ztFlat">Flatten</button><button type="button" id="ztRev">Reverse</button><button type="button" id="ztCxl">Cancel all</button></div>
  <button type="button" id="ztKill" class="zt-kill">STOP TOTAL</button>
  <div class="zt-opts"><label class="zt-check"><input type="checkbox" id="ztConfirm" checked> Confirmă ordinele</label><label class="zt-check"><input type="checkbox" id="ztDom" checked> Click pe DOM</label></div>
- <div class="zt-ask" id="ztAsk2" hidden><span id="ztAskText"></span><button type="button" id="ztAskYes">Trimite</button><button type="button" id="ztAskNo">Anulează</button></div>
  <div class="zt-tabs" role="tablist"><button type="button" data-zt-tab="orders">Ordine</button><button type="button" data-zt-tab="fills">Execuții</button><button type="button" data-zt-tab="rules">Reguli</button></div>
  <div class="zt-table" id="ztTable"></div>
  <p class="zt-note" id="ztNote"></p>
+ </div></details>
  <div class="zt-toast" id="ztToast" role="status" aria-live="polite"></div>
 </div>`;
     rail.appendChild(sec);
@@ -282,13 +285,15 @@ const ui={open:false,timer:null,askResolve:null,
       if((force||document.activeElement!==pi)&&pos(e)&&n>0)pi.value=fmtP(rt(e+(k==='tp'?1:-1)*sg*n*t));$(k==='tp'?'ztTpUsd':'ztSlUsd').textContent=on&&tv&&n>0?(k==='tp'?'+':'−')+(n*tv*q).toFixed(2)+' $':''}
     const l=lastPrice(),p=Number($('ztPrice').value);$('ztPriceTicks').textContent=ticket.type!=='market'&&pos(l)&&pos(p)?(p>=l?'+':'−')+Math.round(Math.abs(p-l)/t)+' ticks':''},
   submitLabel(){const b=$('ztSubmit'),k=T()?.rtContract,name=sym().startsWith('rt:')?(k?.symbol||sym().slice(3)):(X.MARKETS[sym()]?.name||sym());b.className='zt-submit '+ticket.side;b.innerHTML='<b>'+(ticket.side==='buy'?'Buy':'Sell')+'</b><small>'+qty()+' '+esc(name)+' '+ticket.type.toUpperCase()+(ticket.type!=='market'&&pos(Number($('ztPrice').value))?' @ '+esc(fmtP(Number($('ztPrice').value))):'')+(acc.kind==='live'?' · REAL':'')+'</small>'},
-  metrics(){const m=acc.metrics(),p=acc.position(sym());$('ztMetrics').innerHTML=[['Sold',plain(m.balance)],['P&L zi',money(m.day)],['P&L deschis',money(m.open)],['Poziție',p.qty?(p.qty>0?'LONG ':'SHORT ')+Math.abs(p.qty)+' @ '+fmtP(p.avg):'—'],['Prag drawdown',m.threshold!=null&&fin(m.threshold)?plain(m.threshold):'—']].map(([k,v])=>'<div><small>'+k+'</small><strong class="'+(String(v).startsWith('−')?'neg':String(v).startsWith('+')?'posv':'')+'">'+esc(v)+'</strong></div>').join('');
+  posRow(){const p=acc.position(sym()),el=$('ztPos');el.hidden=!p.qty;if(!p.qty)return;el.innerHTML='<span class="'+(p.qty>0?'b':'s')+'">'+(p.qty>0?'Long ':'Short ')+Math.abs(p.qty)+'</span> @ '+esc(fmtP(p.avg))+' <strong class="'+(p.open<0?'neg':p.open>0?'posv':'')+'">'+esc(money(p.open))+'</strong><button type="button" id="ztPosClose">Închide</button>';$('ztPosClose').onclick=()=>this.closePos()},
+  async closePos(){const p=acc.position(sym());if(!p.qty)return;if($('ztConfirm').checked&&!await this.ask((acc.kind==='live'?'ORDIN REAL · ':'Paper · ')+'Închide '+(p.qty>0?'Long ':'Short ')+Math.abs(p.qty)+' și anulează ordinele de pe '+(T()?.rtContract?.symbol||sym())))return;const r=await acc.flatten(sym());if(!r.ok)this.toast(r.error,true);this.render(true);T()?.redraw()},
+  metrics(){this.posRow();const m=acc.metrics(),p=acc.position(sym());$('ztMetrics').innerHTML=[['Sold',plain(m.balance)],['P&L zi',money(m.day)],['P&L deschis',money(m.open)],['Poziție',p.qty?(p.qty>0?'LONG ':'SHORT ')+Math.abs(p.qty)+' @ '+fmtP(p.avg):'—'],['Prag drawdown',m.threshold!=null&&fin(m.threshold)?plain(m.threshold):'—']].map(([k,v])=>'<div><small>'+k+'</small><strong class="'+(String(v).startsWith('−')?'neg':String(v).startsWith('+')?'posv':'')+'">'+esc(v)+'</strong></div>').join('');
     const lk=m.lock;$('ztLock').hidden=!lk;if(lk)$('ztLock').innerHTML='⛔ '+esc(lk.reason)+(lk.kind!=='drawdown'?' <button type="button" data-zt-unlock>Deblochează</button>':'');},
   render(force){
     if(!this.open||!$('widget-trade'))return;const s=sym(),live=acc.kind==='live';
     $('ztMode').textContent=live?'LIVE · REAL':'PAPER';$('ztMode').classList.toggle('live',live);$('widget-trade').classList.toggle('is-live',live);
     // live box
-    const lb=$('ztLiveBox');lb.hidden=!meta;if(meta){const st=bridge.state;$('ztBridge').innerHTML=st==='open'?'<span class="ok">●</span> ZAFA Bridge local · '+esc(bridge.info?.gateway||'')+(bridge.info?.app?' · '+esc(bridge.info.app):''):'<span class="bad">●</span> ZAFA Bridge nu răspunde';$('ztLogin').hidden=bridge.logged||st!=='open';$('ztSession').hidden=!bridge.logged;if(bridge.logged)$('ztSessionText').textContent='Rithmic conectat · '+bridge.accounts.length+' cont(uri)'}
+    const lb=$('ztLiveBox');lb.hidden=!meta;if(meta){const st=bridge.state;$('ztBridge').innerHTML=st==='open'?'<span class="ok">●</span> ZAFA Bridge local · '+esc(bridge.info?.gateway||'')+(bridge.info?.app?' · '+esc(bridge.info.app):''):'<span class="bad">●</span> ZAFA Bridge nu răspunde';$('ztLogin').hidden=bridge.logged||st!=='open';$('ztSession').hidden=!bridge.logged;$('ztBridge').hidden=bridge.logged&&st==='open';if(bridge.logged)$('ztSessionText').textContent='Rithmic conectat · '+bridge.accounts.length+' cont(uri)'}
     if(force&&meta&&bridge.state==='open'&&!bridge.logged&&!this.systemsLoaded){this.systemsLoaded=true;bridge.req('systems').then(list=>{const sel=$('ztSystem');sel.innerHTML=list.map(x=>'<option>'+esc(x)+'</option>').join('')},()=>{this.systemsLoaded=false})}
     // instrument + spec
     const k=T()?.rtContract;$('ztSym').textContent=s.startsWith('rt:')?(k?k.symbol+' · '+k.exchange:s.slice(3)+' · aștept Rithmic'):(X.MARKETS[s]?.name||s);

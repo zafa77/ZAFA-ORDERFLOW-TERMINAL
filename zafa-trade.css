@@ -94,3 +94,11 @@
 .zt-body .zt-submit.buy{background:#2a6fdb}.zt-body .zt-submit.buy:hover:not(:disabled){background:#3a82f0}
 .zt-body .zt-submit.sell{background:#b8364a}.zt-body .zt-submit.sell:hover:not(:disabled){background:#d0405a}
 .zt-body>*{flex-shrink:0}
+.zt-bridge[hidden]{display:none!important}
+.zt-pos{display:flex;align-items:center;gap:8px;background:#0c1826;border:1px solid #e5bc77;border-radius:6px;padding:7px 9px;font-variant-numeric:tabular-nums}
+.zt-pos[hidden]{display:none!important}.zt-pos .b{color:#7fb2ff;font-weight:700}.zt-pos .s{color:#ff8a9a;font-weight:700}
+.zt-pos strong{margin-left:auto}.zt-pos .neg{color:#ff7188}.zt-pos .posv{color:#41d8ab}
+.zt-more{border-top:1px solid #22344a;padding-top:6px}
+.zt-more summary{cursor:pointer;color:var(--muted,#9baec8);font-size:11px;font-weight:600;list-style:none;padding:4px 0}
+.zt-more summary::-webkit-details-marker{display:none}.zt-more summary::before{content:"▸ "}.zt-more[open] summary::before{content:"▾ "}
+.zt-more-body{display:flex;flex-direction:column;gap:8px;padding-top:6px}
