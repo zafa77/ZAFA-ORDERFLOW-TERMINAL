@@ -109,5 +109,7 @@ function toggleTheme(on){const t=$('zenTheme');if(!t)return;on=on??t.hidden;t.hi
 // live symbol + price in the header, with a short flash on each change
 let lastPx=null,lastSym='';
 function tick(){const t=T();if(t){const s=String(t.symbol||'').replace(/^rt:/,'');if(s!==lastSym){lastSym=s;$('zenSym').textContent=s;lastPx=null}const c=t.rtContract;$('zenChg').textContent=c?c.symbol||'':'';const l=t.last();if(l&&l.p>0&&l.p!==lastPx){const px=$('zenPx'),sym=px.parentElement;if(lastPx!=null){const up=l.p>lastPx;px.className='zen-px '+(up?'up':'down');sym.classList.remove('flash-up','flash-down');void sym.offsetWidth;sym.classList.add(up?'flash-up':'flash-down')}px.textContent=l.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});lastPx=l.p}}setTimeout(tick,250)}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+// the page starts veiled (body.zen without .zen-ready) so the old layout never flashes; unveil once the shell is built
+const start=()=>{try{build()}finally{requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('zen-ready')))}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
