@@ -75,3 +75,21 @@ Options:
 ## Connection loss
 
 If a plant drops, the bridge reports it and the panel asks you to log in again. Tick **Reconnect automatically** at login to let the bridge log in again by itself (backoff up to ~2 minutes). It then restores accounts, order and P&L updates and market data. With that option the password stays in the bridge's memory on this computer only, until you log out. After a `ForcedLogout` from Rithmic the bridge never reconnects.
+
+## cTrader (CFDs: forex, indices, gold, oil)
+
+The same bridge also connects to cTrader through the official **cTrader Open API** (JSON over `wss://demo.ctraderapi.com:5036` / `wss://live.ctraderapi.com:5036`). Any broker that offers cTrader works with one login.
+
+1. Open a free cTrader demo account with a cTrader broker.
+2. At https://openapi.ctrader.com register an application (free). Spotware must approve it before it works. You get a **Client ID** and a **Client Secret**.
+3. In the app's **Playground**, sign in with your cTrader ID and press *Get token* (scope `trading`). Copy the **access token** (it lasts about 30 days).
+4. Start the bridge. With Rithmic as before, or cTrader only, without the Rithmic kit:
+   `node bridge/zafa-bridge.mjs --ctrader`
+5. In the local terminal (http://127.0.0.1:8770/terminal.html) open **Trade → cTrader · CFDs**, choose Demo, and paste the Client ID, the Client Secret and the access token. The broker's popular symbols then appear in **Market → CFD · cTrader**.
+
+- Demo accounts only, unless the bridge starts with `--ctrader-live`.
+- Client Secret and access token stay in the bridge memory for the session and are never logged or saved.
+- Local guard for every cTrader order: max 5 lots per order, price/SL/TP within a fat-finger distance of the market, a fresh quote (under 30 s), SL on the right side of the market. The kill switch closes positions, cancels orders and blocks new orders until the bridge restarts.
+- Volumes are in lots with the broker's minimum and step. A position's SL/TP show on the chart as orders: drag to amend, ✕ to remove.
+- CFDs have no public trade prints: the chart is built from bid ticks (volume = tick count), and history comes from cTrader trendbars (1m, 5m, 15m, 30m, 1h, 4h, 1D).
+- Tests: `node scripts/bridge-tests.mjs` runs the cTrader flow against a fake Open API server (`scripts/fake-ctrader.mjs`), with no network and no credentials.

@@ -36,17 +36,30 @@ for(const [root,[tick,pv]] of Object.entries(FUT))X.addMarket('rt:'+root,{name:r
 
 // ------------------------------------------------------------------ local bridge client
 const meta=document.querySelector('meta[name="zafa-bridge"]');
-const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',info:null,logged:false,accounts:[],orders:new Map(),positions:new Map(),pnl:new Map(),guards:new Map(),fills:[],cur:null,book:{bids:new Map(),asks:new Map(),snap:false},
+const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',info:null,logged:false,accounts:[],orders:new Map(),positions:new Map(),pnl:new Map(),guards:new Map(),fills:[],cur:null,book:{bids:new Map(),asks:new Map(),snap:false},ct:{logged:false,accounts:[],env:'demo',cur:null,popular:[]},
   available(){return this.state==='open'},
   open(){
     if(!meta)return;const ws=new WebSocket('ws://127.0.0.1:'+meta.dataset.port+'/bridge',['zafa.v1','tok.'+meta.content]);this.ws=ws;
-    ws.onopen=async()=>{this.state='open';try{this.info=await this.req('hello');if(this.info.snapshot){this.adopt(this.info.snapshot);ui.fillAccounts();if(this.cur)this.startFeed();watchSubscribe()}}catch{}ui.render(true)};
+    ws.onopen=async()=>{this.state='open';try{this.info=await this.req('hello');if(this.info.snapshot){this.adopt(this.info.snapshot);ui.fillAccounts();if(this.cur)this.startFeed();watchSubscribe()}if(this.info.ctrader?.snapshot){this.ctAdopt(this.info.ctrader.snapshot);ui.fillAccounts();if(this.ct.cur)this.ctStart()}}catch{}ui.render(true)};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.id!=null){const p=this.pending.get(m.id);if(p){this.pending.delete(m.id);clearTimeout(p.timer);m.ok?p.res(m.result):p.rej(Error(m.error||L('error','eroare')))}return}if(m.ev)this.event(m.ev,m.data)};
-    ws.onclose=()=>{this.state='closed';this.logged=false;for(const p of this.pending.values()){clearTimeout(p.timer);p.rej(Error(L('The local connector stopped.','Conectorul local s-a oprit.')))}this.pending.clear();ui.liveLost(L('The local ZAFA Bridge stopped responding.','Conectorul local ZAFA Bridge nu mai răspunde.'));setTimeout(()=>this.open(),3000)};
+    ws.onclose=()=>{this.state='closed';this.logged=false;this.ct.logged=false;for(const p of this.pending.values()){clearTimeout(p.timer);p.rej(Error(L('The local connector stopped.','Conectorul local s-a oprit.')))}this.pending.clear();ui.liveLost(L('The local ZAFA Bridge stopped responding.','Conectorul local ZAFA Bridge nu mai răspunde.'));setTimeout(()=>this.open(),3000)};
   },
-  req(op,data={}){return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
+  req(op,data={}){return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'||op==='ctLogin'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
   adopt(s){this.logged=true;this.accounts=s.accounts||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);for(const g of s.guards||[])this.guards.set(g.account,g)},
+  // cTrader (CFDs): accounts, positions and orders share the maps above, keyed by ct:<id> accounts and ct:<NAME> symbols
+  ctAdopt(s){const c=this.ct;c.logged=true;c.env=s.env;c.accounts=s.accounts||[];c.popular=s.popular||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);T()?.addCTMarkets(c.popular)},
+  ctFeed(name,h){const prev=this.ct.cur;this.ct.cur={name,h,info:null,last:null,bbo:{}};
+    if(prev?.info&&prev.name!==name)this.req('ctUnsubscribe',{name:prev.name}).catch(()=>{});
+    if(!this.ct.logged){h.error?.(L('connect cTrader from the Trade panel','conectează cTrader din panoul Trade'));return}this.ctStart()},
+  async ctStart(){const f=this.ct.cur;if(!f||!this.ct.logged)return;try{const info=await this.req('ctSubscribe',{name:f.name});if(this.ct.cur!==f)return;f.info=info;
+      X.addMarket(info.symbol,{name:info.name+' (cTrader CFD)',venue:'cTrader',tick:info.tick,specs:{[info.name]:{label:info.name+' · 1 lot = '+info.lotUnits+L(' units',' unități'),pointValue:info.pv}}});f.h.ready?.(info);ui.render(true)}catch(e){f.h.error?.(e.message)}},
+  ctBars(name,minutes,from,to){return this.req('ctBars',{name,minutes,from,to})},
+  ctEvent(ev,d){const f=this.ct.cur;if(!f?.info||d.symbol!==f.info.symbol)return;
+    if(ev==='trade'){f.last=d.p;f.h.trade?.(d);return}
+    const q={...f.bbo};if(pos(d.bid))q.bid=d.bid;if(pos(d.ask))q.ask=d.ask;q.t=d.t;f.bbo=q;if(pos(q.bid)&&pos(q.ask)&&q.ask>=q.bid)sim.quote(f.info.symbol,{bid:q.bid,ask:q.ask,last:q.bid,t:Date.now()});const n=Date.now();if(n-ticket.lastQuote>250){ticket.lastQuote=n;ui.quote()}},
   event(ev,d){
+    if((ev==='trade'||ev==='bbo')&&String(d?.symbol||'').startsWith('ct:')){this.ctEvent(ev,d);return}
+    if(ev==='ct.status'){if(['logged-out','lost'].includes(d.state)){const was=this.ct.logged;this.ct.logged=false;this.ct.accounts=[];T()?.dropCTMarkets();if(was)ui.ctLost(d.state==='lost'?L('Connection to cTrader lost','Conexiunea cu cTrader s-a pierdut')+(d.reason?' ('+d.reason+').':'.'):L('Disconnected from cTrader.','Deconectat de la cTrader.'))}return}
     switch(ev){
       case 'trade':watchTick(d.symbol,d.p);if(this.cur?.info&&d.symbol===this.cur.info.symbol)this.cur.h.trade?.(d);break;
       case 'bbo':watchQuote(d);if(this.cur?.info&&d.symbol===this.cur.info.symbol){const q={...this.cur.bbo};for(const k of ['bid','ask','bidSize','askSize','t'])if(d[k]!=null)q[k]=d[k];if(pos(q.bid)&&pos(q.ask)&&q.ask<q.bid){if(d.bid!=null)q.ask=null;else q.bid=null}this.cur.bbo=q;d=q;const key='rt:'+this.cur.info.root,lp=this.cur.last,w=tickOf()*50;if(pos(d.bid)&&pos(d.ask)&&!(pos(lp)&&(Math.abs(d.ask-lp)>w||Math.abs(d.bid-lp)>w)))sim.quote(key,{bid:d.bid,ask:d.ask,last:this.cur.last||(d.bid+d.ask)/2,t:Date.now()});const n=Date.now();if(n-ticket.lastQuote>250){ticket.lastQuote=n;ui.quote()}}break;
@@ -107,6 +120,26 @@ function liveAcc(a){
     rules(){return bridge.guards.get(a.id)?.rules||{}},
     setRules(r){return bridge.req('rules',{account:a.id,rules:r}).then(g=>{bridge.guards.set(a.id,g);return {ok:true}},e=>({ok:false,error:e.message}))}};
 }
+// cTrader account: CFDs in lots (decimal volume, broker's min/step), position SL/TP shown and dragged as orders
+function ctAcc(a){
+  const c=()=>T()?.ctContract;const res=p=>p.then(()=>({ok:true}),e=>({ok:false,error:e.message}));
+  return {kind:'live',broker:'ct',id:a.id,label:'LIVE · cTrader · '+(a.name||a.id),
+    usable(sym){return String(sym).startsWith('ct:')&&!!c()},
+    why(sym){return !String(sym).startsWith('ct:')?L('For cTrader, pick a CFD from Market (group "CFD · cTrader").','Pentru cTrader alege un CFD din Market (grupul „CFD · cTrader”).'):!c()?L('Waiting for cTrader prices…','Aștept prețurile cTrader…'):''},
+    tick(){return c()?.tick||null},pv(){return c()?.pv||null},step(){return c()?.stepLots||.01},min(){return c()?.minLots||.01},
+    place(o){const k=c();if(!k)return Promise.resolve({ok:false,error:this.why(T()?.symbol)});return res(bridge.req('order',{account:a.id,symbol:k.symbol,side:o.side,type:o.type,qty:o.qty,price:o.price,sl:o.sl,tp:o.tp}))},
+    cancel(id){return res(bridge.req('cancel',{account:a.id,basket:id}))},modify(id,p){return res(bridge.req('modify',{account:a.id,basket:id,price:p}))},
+    cancelAll(){return res(bridge.req('cancelAll',{account:a.id}))},
+    flatten(){const k=c();return res(bridge.req('flatten',{account:a.id,symbol:k?.symbol}))},
+    kill(){return res(bridge.req('kill',{account:a.id}).then(g=>{bridge.guards.set(a.id,g)}))},
+    orders(){const k=c();if(!k)return [];return [...bridge.orders.values()].filter(o=>o.working&&o.account===a.id&&o.symbol===k.symbol&&o.price!=null).map(o=>({id:o.basket,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:o.bracket?'bracket':''}))},
+    position(){const k=c(),p=k&&bridge.positions.get(a.id+'|'+k.symbol);return {qty:p?.qty||0,avg:p?.avg||0,open:p?.openPnL??0}},
+    metrics(){const p=bridge.pnl.get(a.id),g=bridge.guards.get(a.id);return {balance:p?.balance,day:p?.dayPnL,open:p?.openPnL,threshold:null,lock:g?.lock}},
+    fills(){return bridge.fills.filter(f=>f.account===a.id).slice(0,60).map(f=>({t:f.t,sym:f.symbol,side:f.side,qty:f.qty,price:f.price,pnl:null}))},
+    rules(){return {}},setRules(){return Promise.resolve({ok:false,error:L('The cTrader guard is fixed in the bridge: max 5 lots per order, fat-finger distance, fresh quote.','Protecția cTrader e fixă în conector: max 5 loturi pe ordin, distanță fat-finger, preț proaspăt.')})}};
+}
+const allLive=()=>[...bridge.accounts,...bridge.ct.accounts];
+const accFor=a=>String(a.id).startsWith('ct:')?ctAcc(a):liveAcc(a);
 let acc=paperAcc;
 
 // ------------------------------------------------------------------ trade management settings (saved in this browser)
@@ -123,11 +156,11 @@ const tickOf=()=>acc.tick(sym())||X.MARKETS[sym()]?.tick||.01;
 const dec=t=>X.decimals(t);
 const rt=p=>X.roundTick(p,tickOf());
 const fmtP=p=>pos(p)?Number(p).toFixed(dec(tickOf())):'—';
-const qty=()=>Math.max(1,Math.floor(Number($('ztQty')?.value)||1));
-const lastPrice=()=>bridge.cur?.info&&T()?.rtContract?bridge.cur.last??T()?.last()?.p:T()?.last()?.p;
+const qty=()=>{if(acc.broker==='ct'){const st=acc.step(),v=Number($('ztQty')?.value)||acc.min();return Number(Math.max(acc.min(),Math.round(v/st)*st).toFixed(4))}return Math.max(1,Math.floor(Number($('ztQty')?.value)||1))};
+const lastPrice=()=>bridge.cur?.info&&T()?.rtContract?bridge.cur.last??T()?.last()?.p:bridge.ct.cur?.info&&T()?.ctContract?bridge.ct.cur.last??T()?.last()?.p:T()?.last()?.p;
 function bracketFor(side,entry){if(!pos(entry))return {};const t=tickOf(),tp=$('ztTpOn')?.checked?Math.floor(Number($('ztTp').value)||0):0,sl=$('ztSlOn')?.checked?Math.floor(Number($('ztSl').value)||0):0,s=side==='buy'?1:-1;return {...(tp>0?{tp:rt(entry+s*tp*t)}:{}),...(sl>0?{sl:rt(entry-s*sl*t)}:{})}}
 // the price the ticket would enter at: limit/stop price, or the touch for market orders
-function quoteNow(){const s=sym(),fb=bridge.cur?.bbo,b=s.startsWith('rt:')&&fb?fb:bboCache.v,l=lastPrice();return {bid:pos(b.bid)?b.bid:l,ask:pos(b.ask)?b.ask:l,last:l}}
+function quoteNow(){const s=sym(),fb=s.startsWith('ct:')?bridge.ct.cur?.bbo:bridge.cur?.bbo,b=(s.startsWith('rt:')||s.startsWith('ct:'))&&fb?fb:bboCache.v,l=lastPrice();return {bid:pos(b.bid)?b.bid:l,ask:pos(b.ask)?b.ask:l,last:l}}
 function entryRef(side=ticket.side){if(ticket.type!=='market'){const p=Number($('ztPrice')?.value);return pos(p)?rt(p):null}const q=quoteNow();return side==='buy'?q.ask:q.bid}
 const tickVal=()=>{const pv=acc.pv(sym()),t=tickOf();return pos(pv)?pv*t:null};
 // limit below / stop above for buys (mirror for sells), like TradingView's chart trading
@@ -220,8 +253,8 @@ function markDOM(){const dom=$('dom');if(!dom||!ui.open)return;const os=acc.orde
 let bboCache={t:0,v:{bid:null,ask:null}};
 function onTrade(s,p,t,side,q){
   if(!pos(p)||!X.MARKETS[s])return;const now=Date.now();if(now-bboCache.t>250){bboCache={t:now,v:T()?.bbo()||{bid:null,ask:null}}}const b=bboCache.v;
-  const fb=bridge.cur?.bbo;const bid=s.startsWith('rt:')&&fb?.bid?fb.bid:b.bid,ask=s.startsWith('rt:')&&fb?.ask?fb.ask:b.ask;
-  const w50=tickOf()*50,okQ=pos(bid)&&pos(ask)&&ask>=bid&&Math.abs(bid-p)<=w50&&Math.abs(ask-p)<=w50;sim.quote(s,{bid:okQ?bid:p,ask:okQ?ask:p,last:p,t:fin(t)&&Math.abs(now-t)<60000?t:now});sim.trade(s,{p,t:now});
+  const ct=s.startsWith('ct:'),fb=ct?bridge.ct.cur?.bbo:bridge.cur?.bbo,br=s.startsWith('rt:')||ct;const bid=br&&fb?.bid?fb.bid:b.bid,ask=br&&fb?.ask?fb.ask:b.ask;
+  const w50=ct?Infinity:tickOf()*50,okQ=pos(bid)&&pos(ask)&&ask>=bid&&Math.abs(bid-p)<=w50&&Math.abs(ask-p)<=w50;sim.quote(s,{bid:okQ?bid:p,ask:okQ?ask:p,last:p,t:fin(t)&&Math.abs(now-t)<60000?t:now});sim.trade(s,{p,t:now});
   if(now-ticket.lastQuote>250){ticket.lastQuote=now;ui.quote()}
 }
 
@@ -237,6 +270,10 @@ const ui={open:false,timer:null,askResolve:null,
   <div class="zt-bridge" id="ztBridge"></div>
   <form id="ztLogin" class="zt-login" autocomplete="on"><label>${L('System','Sistem')} <select id="ztSystem"><option>Rithmic Test</option></select></label><label>${L('User','Utilizator')} <input id="ztUser" autocomplete="username" spellcheck="false" required></label><label>${L('Password','Parolă')} <input id="ztPass" type="password" autocomplete="current-password" required></label><label class="zt-check" title="${L('If the connection drops, the bridge logs in again by itself. Your password stays only in the bridge memory on this computer until you log out.','Dacă legătura cade, conectorul se loghează singur din nou. Parola rămâne doar în memoria conectorului de pe acest calculator, până la logout.')}"><input type="checkbox" id="ztKeep"> ${L('Reconnect automatically','Reconectare automată')}</label><button type="submit" id="ztLoginBtn">${L('Connect to Rithmic','Conectare Rithmic')}</button><small>${L('Your details go only to the connector on this computer, then to Rithmic. They are not saved.','Datele se trimit doar conectorului de pe acest calculator, apoi la Rithmic. Nu sunt salvate.')}</small></form>
   <div class="zt-session" id="ztSession" hidden><span id="ztSessionText"></span><button type="button" id="ztLogout">${L('Log out','Deconectare')}</button></div>
+  <details class="zt-ct" id="ztCtBox"><summary>${L('cTrader · CFDs (forex, indices, gold)','cTrader · CFD-uri (forex, indici, aur)')}</summary>
+   <form id="ztCtLogin" class="zt-login" autocomplete="off"><label>${L('Environment','Mediu')} <select id="ztCtEnv"><option value="demo">Demo</option><option value="live">Live</option></select></label><label>Client ID <input id="ztCtId" spellcheck="false" autocomplete="off" required></label><label>Client Secret <input id="ztCtSecret" type="password" autocomplete="off" required></label><label class="zt-wide">Access token <input id="ztCtToken" type="password" autocomplete="off" required></label><button type="submit" id="ztCtBtn">${L('Connect to cTrader','Conectare cTrader')}</button><small>${L('From your app at openapi.ctrader.com (Playground → access token). Sent only to the connector on this computer, then to cTrader. Not saved.','Din aplicația ta de pe openapi.ctrader.com (Playground → access token). Se trimit doar conectorului de pe acest calculator, apoi la cTrader. Nu se salvează.')}</small></form>
+   <div class="zt-session" id="ztCtSession" hidden><span id="ztCtText"></span><button type="button" id="ztCtLogout">${L('Log out','Deconectare')}</button></div>
+  </details>
  </div>
  <div class="zt-lock" id="ztLock" hidden></div>
  <div class="zt-why" id="ztWhy" hidden></div>
@@ -244,7 +281,7 @@ const ui={open:false,timer:null,askResolve:null,
  <div class="zt-quotes" role="group" aria-label="${L('Side','Direcție')}"><button type="button" id="ztSell" class="zt-q sell" aria-pressed="false"><span>Sell</span><b id="ztBid">—</b></button><span class="zt-spread" id="ztSpread" title="Spread">—</span><button type="button" id="ztBuy" class="zt-q buy" aria-pressed="true"><span>Buy</span><b id="ztAsk">—</b></button></div>
  <div class="zt-types" role="tablist" aria-label="${L('Order type','Tip ordin')}"><button type="button" role="tab" data-zt-type="market">Market</button><button type="button" role="tab" data-zt-type="limit">Limit</button><button type="button" role="tab" data-zt-type="stop">Stop</button></div>
  <label id="ztPriceRow">${L('Price','Preț')}<span class="zt-pair"><input id="ztPrice" type="number" step="any" inputmode="decimal"><em id="ztPriceTicks" class="zt-unit"></em></span></label>
- <label>${L('Contracts','Contracte')}<input id="ztQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+ <label><span id="ztQtyLbl">${L('Contracts','Contracte')}</span><input id="ztQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
  <div class="zt-info"><span>${L('Tick value','Valoare tick')}</span><b id="ztTickVal">—</b></div>
  <div class="zt-exits" hidden><div class="zt-exit-h">${L('Exits','Ieșiri')}</div><div class="zt-tpl" id="ztTpl" role="group" aria-label="${L('Bracket templates','Template-uri bracket')}"></div>
   <div class="zt-exit"><label class="zt-sw"><span>Take profit</span><input type="checkbox" id="ztTpOn" role="switch"></label><span class="zt-pair"><input id="ztTpPrice" type="number" step="any" aria-label="${L('Take profit price','Preț take profit')}"><input id="ztTp" type="number" min="1" step="1" value="40" aria-label="${L('Take profit in ticks','Take profit în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztTpUsd" class="zt-usd"></small></div>
@@ -290,7 +327,7 @@ const ui={open:false,timer:null,askResolve:null,
     $('ztKill').onclick=async()=>{if(!await this.ask(L('KILL SWITCH: close positions, cancel orders and lock the account until 18:00 New York.','STOP TOTAL: închide pozițiile, anulează ordinele și blochează contul până la 18:00 New York.')))return;const r=await acc.kill();if(!r.ok)this.toast(r.error,true);this.render(true);T()?.redraw()};
     $('ztSpec').onchange=()=>{if(acc.kind==='paper'&&!sim.setSpec(sym(),$('ztSpec').value))this.toast(L('The contract cannot be changed with an open position.','Contractul nu poate fi schimbat cu poziție deschisă.'),true);this.render(true)};
     $('ztAskYes').onclick=()=>this.answer(true);$('ztAskNo').onclick=()=>this.answer(false);
-    $('ztLogin').onsubmit=e=>{e.preventDefault();this.login()};$('ztLogout').onclick=()=>bridge.req('logout').catch(()=>{}).finally(()=>this.liveLost(L('Disconnected from Rithmic.','Deconectat de la Rithmic.')));
+    $('ztLogin').onsubmit=e=>{e.preventDefault();this.login()};$('ztCtLogin').onsubmit=e=>{e.preventDefault();this.ctLogin()};$('ztCtLogout').onclick=()=>bridge.req('ctLogout').catch(()=>{}).finally(()=>{bridge.ct.logged=false;bridge.ct.accounts=[];T()?.dropCTMarkets();this.ctLost(L('Disconnected from cTrader.','Deconectat de la cTrader.'))});$('ztLogout').onclick=()=>bridge.req('logout').catch(()=>{}).finally(()=>this.liveLost(L('Disconnected from Rithmic.','Deconectat de la Rithmic.')));
     $('ztTable').addEventListener('click',e=>{const b=e.target.closest('[data-zt-cancel],[data-zt-rules],[data-zt-reset],[data-zt-csv],[data-zt-unlock]');if(!b)return;
       if(b.dataset.ztCancel)acc.cancel(isNaN(+b.dataset.ztCancel)?b.dataset.ztCancel:+b.dataset.ztCancel).then(r=>{if(!r.ok)this.toast(r.error,true);this.render(true);T()?.redraw()});
       if(b.dataset.ztRules!==undefined)this.saveRules();
@@ -324,8 +361,8 @@ const ui={open:false,timer:null,askResolve:null,
     else if(e.shiftKey)hit=false;
     else if(lk==='b')$('ztBuy').click();else if(lk==='s')$('ztSell').click();
     else if(lk==='m'||lk==='l'||lk==='t')document.querySelector('[data-zt-type="'+({m:'market',l:'limit',t:'stop'})[lk]+'"]')?.click();
-    else if(k==='+'||k==='='){$('ztQty').value=String(qty()+1);this.exits();this.submitLabel();T()?.redraw()}
-    else if(k==='-'||k==='_'){$('ztQty').value=String(Math.max(1,qty()-1));this.exits();this.submitLabel();T()?.redraw()}
+    else if(k==='+'||k==='='){$('ztQty').value=String(acc.broker==='ct'?Number((qty()+acc.step()).toFixed(4)):qty()+1);this.exits();this.submitLabel();T()?.redraw()}
+    else if(k==='-'||k==='_'){$('ztQty').value=String(acc.broker==='ct'?Number(Math.max(acc.min(),qty()-acc.step()).toFixed(4)):Math.max(1,qty()-1));this.exits();this.submitLabel();T()?.redraw()}
     else if(/^[1-8]$/.test(k)&&mg.templates[+k-1])this.applyTemplate(+k-1);
     else if(k==='Enter'){if(this.askResolve)this.answer(true);else if(!$('ztSubmit').disabled)$('ztSubmit').click()}
     else hit=false;
@@ -333,13 +370,19 @@ const ui={open:false,timer:null,askResolve:null,
   toggle(on){this.open=!!on;try{sessionStorage.setItem('zafa-trade-open',this.open?'1':'')}catch{}const btn=$('ztToggle');btn.setAttribute('aria-pressed',String(this.open));btn.textContent=(this.open?'✓ ':'+ ')+'Trade (Paper / Live)';$('widget-trade').hidden=!this.open;
     const rail=$('widgetrail'),paperOpen=!$('widget-paper').hidden,mobile=!!T()?.mobile();rail.hidden=!(this.open||paperOpen);$('workspace')?.classList.toggle('has-rail',!rail.hidden&&!mobile);if(mobile&&(this.open||!paperOpen))T()?.panel(this.open);
     if(this.open){this.render(true);if(mobile)$('widget-trade').scrollIntoView({block:'nearest'})}window.dispatchEvent(new Event('resize'));T()?.redraw()},
-  selectAccount(v){try{sessionStorage.setItem('zafa-trade-acct',v)}catch{}if(v==='paper')acc=paperAcc;else{const a=bridge.accounts.find(x=>'live:'+x.id===v);if(!a){$('ztAccount').value='paper';acc=paperAcc}else{acc=liveAcc(a);if(!String(sym()).startsWith('rt:'))this.toast(L('Live: pick a Rithmic contract from Market (e.g. MNQ).','Live: alege un contract Rithmic din Market (ex. MNQ).'),true)}}$('ztConfirm').checked=true;this.render(true);T()?.redraw()},
+  selectAccount(v){try{sessionStorage.setItem('zafa-trade-acct',v)}catch{}if(v==='paper')acc=paperAcc;else{const a=allLive().find(x=>'live:'+x.id===v);if(!a){$('ztAccount').value='paper';acc=paperAcc}else{acc=accFor(a);if(acc.broker==='ct'){if(!String(sym()).startsWith('ct:'))this.toast(L('cTrader: pick a CFD from Market (group "CFD · cTrader").','cTrader: alege un CFD din Market (grupul „CFD · cTrader”).'),true)}else if(!String(sym()).startsWith('rt:'))this.toast(L('Live: pick a Rithmic contract from Market (e.g. MNQ).','Live: alege un contract Rithmic din Market (ex. MNQ).'),true)}}$('ztConfirm').checked=true;this.render(true);T()?.redraw()},
   async login(){const user=$('ztUser').value.trim(),pass=$('ztPass'),system=$('ztSystem').value;const password=pass.value;pass.value='';if(!user||!password){this.toast(L('Enter user and password.','Completează utilizatorul și parola.'),true);return}
     $('ztLoginBtn').disabled=true;$('ztBridge').textContent=L('Connecting to Rithmic…','Conectare la Rithmic…');
     try{const snap=await bridge.req('login',{user,password,system,keep:!!$('ztKeep')?.checked});bridge.adopt(snap);this.fillAccounts();this.toast(L('Connected to ','Conectat la ')+system+' · '+bridge.accounts.length+L(' account(s).',' cont(uri).'));bridge.startFeed();watchSubscribe()}
     catch(e){this.toast(e.message,true)}finally{$('ztLoginBtn').disabled=false;this.render(true)}},
-  fillAccounts(){const sel=$('ztAccount'),cur=sel.value;sel.querySelectorAll('option[data-live]').forEach(o=>o.remove());for(const a of bridge.accounts){const o=document.createElement('option');o.value='live:'+a.id;o.dataset.live='1';o.textContent='LIVE · '+(a.name||a.id);sel.appendChild(o)}let want=cur;try{const v=sessionStorage.getItem('zafa-trade-acct');if(cur==='paper'&&v)want=v}catch{}sel.value=[...sel.options].some(o=>o.value===want)?want:'paper';if(sel.value==='paper')acc=paperAcc;else if(acc.id!==sel.value.slice(5)){const a=bridge.accounts.find(x=>'live:'+x.id===sel.value);if(a)acc=liveAcc(a)}},
-  liveLost(msg){if(acc.kind==='live'){acc=paperAcc;this.toast(msg+L(' The active account is back on Paper.',' Contul activ a revenit pe Paper.'),true)}bridge.logged=false;bridge.accounts=[];this.fillAccounts();this.render(true)},
+  async ctLogin(){const env=$('ztCtEnv').value,clientId=$('ztCtId').value.trim(),sec=$('ztCtSecret'),tok=$('ztCtToken'),clientSecret=sec.value,accessToken=tok.value;sec.value='';tok.value='';
+    if(!clientId||!clientSecret||!accessToken){this.toast(L('Enter the Client ID, the Client Secret and the access token.','Completează Client ID, Client Secret și access token.'),true);return}
+    if(env==='live'&&!await this.ask(L('cTrader LIVE: orders placed here use real money on your broker account. Continue?','cTrader LIVE: ordinele de aici folosesc bani reali din contul tău de la broker. Continui?'))){return}
+    $('ztCtBtn').disabled=true;try{const snap=await bridge.req('ctLogin',{env,clientId,clientSecret,accessToken});bridge.ctAdopt(snap);this.fillAccounts();this.toast(L('Connected to cTrader ','Conectat la cTrader ')+env.toUpperCase()+' · '+bridge.ct.accounts.length+L(' account(s). CFDs are in Market → "CFD · cTrader".',' cont(uri). CFD-urile sunt în Market → „CFD · cTrader”.'));if(bridge.ct.cur)bridge.ctStart()}
+    catch(e){this.toast(e.message,true)}finally{$('ztCtBtn').disabled=false;this.render(true)}},
+  ctLost(msg){if(acc.broker==='ct'){acc=paperAcc;this.toast(msg+L(' The active account is back on Paper.',' Contul activ a revenit pe Paper.'),true)}else this.toast(msg,true);this.fillAccounts();this.render(true)},
+  fillAccounts(){const sel=$('ztAccount'),cur=sel.value;sel.querySelectorAll('option[data-live]').forEach(o=>o.remove());for(const a of allLive()){const o=document.createElement('option');o.value='live:'+a.id;o.dataset.live='1';o.textContent='LIVE · '+(String(a.id).startsWith('ct:')?'cTrader '+(a.live?'LIVE':'DEMO')+' · ':'')+(a.name||a.id);sel.appendChild(o)}let want=cur;try{const v=sessionStorage.getItem('zafa-trade-acct');if(cur==='paper'&&v)want=v}catch{}sel.value=[...sel.options].some(o=>o.value===want)?want:'paper';if(sel.value==='paper')acc=paperAcc;else if(acc.id!==sel.value.slice(5)){const a=allLive().find(x=>'live:'+x.id===sel.value);if(a)acc=accFor(a)}},
+  liveLost(msg){if(acc.kind==='live'&&acc.broker!=='ct'){acc=paperAcc;this.toast(msg+L(' The active account is back on Paper.',' Contul activ a revenit pe Paper.'),true)}bridge.logged=false;bridge.accounts=[];this.fillAccounts();this.render(true)},
   ask(text){return new Promise(res=>{if(this.askResolve)this.askResolve(false);this.askResolve=res;$('ztAskText').textContent=text;$('ztAsk2').hidden=false;$('ztAsk2').classList.toggle('live',acc.kind==='live');$('ztAskYes').focus()})},
   answer(y){$('ztAsk2').hidden=true;const r=this.askResolve;this.askResolve=null;r?.(y)},
   toast(text,bad){const t=$('ztToast');if(!t)return;t.textContent=msg(text);t.className='zt-toast show'+(bad?' bad':'');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>t.className='zt-toast',bad?6000:3500)},
@@ -358,10 +401,10 @@ const ui={open:false,timer:null,askResolve:null,
     if(!this.open||!$('widget-trade'))return;const s=sym(),live=acc.kind==='live';
     $('ztMode').textContent=live?'LIVE · REAL':'PAPER';$('ztMode').classList.toggle('live',live);$('widget-trade').classList.toggle('is-live',live);
     // live box
-    const lb=$('ztLiveBox');lb.hidden=!meta;if(meta){const st=bridge.state;$('ztBridge').innerHTML=st==='open'?'<span class="ok">●</span> ZAFA Bridge local · '+esc(bridge.info?.gateway||'')+(bridge.info?.app?' · '+esc(bridge.info.app):''):'<span class="bad">●</span> '+L('ZAFA Bridge is not responding','ZAFA Bridge nu răspunde');$('ztLogin').hidden=bridge.logged||st!=='open';$('ztSession').hidden=!bridge.logged;$('ztBridge').hidden=bridge.logged&&st==='open';if(bridge.logged)$('ztSessionText').textContent=L('Rithmic connected · ','Rithmic conectat · ')+bridge.accounts.length+L(' account(s)',' cont(uri)')}
+    const lb=$('ztLiveBox');lb.hidden=!meta;if(meta){const st=bridge.state;$('ztBridge').innerHTML=st==='open'?'<span class="ok">●</span> ZAFA Bridge local · '+esc(bridge.info?.gateway||'')+(bridge.info?.app?' · '+esc(bridge.info.app):''):'<span class="bad">●</span> '+L('ZAFA Bridge is not responding','ZAFA Bridge nu răspunde');$('ztLogin').hidden=bridge.logged||st!=='open';$('ztSession').hidden=!bridge.logged;$('ztBridge').hidden=bridge.logged&&st==='open';if(bridge.logged)$('ztSessionText').textContent=L('Rithmic connected · ','Rithmic conectat · ')+bridge.accounts.length+L(' account(s)',' cont(uri)');const ctOn=bridge.ct.logged,ctBox=$('ztCtBox');ctBox.hidden=st!=='open';$('ztCtLogin').hidden=ctOn;$('ztCtSession').hidden=!ctOn;if(ctOn){$('ztCtText').textContent='cTrader '+bridge.ct.env.toUpperCase()+L(' connected · ',' conectat · ')+bridge.ct.accounts.length+L(' account(s)',' cont(uri)');ctBox.open=true}if(bridge.info&&bridge.info.ctrader&&!bridge.info.ctrader.live)$('ztCtEnv').querySelector('[value=live]').disabled=true;if(bridge.info&&bridge.info.rithmic===false){$('ztLogin').hidden=true;$('ztBridge').hidden=false;$('ztBridge').innerHTML='<span class="ok">●</span> ZAFA Bridge local · '+L('cTrader only (started without the Rithmic kit)','doar cTrader (pornit fără kitul Rithmic)')}}
     if(force&&meta&&bridge.state==='open'&&!bridge.logged&&!this.systemsLoaded){this.systemsLoaded=true;bridge.req('systems').then(list=>{const sel=$('ztSystem');sel.innerHTML=list.map(x=>'<option>'+esc(x)+'</option>').join('')},()=>{this.systemsLoaded=false})}
     // instrument + spec
-    const k=T()?.rtContract;$('ztSym').textContent=s.startsWith('rt:')?(k?k.symbol+' · '+k.exchange:s.slice(3)+L(' · waiting for Rithmic',' · aștept Rithmic')):(X.MARKETS[s]?.name||s);
+    const k=T()?.rtContract,ck=T()?.ctContract;{const qi=$('ztQty'),ql=$('ztQtyLbl');if(ql)ql.textContent=acc.broker==='ct'||s.startsWith('ct:')?L('Lots','Loturi'):L('Contracts','Contracte');if(acc.broker==='ct'){qi.step=String(acc.step());qi.min=String(acc.min());qi.inputMode='decimal';if(force&&Number(qi.value)>=1&&Number.isInteger(Number(qi.value))&&!qi.dataset.ct){qi.value=String(acc.min());qi.dataset.ct='1'}}else{qi.step='1';qi.min='1';qi.inputMode='numeric';if(qi.dataset.ct){qi.value='1';delete qi.dataset.ct}}}$('ztSym').textContent=s.startsWith('ct:')?(ck?ck.name+' · cTrader · '+L('1 lot = ','1 lot = ')+ck.lotUnits+L(' units',' unități'):s.slice(3)+L(' · waiting for cTrader',' · aștept cTrader')):s.startsWith('rt:')?(k?k.symbol+' · '+k.exchange:s.slice(3)+L(' · waiting for Rithmic',' · aștept Rithmic')):(X.MARKETS[s]?.name||s);
     const specSel=$('ztSpec');const m=X.MARKETS[s];if(force){if(!live&&m){const cur=sim.specOf(s)?.key;specSel.innerHTML=Object.entries(m.specs).map(([key,v])=>'<option value="'+esc(key)+'"'+(key===cur?' selected':'')+'>'+esc(v.label)+'</option>').join('');specSel.hidden=false}else specSel.hidden=true}
     const why=acc.usable(s)?'':acc.why(s);$('ztWhy').hidden=!why;$('ztWhy').textContent=msg(why);
     for(const b of document.querySelectorAll('[data-zt-type]'))b.setAttribute('aria-pressed',String(b.dataset.ztType===ticket.type));

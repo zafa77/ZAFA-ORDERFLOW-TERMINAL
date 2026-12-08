@@ -134,6 +134,45 @@ eq(await up({Origin:'http://127.0.0.1:18770','Sec-WebSocket-Protocol':'zafa.v1, 
 // full round trip through the WebSocket framing using Node's client (Origin cannot be set there, so test framing on a second bridge with origin check relaxed via a raw socket)
 await bridge.close();
 
+// ---------- cTrader connector (fake Open API server) ----------
+{const {CTraderSession}=await import('../bridge/ctrader.mjs'),{FakeCtWS,ctSent,ctControl}=await import('./fake-ctrader.mjs');
+ const s=new CTraderSession({env:'demo',clientId:'cid',clientSecret:'bad',WebSocketImpl:FakeCtWS,timeoutMs:500});
+ await rejects(s.login({accessToken:'tok'}),/CH_CLIENT_AUTH_FAILURE/,'bad client secret refused');
+ const b=createBridge({port:18773,gateway:'wss://fake',appName:'T',appVersion:'1',token:'x'},{schema:null,stateFile:null,log:quiet,CTSession:class extends CTraderSession{constructor(o){super({...o,WebSocketImpl:FakeCtWS})}}});
+ const h=await b.ops.hello();eq([h.rithmic,h.ctrader.enabled,h.ctrader.live],[false,true,false],'cTrader-only bridge');
+ await rejects(b.ops.login({user:'u',password:'p',system:'Rithmic Test'}),/without the Rithmic kit/,'no Rithmic without kit');
+ const lm={env:'live',clientId:'cid',clientSecret:'good-secret',accessToken:'tok'};await rejects(b.ops.ctLogin(lm),/--ctrader-live/,'live off by default');eq([lm.clientSecret,lm.accessToken],[null,null],'secrets dropped from request');
+ await rejects(b.ops.ctLogin({env:'demo',clientId:'cid',clientSecret:'my-secret-9',accessToken:'tok'}).catch(e=>{ok(!e.message.includes('my-secret-9'),'secret redacted from error');throw e}),/AUTH/);
+ const snap=await b.ops.ctLogin({env:'demo',clientId:'cid',clientSecret:'good-secret',accessToken:'tok'});
+ eq(snap.accounts.map(a=>a.id),['ct:111'],'only demo accounts on a demo connection');eq(snap.popular.map(x=>x.name),['EURUSD','XAUUSD','US500'],'popular symbols matched to broker names');
+ ok(!ctSent.some(m=>m.payloadType===2102&&m.payload.ctidTraderAccountId===222),'live account never authorised on demo');
+ eq((await b.ops.ctSearch({q:'us'})).map(x=>x.name),['EURUSD','XAUUSD','US500'],'search');
+ const evs=[];const c={open:true,send:x=>evs.push(x)};b.clients.add(c);
+ const info=await b.ops.ctSubscribe({name:'EURUSD'});eq([info.symbol,info.tick,info.digits,info.pv,info.minLots,info.stepLots],['ct:EURUSD',0.00001,5,100000,0.01,0.01],'symbol details');await wait(10);
+ ok(evs.some(e=>e.ev==='bbo'&&e.data.bid===1.08&&e.data.ask===1.08012),'spot decoded /100000');ok(evs.some(e=>e.ev==='trade'&&e.data.symbol==='ct:EURUSD'&&e.data.p===1.08),'bid ticks feed the chart');
+ const bars=await b.ops.ctBars({name:'EURUSD',minutes:15,from:1,to:2});eq(bars[0],{t:29000000*60000,o:1.0795,h:1.0798,l:1.0795,c:1.0796,v:120,n:120},'trendbar decoded and sorted');
+ eq(ctSent.filter(m=>m.payloadType===2137).at(-1).payload.period,7,'M15 period enum');
+ await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:9}),/5 lots/,'cTrader max lots');
+ await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:1,sl:1.081}),/wrong side/,'SL side');
+ await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'limit',qty:1,price:1.2}),/fat-finger/,'fat-finger');
+ await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.015}),/step/,'volume step');
+ await b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.5,sl:1.0790});await wait(10);
+ const no=ctSent.filter(m=>m.payloadType===2106).at(-1).payload;eq([no.orderType,no.tradeSide,no.volume,no.relativeStopLoss,no.stopLoss],[1,1,5000000,112,undefined],'market order: volume in cents, relative SL from the ask');
+ ok(evs.some(e=>e.ev==='fill'&&e.data.qty===0.5&&e.data.price===1.08012),'fill in lots');
+ const pe=evs.filter(e=>e.ev==='position').at(-1).data;eq([pe.symbol,pe.qty,pe.avg],['ct:EURUSD',0.5,1.08012],'net position in lots');
+ const slo=evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data;eq([slo.side,slo.type,slo.price,slo.working,slo.qty],['sell','stop',1.079,true,0.5],'position SL shown as a working order');
+ await b.ops.modify({account:'ct:111',basket:'sl:501',price:1.0785});eq(ctSent.at(-1).payload,{ctidTraderAccountId:111,positionId:501,stopLoss:1.0785},'dragging SL amends the position');
+ await b.ops.modify({account:'ct:111',basket:'tp:501',price:1.09});eq(ctSent.at(-1).payload,{ctidTraderAccountId:111,positionId:501,stopLoss:1.0785,takeProfit:1.09},'TP added, SL kept');
+ await b.ops.cancel({account:'ct:111',basket:'tp:501'});eq(ctSent.at(-1).payload,{ctidTraderAccountId:111,positionId:501,stopLoss:1.0785},'removing TP keeps SL');
+ await b.ops.ctSubscribe({name:'XAUUSD'});await wait(10);await b.ops.order({account:'ct:111',symbol:'ct:XAUUSD',side:'sell',type:'limit',qty:0.1,price:2655,sl:2665,tp:2640});
+ const lo=ctSent.filter(m=>m.payloadType===2106).at(-1).payload;eq([lo.orderType,lo.volume,lo.limitPrice,lo.stopLoss,lo.takeProfit],[2,1000,2655,2665,2640],'limit order with absolute SL/TP');
+ ctControl.reject=true;await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'sell',type:'market',qty:0.1}),/NOT_ENOUGH_MONEY/,'broker error surfaces');ctControl.reject=false;
+ await b.ops.flatten({account:'ct:111',symbol:'ct:EURUSD'});await wait(10);eq(ctSent.filter(m=>m.payloadType===2111).at(-1).payload,{ctidTraderAccountId:111,positionId:501,volume:5000000},'flatten closes the position');
+ eq(evs.filter(e=>e.ev==='position').at(-1).data.qty,0,'flat after close');ok(evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data.working===false,'SL line removed after close');
+ await b.ops.kill({account:'ct:111'});await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.1}),/STOP TOTAL/,'kill blocks cTrader orders');
+ b.clients.delete(c);await b.ops.ctLogout();ok(!b.ct,'logged out');ok(!JSON.stringify(ctSent.filter(m=>m.payloadType!==2100)).includes('good-secret'),'secret only sent in the app auth request');
+ eq(parseArgs(['--ctrader-live']).ctraderLive,true);}
+
 // ---------- optional: real kit on this computer ----------
 if(process.env.ZAFA_RITHMIC_KIT){const real=loadProtoDir(process.env.ZAFA_RITHMIC_KIT);eq(checkSchema(real),true,'real kit has every template');const b=encode(real,'RequestNewOrder',{template_id:312,symbol:'MNQZ6',quantity_64:1,price_type:'MARKET'});eq(decode(real,'RequestNewOrder',b).price_type,'MARKET','real kit roundtrip')}
 console.log('ZAFA Bridge: '+n+' assertions passed (fake gateway, no credentials, no network).');

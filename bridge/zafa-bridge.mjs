@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ZAFA Bridge — local connector between the ZAFA terminal and Rithmic R|Protocol.
-// Usage: node bridge/zafa-bridge.mjs --kit "<path to your R|Protocol kit>/proto" [--port 8770] [--gateway wss://...] [--log session.jsonl] [--approved]
+// Usage: node bridge/zafa-bridge.mjs --kit "<path to your R|Protocol kit>/proto" [--port 8770] [--gateway wss://...] [--log session.jsonl] [--approved] [--ctrader-live]
+//        cTrader only (CFDs, no Rithmic kit): node bridge/zafa-bridge.mjs --ctrader
 // Binds 127.0.0.1 only. Credentials are typed in the local terminal, kept in memory for the login call only, never logged.
 import http from 'node:http';
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
@@ -11,6 +12,7 @@ import {fileURLToPath} from 'node:url';
 import {loadProtoDir} from './proto.mjs';
 import {checkSchema,listSystems,RithmicSession} from './rithmic.mjs';
 import {FUTURES,LiveGuard,cleanLiveRules,rootOf} from './guard.mjs';
+import {CTraderSession} from './ctrader.mjs';
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const TEST_GATEWAY='wss://rituz00100.rithmic.com:443';
@@ -18,10 +20,10 @@ const TEST_GATEWAY='wss://rituz00100.rithmic.com:443';
 export const TEST_SYSTEMS=/^Rithmic (Test|Paper Trading)$/i;
 
 export function parseArgs(argv){
-  const o={port:8770,gateway:TEST_GATEWAY,appName:'ZAFA Terminal',appVersion:'0.1.0',kit:process.env.ZAFA_RITHMIC_KIT||null,approved:false,log:null,logMd:false};
+  const o={port:8770,gateway:TEST_GATEWAY,appName:'ZAFA Terminal',appVersion:'0.1.0',kit:process.env.ZAFA_RITHMIC_KIT||null,approved:false,log:null,logMd:false,ctrader:false,ctraderLive:false};
   for(let i=0;i<argv.length;i++){const k=argv[i],v=argv[i+1];
     if(k==='--kit'){o.kit=v;i++}else if(k==='--port'){o.port=Number(v);i++}else if(k==='--gateway'){o.gateway=v;i++}
-    else if(k==='--app-name'){o.appName=v;i++}else if(k==='--app-version'){o.appVersion=v;i++}else if(k==='--log'){o.log=v;i++}else if(k==='--log-md')o.logMd=true;else if(k==='--approved')o.approved=true;else if(k==='--help'||k==='-h')o.help=true}
+    else if(k==='--app-name'){o.appName=v;i++}else if(k==='--app-version'){o.appVersion=v;i++}else if(k==='--log'){o.log=v;i++}else if(k==='--log-md')o.logMd=true;else if(k==='--approved')o.approved=true;else if(k==='--ctrader')o.ctrader=true;else if(k==='--ctrader-live'){o.ctrader=true;o.ctraderLive=true}else if(k==='--help'||k==='-h')o.help=true}
   if(!Number.isInteger(o.port)||o.port<1024||o.port>65535)throw Error('--port must be 1024-65535');
   if(!/^wss:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(o.gateway))throw Error('--gateway must be a wss:// address');
   return o;
@@ -73,10 +75,12 @@ class Conn{
 const safeEq=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y)};
 
 // ---------------------------------------------------------------- bridge
-export function createBridge(opts,{schema,Session=RithmicSession,systems=listSystems,stateFile=join(homedir(),'.zafa-bridge','guard.json'),now=()=>Date.now(),log=(...a)=>console.log(new Date().toISOString().slice(11,19),...a)}={}){
+export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTraderSession,systems=listSystems,stateFile=join(homedir(),'.zafa-bridge','guard.json'),now=()=>Date.now(),log=(...a)=>console.log(new Date().toISOString().slice(11,19),...a)}={}){
   const token=opts.token||randomBytes(24).toString('hex');
   const hosts=new Set([`127.0.0.1:${opts.port}`,`localhost:${opts.port}`]),origins=new Set([`http://127.0.0.1:${opts.port}`,`http://localhost:${opts.port}`]);
-  const clients=new Set();const last=new Map();let session=null;
+  const clients=new Set();const last=new Map();let session=null,ct=null;
+  // cTrader: small local guard for CFDs (no prop-firm rules): max lots per order, fat-finger distance, fresh quote, kill switch until restart
+  const ctRules={maxLots:5,maxDeviationPct:2,staleMs:30000};const ctKilled=new Set();
   // guard state per account (no secrets: rules, peak, lock)
   let stored={rules:null,accounts:{}};try{if(stateFile&&existsSync(stateFile))stored=JSON.parse(readFileSync(stateFile,'utf8'))||stored}catch{}
   const guards=new Map();
@@ -100,20 +104,60 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
     s.on('accounts',a=>broadcast('accounts',a));s.on('status',st=>{log('status',st.state,st.plant||'',st.attempt?'attempt '+st.attempt:'');broadcast('status',st);if(session===s&&['logged-out','lost','forced-logout'].includes(st.state))session=null});
     s.on('log',m=>log(m));s.on('trace',trace);
   }
+  function wireCt(s){
+    for(const e of ['trade','bbo','order','position','pnl'])s.on(e,d=>broadcast(e,d));
+    s.on('fill',f=>{log('cTrader fill',f.side,f.qty,f.symbol,'@',f.price);broadcast('fill',f)});
+    s.on('reject',r=>{log('cTrader reject',r.text);broadcast('reject',r)});
+    s.on('log',m=>log('cTrader',m));
+    s.on('status',st=>{log('cTrader status',st.state,st.reason||'');broadcast('ct.status',st);if(ct===s&&['logged-out','lost'].includes(st.state))ct=null});
+  }
+  const needCt=()=>{if(!ct?.connected)throw Error('Not connected to cTrader.');return ct};
+  const isCt=m=>String(m.account||'').startsWith('ct:');
+  const ctCheck=(s,m)=>{const account=String(m.account);if(ctKilled.has(account))throw Error('STOP TOTAL is on for this account until the bridge restarts.');
+    const lots=Number(m.qty);if(!(lots>0))throw Error('Invalid volume.');if(lots>ctRules.maxLots)throw Error(`Max ${ctRules.maxLots} lots per order (local guard).`);
+    const name=String(m.symbol).replace(/^ct:/,''),sym=s.byName.get(name.toUpperCase());if(!sym)throw Error('Unknown cTrader symbol.');
+    const q=s.spots.get(sym.id);if(!q||!(q.bid>0&&q.ask>0)||now()-(q.seen||0)>ctRules.staleMs)throw Error('No fresh cTrader price for '+name+'.');
+    const mid=(q.bid+q.ask)/2;for(const k of ['price','sl','tp'])if(m[k]!=null&&Math.abs(Number(m[k])-mid)/mid*100>ctRules.maxDeviationPct*(k==='price'?1:2.5))throw Error(`${k==='price'?'Price':k.toUpperCase()} too far from the market (fat-finger guard).`);
+    if(m.type==='market'&&m.sl!=null&&(m.side==='buy'?Number(m.sl)>=q.bid:Number(m.sl)<=q.ask))throw Error('The SL is on the wrong side of the market.');
+    return {name,lots}};
+  const ctOps={
+    async ctLogin(m){const env=m.env==='live'?'live':'demo';let clientSecret=String(m.clientSecret||''),accessToken=String(m.accessToken||'');m.clientSecret=null;m.accessToken=null;
+      try{if(env==='live'&&!opts.ctraderLive)throw Error('Live cTrader accounts are off. Start the bridge with --ctrader-live to allow them.');
+        if(ct?.connected)throw Error('Already connected to cTrader.');
+        const s=new CTSession({env,clientId:String(m.clientId||''),clientSecret});wireCt(s);
+        s.on('bbo',b=>{const sym=s.byName.get(String(b.symbol).replace(/^ct:/,'').toUpperCase());const q=sym&&s.spots.get(sym.id);if(q)q.seen=now()});
+        log('cTrader login',env,'(credentials kept in memory only, never logged)');
+        try{const snap=await s.login({accessToken});ct=s;broadcast('ct.status',{state:'logged-in',env});return snap}
+        catch(e){s.removeAllListeners();let msg=String(e.message);for(const x of [clientSecret,accessToken])if(x)msg=msg.split(x).join('***');throw Error(msg)}}
+      finally{clientSecret=null;accessToken=null}},
+    async ctLogout(){if(ct){const s=ct;ct=null;await s.logout()}return true},
+    async ctSearch(m){return needCt().search(m.q)},
+    async ctSubscribe(m){return await needCt().subscribe(String(m.name))},
+    async ctUnsubscribe(m){await needCt().unsubscribe(String(m.name));return true},
+    async ctBars(m){const s=needCt(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.name),min,from,to)},
+    async ctOrder(m){const s=needCt(),{name,lots}=ctCheck(s,m),o={account:String(m.account),symbol:name,side:m.side==='sell'?'sell':'buy',type:String(m.type),lots,price:m.price!=null?Number(m.price):undefined,sl:m.sl!=null?Number(m.sl):undefined,tp:m.tp!=null?Number(m.tp):undefined};
+      log('cTrader order',o.side,o.lots,name,o.type,o.price??'',o.sl!=null?'SL '+o.sl:'',o.tp!=null?'TP '+o.tp:'');await s.newOrder(o);return true},
+    async ctModify(m){const s=needCt(),price=Number(m.price);if(!(price>0))throw Error('Invalid price.');log('cTrader modify',m.basket,price);await s.modify({account:String(m.account),basket:String(m.basket),price});return true},
+    async ctCancel(m){log('cTrader cancel',m.basket);await needCt().cancel({account:String(m.account),basket:String(m.basket)});return true},
+    async ctFlatten(m){const s=needCt(),account=String(m.account);log('cTrader flatten',m.symbol||'all');await s.cancelAll({account,symbol:m.symbol}).catch(()=>{});await s.flatten({account,symbol:m.symbol});return true},
+    async ctKill(m){const account=String(m.account);ctKilled.add(account);if(ct?.connected){await ct.cancelAll({account}).catch(e=>log('cancel all failed:',e.message));await ct.flatten({account}).catch(e=>log('flatten failed:',e.message))}const lk={kind:'kill',reason:'STOP TOTAL · until the bridge restarts'};broadcast('lock',{account,lock:lk});return {account,lock:lk}}
+  };
   async function flattenAll(account,why){
     if(!session)return;log('flatten all',account,why);
     await session.cancelAll({account}).catch(e=>log('cancel all failed:',e.message));
     for(const p of session.positions.values())if(p.account===account&&p.qty)await session.exitPosition({account,symbol:p.symbol,exchange:p.exchange}).catch(e=>log('exit failed:',e.message));
   }
-  const need=()=>{if(!session?.connected)throw Error('Nu ești conectat la Rithmic.');return session};
+  const need=()=>{if(!schema)throw Error('This bridge was started without the Rithmic kit (cTrader only).');if(!session?.connected)throw Error('Nu ești conectat la Rithmic.');return session};
   const positionOf=(account,symbol)=>{for(const p of session.positions.values())if(p.account===account&&p.symbol===symbol)return p.qty;return 0};
   const workingQty=(account,symbol,side)=>{let n=0;for(const o of session.orders.values())if(o.working&&o.account===account&&o.symbol===symbol&&o.side===side)n+=Math.max(0,(o.qty||0)-(o.filled||0));return n};
   const guardView=a=>{const g=guard(a);return {account:a,rules:g.rules,lock:g.s.lock,threshold:Number.isFinite(g.threshold())?g.threshold():null,peak:g.s.peak}};
 
   const ops={
-    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id))}:null}},
-    async systems(){return await systems(schema,opts.gateway)},
+    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),ctrader:{enabled:true,live:!!opts.ctraderLive,connected:!!ct?.connected,snapshot:ct?.connected?ct.snapshot():null},rithmic:!!schema,connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id))}:null}},
+    async systems(){if(!schema)return [];return await systems(schema,opts.gateway)},
+    ...ctOps,
     async login(m){
+      if(!schema){m.password=null;throw Error('This bridge was started without the Rithmic kit (cTrader only).')}
       const user=String(m.user||''),system=String(m.system||''),keep=m.keep===true;let password=String(m.password||'');m.password=null;
       if(!opts.approved&&!TEST_SYSTEMS.test(system)){password=null;throw Error('Production systems ('+system+') need Rithmic approval first. After approval, start the bridge with --approved, the approved --app-name and the --gateway Rithmic gives you.')}
       if(session?.connected||session?.reconnecting){password=null;throw Error('Ești deja conectat.')}
@@ -127,10 +171,11 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
     async subscribe(m){const s=need(),root=rootOf(m.root);if(!root)throw Error('Contract necunoscut.');const f=FUTURES[root];const c=await s.resolveContract(root,f.exchange,f.months);await s.subscribe(c.symbol,c.exchange);return {...c,root,tick:f.tick,pv:f.pv,name:f.name}},
     async unsubscribe(m){await need().unsubscribe(String(m.symbol),String(m.exchange));return true},
     async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.symbol),String(m.exchange),min,from,to)},
-    async rules(m){const a=String(m.account);const g=guard(a);if(g.s.lock)throw Error('Regulile nu pot fi schimbate cât timp contul e blocat.');g.setRules(cleanLiveRules({...g.rules,...m.rules}));for(const x of guards.values())if(x!==g&&!x.s.lock)x.setRules(g.rules);persist();return guardView(a)},
+    async rules(m){if(isCt(m))throw Error('The cTrader guard is fixed: max '+ctRules.maxLots+' lots per order, '+ctRules.maxDeviationPct+'% fat-finger distance, fresh quote.');const a=String(m.account);const g=guard(a);if(g.s.lock)throw Error('Regulile nu pot fi schimbate cât timp contul e blocat.');g.setRules(cleanLiveRules({...g.rules,...m.rules}));for(const x of guards.values())if(x!==g&&!x.s.lock)x.setRules(g.rules);persist();return guardView(a)},
     async guard(m){return guardView(String(m.account))},
     async unlock(m){const g=guard(String(m.account));const okk=g.unlock();persist();if(!okk)throw Error('Blocajul rămâne până la următoarea zi de tranzacționare (18:00 New York), iar cel de drawdown nu se ridică.');return guardView(String(m.account))},
     async order(m){
+      if(isCt(m))return await ctOps.ctOrder(m);
       const s=need(),account=String(m.account),symbol=String(m.symbol),exchange=String(m.exchange);
       const o={symbol,side:m.side,type:m.type,qty:Number(m.qty),price:m.price!=null?Number(m.price):undefined,sl:m.sl!=null?Number(m.sl):undefined,tp:m.tp!=null?Number(m.tp):undefined};
       if(o.type==='market')delete o.price;
@@ -141,14 +186,14 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
       if(o.sl!=null||o.tp!=null)return await s.bracketOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,stopTicks:o.sl!=null?g.ticks(symbol,ref,o.sl):0,targetTicks:o.tp!=null?g.ticks(symbol,ref,o.tp):0,tag:'zafa'});
       return await s.newOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:'zafa'});
     },
-    async modify(m){const s=need(),account=String(m.account),o=s.orders.get(String(m.basket));if(!o)throw Error('Ordin necunoscut.');const price=Number(m.price),spec=FUTURES[rootOf(o.symbol)],l=last.get(o.symbol);
+    async modify(m){if(isCt(m))return await ctOps.ctModify(m);const s=need(),account=String(m.account),o=s.orders.get(String(m.basket));if(!o)throw Error('Ordin necunoscut.');const price=Number(m.price),spec=FUTURES[rootOf(o.symbol)],l=last.get(o.symbol);
       if(!(price>0)||!spec||Math.abs(price/spec.tick-Math.round(price/spec.tick))>1e-6)throw Error('Preț invalid pentru tick-ul contractului.');
       if(!l||Math.abs(price-l.p)/l.p*100>guard(account).rules.maxDeviationPct)throw Error('Preț prea departe de piață.');
       log('modify',o.basket,price);await s.modify({account,basket:o.basket,price});return true},
-    async cancel(m){log('cancel',m.basket);await need().cancel({account:String(m.account),basket:String(m.basket)});return true},
-    async cancelAll(m){log('cancel all');await need().cancelAll({account:String(m.account)});return true},
-    async flatten(m){const s=need(),account=String(m.account);if(m.symbol){log('flatten',m.symbol);await s.cancelAll({account}).catch(()=>{});await s.exitPosition({account,symbol:String(m.symbol),exchange:String(m.exchange)})}else await flattenAll(account,'manual');return true},
-    async kill(m){const account=String(m.account);const lk=guard(account).lock('kill','STOP TOTAL · reia la 18:00 New York');persist();await flattenAll(account,'STOP TOTAL');broadcast('lock',{account,lock:lk});return guardView(account)}
+    async cancel(m){if(isCt(m))return await ctOps.ctCancel(m);log('cancel',m.basket);await need().cancel({account:String(m.account),basket:String(m.basket)});return true},
+    async cancelAll(m){if(isCt(m)){await needCt().cancelAll({account:String(m.account)});return true}log('cancel all');await need().cancelAll({account:String(m.account)});return true},
+    async flatten(m){if(isCt(m))return await ctOps.ctFlatten(m);const s=need(),account=String(m.account);if(m.symbol){log('flatten',m.symbol);await s.cancelAll({account}).catch(()=>{});await s.exitPosition({account,symbol:String(m.symbol),exchange:String(m.exchange)})}else await flattenAll(account,'manual');return true},
+    async kill(m){if(isCt(m))return await ctOps.ctKill(m);const account=String(m.account);const lk=guard(account).lock('kill','STOP TOTAL · reia la 18:00 New York');persist();await flattenAll(account,'STOP TOTAL');broadcast('lock',{account,lock:lk});return guardView(account)}
   };
 
   async function handle(conn,text){
@@ -178,17 +223,17 @@ export function createBridge(opts,{schema,Session=RithmicSession,systems=listSys
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: zafa.v1\r\n\r\n`);
     const conn=new Conn(sock,t=>handle(conn,t));clients.add(conn);conn.onClose=()=>clients.delete(conn);
   });
-  return {server,token,ops,clients,get session(){return session},guard,last,
+  return {server,token,ops,clients,get session(){return session},get ct(){return ct},guard,last,
     listen(){return new Promise(r=>server.listen(opts.port,'127.0.0.1',()=>r(this)))},
-    async close(){for(const c of clients)c.close();if(session)await session.logout().catch(()=>{});await new Promise(r=>server.close(r))}};
+    async close(){for(const c of clients)c.close();if(ct)await ct.logout().catch(()=>{});if(session)await session.logout().catch(()=>{});await new Promise(r=>server.close(r))}};
 }
 
 // ---------------------------------------------------------------- CLI
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   let opts;try{opts=parseArgs(process.argv.slice(2))}catch(e){console.error(e.message);process.exit(2)}
-  if(opts.help||!opts.kit){console.log('ZAFA Bridge\n  node bridge/zafa-bridge.mjs --kit "<R|Protocol kit>/proto" [--port 8770] [--gateway wss://rituz00100.rithmic.com:443] [--app-name "ZAFA Terminal"]\n    [--log session.jsonl]  write every Rithmic request/response (user and password redacted); add --log-md for market data too\n    [--approved]           allow production systems, only after Rithmic has approved the app\n  The kit stays on your computer; it is not part of this repository.');process.exit(opts.help?0:2)}
-  let schema;try{schema=loadProtoDir(resolve(opts.kit));checkSchema(schema)}catch(e){console.error('Kit error:',e.message);process.exit(2)}
+  if(opts.help||(!opts.kit&&!opts.ctrader)){console.log('ZAFA Bridge\n  node bridge/zafa-bridge.mjs --kit "<R|Protocol kit>/proto" [--port 8770] [--gateway wss://rituz00100.rithmic.com:443] [--app-name "ZAFA Terminal"]\n    [--log session.jsonl]  write every Rithmic request/response (user and password redacted); add --log-md for market data too\n    [--approved]           allow production systems, only after Rithmic has approved the app\n    [--ctrader-live]       allow live cTrader accounts (cTrader demo accounts are always allowed)\n  cTrader only, without the Rithmic kit: node bridge/zafa-bridge.mjs --ctrader\n  The kit stays on your computer; it is not part of this repository.');process.exit(opts.help?0:2)}
+  let schema=null;if(opts.kit){try{schema=loadProtoDir(resolve(opts.kit));checkSchema(schema)}catch(e){console.error('Kit error:',e.message);process.exit(2)}}
   const b=createBridge(opts,{schema});await b.listen();
-  console.log(`\nZAFA Bridge started · gateway ${opts.gateway} · app "${opts.appName}" ${opts.appVersion}${opts.approved?' · production allowed':' · test systems only'}${opts.log?' · session log '+opts.log:''}\nOpen the local terminal: http://127.0.0.1:${opts.port}/terminal.html\n(This computer only. Ctrl+C stops the bridge and logs out.)\n`);
+  console.log(`\nZAFA Bridge started · ${schema?'Rithmic gateway '+opts.gateway:'Rithmic off (no kit)'}${opts.ctrader||!schema?' · cTrader '+(opts.ctraderLive?'demo + live':'demo'):''} · app "${opts.appName}" ${opts.appVersion}${opts.approved?' · production allowed':' · test systems only'}${opts.log?' · session log '+opts.log:''}\nOpen the local terminal: http://127.0.0.1:${opts.port}/terminal.html\n(This computer only. Ctrl+C stops the bridge and logs out.)\n`);
   const stop=async()=>{console.log('\nstopping…');await b.close();process.exit(0)};process.on('SIGINT',stop);process.on('SIGTERM',stop);
 }
