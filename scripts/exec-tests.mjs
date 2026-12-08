@@ -60,7 +60,7 @@ eq(b.s.balance,50000+(111-101)*2*2-6,'commission per contract per side');const s
 const copy=new SimBroker({now,state:JSON.parse(JSON.stringify(b.toJSON()))});eq(copy.s.balance,b.s.balance,'state restores');
 // spec cannot change while a position is open
 b=mk();q(b,100,101);b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1});eq(b.setSpec('xyz:XYZ100','NQ'),false);
-ok(Object.keys(MARKETS).length===4);
+ok(Object.keys(MARKETS).length===6);ok(MARKETS.ETH.tick===.1&&MARKETS.SOL.tick===.01);
 // runtime market for paper trading on a CME contract streamed by the local bridge
 const {addMarket}=ctx.ZafaExec;eq(addMarket('rt:MNQ',{name:'MNQZ6',tick:.25,specs:{MNQ:{label:'MNQ',pointValue:2}}}).tick,.25);eq(addMarket('rt:BAD',{tick:0,specs:{}}),null,'invalid market refused');
 b=new SimBroker({now,rules:{startBalance:50000,dailyLossLimit:0,maxDrawdown:0}});b.quote('rt:MNQ',{bid:21000,ask:21000.25,last:21000,t:clock});eq(b.place({sym:'rt:MNQ',side:'buy',type:'limit',qty:1,price:20990.1}).order.price,20990,'tick rounding on runtime market');

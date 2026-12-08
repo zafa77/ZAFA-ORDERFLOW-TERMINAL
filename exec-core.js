@@ -10,6 +10,8 @@ const fin=Number.isFinite,pos=x=>fin(x)&&x>0;
 // but prices come from the named venue, not from CME.
 const MARKETS={
  'BTCUSDT':{name:'BTCUSDT',venue:'Binance Futures',tick:.1,specs:{MBT:{label:'MBT-style · 0,1 BTC / contract',pointValue:.1},BTC:{label:'1 BTC / contract',pointValue:1}}},
+ 'ETH':{name:'ETH',venue:'Hyperliquid',tick:.1,specs:{ETH:{label:'1 ETH / contract',pointValue:1},MET:{label:'0,1 ETH / contract',pointValue:.1}}},
+ 'SOL':{name:'SOL',venue:'Hyperliquid',tick:.01,specs:{SOL:{label:'10 SOL / contract',pointValue:10},MSOL:{label:'1 SOL / contract',pointValue:1}}},
  'xyz:XYZ100':{name:'XYZ100 (proxy Nasdaq-100)',venue:'Hyperliquid HIP-3',tick:1,specs:{MNQ:{label:'MNQ-style · 2 $/punct',pointValue:2},NQ:{label:'NQ-style · 20 $/punct',pointValue:20}}},
  'xyz:SP500':{name:'SP500 (proxy S&P 500)',venue:'Hyperliquid HIP-3',tick:.1,specs:{MES:{label:'MES-style · 5 $/punct',pointValue:5},ES:{label:'ES-style · 50 $/punct',pointValue:50}}},
  'xyz:GOLD':{name:'GOLD (proxy aur)',venue:'Hyperliquid HIP-3',tick:.1,specs:{MGC:{label:'MGC-style · 10 $/punct',pointValue:10},GC:{label:'GC-style · 100 $/punct',pointValue:100}}}
