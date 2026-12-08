@@ -5,6 +5,8 @@
  */
 (function(){
 'use strict';
+// The ticket shows no Exits (TP/SL) or auto-management section: orders go out plain, and the Buy/Sell button stays in view.
+const EXITS_UI=false;
 const X=window.ZafaExec;if(!X)return;
 const T=()=>window.ZafaTerminal||null;
 const $=id=>document.getElementById(id);
@@ -240,11 +242,11 @@ const ui={open:false,timer:null,askResolve:null,
  <label id="ztPriceRow">${L('Price','Preț')}<span class="zt-pair"><input id="ztPrice" type="number" step="any" inputmode="decimal"><em id="ztPriceTicks" class="zt-unit"></em></span></label>
  <label>${L('Contracts','Contracte')}<input id="ztQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
  <div class="zt-info"><span>${L('Tick value','Valoare tick')}</span><b id="ztTickVal">—</b></div>
- <div class="zt-exits"><div class="zt-exit-h">${L('Exits','Ieșiri')}</div><div class="zt-tpl" id="ztTpl" role="group" aria-label="${L('Bracket templates','Template-uri bracket')}"></div>
+ <div class="zt-exits" hidden><div class="zt-exit-h">${L('Exits','Ieșiri')}</div><div class="zt-tpl" id="ztTpl" role="group" aria-label="${L('Bracket templates','Template-uri bracket')}"></div>
   <div class="zt-exit"><label class="zt-sw"><span>Take profit</span><input type="checkbox" id="ztTpOn" role="switch"></label><span class="zt-pair"><input id="ztTpPrice" type="number" step="any" aria-label="${L('Take profit price','Preț take profit')}"><input id="ztTp" type="number" min="1" step="1" value="40" aria-label="${L('Take profit in ticks','Take profit în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztTpUsd" class="zt-usd"></small></div>
   <div class="zt-exit"><label class="zt-sw"><span>Stop loss</span><input type="checkbox" id="ztSlOn" role="switch"></label><span class="zt-pair"><input id="ztSlPrice" type="number" step="any" aria-label="${L('Stop loss price','Preț stop loss')}"><input id="ztSl" type="number" min="1" step="1" value="20" aria-label="${L('Stop loss in ticks','Stop loss în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztSlUsd" class="zt-usd"></small></div>
  </div>
- <div class="zt-exits zt-mgmt"><div class="zt-exit-h">${L('Auto management','Management automat')}</div>
+ <div class="zt-exits zt-mgmt" hidden><div class="zt-exit-h">${L('Auto management','Management automat')}</div>
   <div class="zt-exit"><label class="zt-sw"><span>Break-even</span><input type="checkbox" id="ztBeOn" role="switch"></label><span class="zt-pair zt-pair2"><input id="ztBeTrig" type="number" min="1" step="1" aria-label="${L('Trigger in ticks of profit','Declanșare la ticks profit')}"><em class="zt-unit">${L('ticks profit','ticks profit')}</em><input id="ztBeOff" type="number" min="0" step="1" aria-label="${L('Ticks beyond entry','Ticks peste intrare')}"><em class="zt-unit">+${L('ticks','ticks')}</em></span></div>
   <div class="zt-exit"><label class="zt-sw"><span>Trailing stop</span><input type="checkbox" id="ztTrOn" role="switch"></label><span class="zt-pair zt-pair2"><input id="ztTrDist" type="number" min="1" step="1" aria-label="${L('Trail distance in ticks','Distanța în ticks')}"><em class="zt-unit">${L('ticks away','ticks distanță')}</em><input id="ztTrStep" type="number" min="1" step="1" aria-label="${L('Step in ticks','Pas în ticks')}"><em class="zt-unit">${L('step','pas')}</em></span></div>
   <small class="zt-usd" id="ztMgNote">${L('Moves the stop of the open position while this page is open. Needs a stop loss.','Mută stop-ul poziției deschise cât timp pagina e deschisă. Are nevoie de stop loss.')}</small>
@@ -308,7 +310,7 @@ const ui={open:false,timer:null,askResolve:null,
   },
   tpl(){const el=$('ztTpl');if(!el)return;const tp=posInt($('ztTp').value),sl=posInt($('ztSl').value),tpOn=$('ztTpOn').checked,slOn=$('ztSlOn').checked;
     el.innerHTML=mg.templates.map((x,i)=>{const on=(x.tp>0)===tpOn&&(x.sl>0)===slOn&&(!x.tp||x.tp===tp)&&(!x.sl||x.sl===sl);return '<button type="button" class="zt-chip" data-tpl="'+i+'" aria-pressed="'+on+'" title="TP '+(x.tp||'—')+' · SL '+(x.sl||'—')+' ticks'+(x.qty?' · '+x.qty+' ct':'')+'">'+esc(x.name)+' <small>'+(x.tp||'—')+'/'+(x.sl||'—')+'</small><i data-tpl-del="'+i+'" role="button" aria-label="'+esc(L('Delete','Șterge'))+' '+esc(x.name)+'">×</i></button>'}).join('')+(mg.templates.length<8?'<button type="button" class="zt-chip add" data-tpl-add>+ '+esc(L('Save','Salvează'))+'</button>':'')},
-  applyTemplate(i){const x=mg.templates[i];if(!x)return;$('ztTpOn').checked=x.tp>0;$('ztSlOn').checked=x.sl>0;if(x.tp>0)$('ztTp').value=String(x.tp);if(x.sl>0)$('ztSl').value=String(x.sl);if(x.qty>0)$('ztQty').value=String(x.qty);this.exits(true);this.submitLabel();this.tpl();T()?.redraw();this.toast(L('Template: ','Template: ')+x.name)},
+  applyTemplate(i){const x=mg.templates[i];if(!x)return;if(EXITS_UI){$('ztTpOn').checked=x.tp>0;$('ztSlOn').checked=x.sl>0}if(x.tp>0)$('ztTp').value=String(x.tp);if(x.sl>0)$('ztSl').value=String(x.sl);if(x.qty>0)$('ztQty').value=String(x.qty);this.exits(true);this.submitLabel();this.tpl();T()?.redraw();this.toast(L('Template: ','Template: ')+x.name)},
   saveTemplate(){const name=(prompt(L('Name for this bracket (TP/SL/contracts):','Nume pentru acest bracket (TP/SL/contracte):'),'')||'').trim().slice(0,16);if(!name)return;mg.templates.push({name,tp:$('ztTpOn').checked?posInt($('ztTp').value):0,sl:$('ztSlOn').checked?posInt($('ztSl').value):0,qty:qty()});mg.templates=mg.templates.slice(0,8);saveMg();this.tpl()},
   hotkey(e){if(!mg.hotkeys||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const tg=e.target;if(tg&&(tg.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' ')))return;if(document.querySelector('dialog[open]'))return;
     const k=e.key,lk=k.toLowerCase();let hit=true;
@@ -426,7 +428,7 @@ function watchRender(){const el=watch.el;if(!el||el.hidden)return;const cur=Stri
 // Only tightens the stop of the position on the chart's contract, never past the market, at most one change per second.
 const mgState={busy:false,last:0,beDone:new Set()};
 async function manage(){
-  if(!(mg.be.on||mg.trail.on)||mgState.busy||T()?.replay)return;const s=sym();if(!acc.usable(s))return;
+  if(!EXITS_UI||!(mg.be.on||mg.trail.on)||mgState.busy||T()?.replay)return;const s=sym();if(!acc.usable(s))return;
   const p=acc.position(s);if(!p.qty||!pos(p.avg))return;const l=lastPrice();if(!pos(l))return;
   const t=tickOf(),stops=acc.orders(s).filter(o=>o.type==='stop'&&o.side===(p.qty>0?'sell':'buy')&&pos(o.price)),key=acc.id+'|'+s+'|'+p.avg+'|'+p.qty;
   const plan=X.stopPlan({qty:p.qty,avg:p.avg,last:l,tick:t,be:mg.be,trail:mg.trail,beDone:mgState.beDone.has(key),stops});if(!plan)return;const {target,why,todo}=plan;

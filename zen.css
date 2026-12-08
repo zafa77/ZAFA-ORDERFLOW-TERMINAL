@@ -174,3 +174,4 @@ body.zen.zen-ready>main{animation:zen-veil-in .5s cubic-bezier(.16,1,.3,1) both}
 @keyframes zen-unveil{to{visibility:visible}}
 @keyframes zen-breathe{50%{opacity:.35;transform:scale(.9)}}
 @keyframes zen-veil-in{from{opacity:0}}
+@media (max-width:1100px){body.zen.zen-rail #zenOffline,body.zen:has(#widgetrail:not([hidden])) #zenOffline{display:none}}
