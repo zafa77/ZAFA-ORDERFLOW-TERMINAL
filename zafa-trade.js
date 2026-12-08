@@ -151,17 +151,21 @@ function previewRows(s){
   const d=ticket.drag;const at=(k,p)=>d&&d.id===k?d.price:p;
   if(ticket.type!=='market')rows.push({kind:'pv',id:'pv-entry',price:at('pv-entry',e),color:side==='buy'?COL.buy:COL.sell,pill:String(q),text:(side==='buy'?'Buy ':'Sell ')+(ticket.type==='stop'?'Stop':'Limit'),ghost:true});
   const ent=at('pv-entry',e);
-  if($('ztTpOn')?.checked){const n=Math.floor(Number($('ztTp').value)||0);if(n>0){const p=at('pv-tp',rt(ent+sg*n*t));const k=Math.round(Math.abs(p-ent)/t);rows.push({kind:'pv',id:'pv-tp',price:p,color:COL.tp,pill:'TP',text:k+' ticks'+(tv?' · +'+(k*tv*q).toFixed(2)+' $':''),ghost:true})}}
-  if($('ztSlOn')?.checked){const n=Math.floor(Number($('ztSl').value)||0);if(n>0){const p=at('pv-sl',rt(ent-sg*n*t));const k=Math.round(Math.abs(p-ent)/t);rows.push({kind:'pv',id:'pv-sl',price:p,color:COL.sl,pill:'SL',text:k+' ticks'+(tv?' · −'+(k*tv*q).toFixed(2)+' $':''),ghost:true})}}
+  // TP and SL live on the chart, like TradingView: an inactive "+SL"/"+TP" chip waits near the entry; drag or click it to arm it, ✕ removes it
+  // with a position open its TP/SL are real orders on the chart (drag them, ✕ cancels); the ticket's own TP/SL come back once flat
+  if(!acc.position(s).qty)for(const k of ['sl','tp']){const on=!!$(k==='tp'?'ztTpOn':'ztSlOn')?.checked,id='pv-'+k,dragging=d&&d.id===id;let n=Math.floor(Number($(k==='tp'?'ztTp':'ztSl').value)||0);if(n<1)n=k==='tp'?40:20;
+    const p=at(id,rt(ent+(k==='tp'?1:-1)*sg*n*t)),kk=Math.round(Math.abs(p-ent)/t),usd=tv?' · '+(k==='tp'?'+':'−')+(kk*tv*q).toFixed(2)+' $':'';
+    if(on||dragging)rows.push({kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:k.toUpperCase(),text:kk+' ticks'+usd,ghost:true,x:on,moving:dragging});
+    else rows.push({kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:'+'+k.toUpperCase(),text:L('drag to set','trage ca să setezi'),ghost:true,off:true})}
   return rows;
 }
 function pill(ctx,g,r,y){
   // [ qty | text ] [ ✕ ]  — like TradingView's chart-trading labels
-  ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'||r.kind==='pos'?20:0;
+  ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'||r.kind==='pos'||r.x?20:0;
   const x1=g.right-EDGE,x0=Math.max(4,x1-(pw+tw+xw+(xw?3:0))),h=18,top=Math.round(y)-9;
-  ctx.globalAlpha=r.ghost?.85:1;ctx.fillStyle=r.color;ctx.fillRect(x0,top,pw,h);ctx.fillStyle='#0b1522';ctx.fillRect(x0+pw,top,tw,h);ctx.strokeStyle=r.color;ctx.lineWidth=1;ctx.strokeRect(x0+.5,top+.5,pw+tw-1,h-1);
+  ctx.globalAlpha=r.off?.55:r.ghost?.85:1;ctx.fillStyle=r.color;ctx.fillRect(x0,top,pw,h);ctx.fillStyle='#0b1522';ctx.fillRect(x0+pw,top,tw,h);ctx.strokeStyle=r.color;ctx.lineWidth=1;ctx.strokeRect(x0+.5,top+.5,pw+tw-1,h-1);
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 11px system-ui,Arial,sans-serif';ctx.fillText(r.pill,x0+pw/2,y);ctx.font='600 11px system-ui,Arial,sans-serif';ctx.fillStyle=r.color==='#ff5267'?'#ff9aa8':r.color;ctx.textAlign='left';ctx.fillText(r.text,x0+pw+7,y);
-  const hit={id:r.id,kind:r.kind,y,x0,x1:x0+pw+tw,price:r.price,color:r.color};
+  const hit={id:r.id,kind:r.kind,y,x0,x1:x0+pw+tw,price:r.price,color:r.color,off:!!r.off};
   if(xw){const cx0=x0+pw+tw+3;ctx.fillStyle='#0b1522';ctx.fillRect(cx0,top,xw,h);ctx.strokeStyle=r.color;ctx.strokeRect(cx0+.5,top+.5,xw-1,h-1);ctx.fillStyle='#ff9aa8';ctx.textAlign='center';ctx.fillText('✕',cx0+xw/2,y+.5);hit.cx=cx0+xw/2;hit.x1=cx0+xw}
   ctx.globalAlpha=1;return hit;
 }
@@ -172,12 +176,12 @@ function draw(ctx,g){
     const rows=[];if(p.qty&&pos(p.avg))rows.push({kind:'pos',price:p.avg,color:COL.pos,pill:String(Math.abs(p.qty)),text:(p.qty>0?'Long':'Short')+' · '+money(p.open)+(mg.be.on||mg.trail.on?' · '+[mg.be.on?'BE':'',mg.trail.on?'TRAIL':''].filter(Boolean).join('+'):''),id:'pos'});
     for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:''),moving})}
     rows.push(...previewRows(s));
-    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ticket.hits.push(pill(ctx,g,r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
       ticket.hits.push(pill(ctx,g,r,y))}
     ctx.restore();
   }else{
     ctx.save();ctx.font='700 10px system-ui,Arial,sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
-    for(const h of ticket.hits){if(!(h.y>=g.top&&h.y<=g.bottom))continue;ctx.fillStyle=h.color;ctx.fillRect(g.axisX+2,h.y-8,g.axis-3,16);ctx.fillStyle='#08111c';ctx.fillText(fmtP(h.price),g.w-5,h.y)}
+    for(const h of ticket.hits){if(h.off||!(h.y>=g.top&&h.y<=g.bottom))continue;ctx.fillStyle=h.color;ctx.fillRect(g.axisX+2,h.y-8,g.axis-3,16);ctx.fillStyle='#08111c';ctx.fillText(fmtP(h.price),g.w-5,h.y)}
     ctx.restore();
   }
 }
@@ -185,15 +189,15 @@ function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos'){if(h.cx&&Math
 // dragging a preview line edits the ticket (no order is sent)
 function applyPreview(id,price){const t=tickOf(),sg=ticket.side==='buy'?1:-1;
   if(id==='pv-entry'){$('ztPrice').value=fmtP(price);ticket.type=kindAt(ticket.side,price)}
-  else{const e=entryRef();if(!pos(e))return;const n=Math.round(sg*(price-e)/t)*(id==='pv-tp'?1:-1);if(n<1){ui.toast(id==='pv-tp'?L('TP must be in profit from the entry.','TP trebuie să fie în profit față de intrare.'):L('SL must be at a loss from the entry.','SL trebuie să fie în pierdere față de intrare.'),true);return}$(id==='pv-tp'?'ztTp':'ztSl').value=String(n)}
+  else{const e=entryRef();if(!pos(e))return;const n=Math.round(sg*(price-e)/t)*(id==='pv-tp'?1:-1);if(n<1){ui.toast(id==='pv-tp'?L('TP must be in profit from the entry.','TP trebuie să fie în profit față de intrare.'):L('SL must be at a loss from the entry.','SL trebuie să fie în pierdere față de intrare.'),true);return}$(id==='pv-tp'?'ztTp':'ztSl').value=String(n);$(id==='pv-tp'?'ztTpOn':'ztSlOn').checked=true}
   ui.render(true)}
 function setupChart(){
   const canvas=$('chart');if(!canvas)return;const local=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
   canvas.addEventListener('pointerdown',e=>{if(!ui.open||e.button!==0)return;const {x,y}=local(e),h=hitAt(x,y);if(!h)return;e.stopImmediatePropagation();e.preventDefault();
-    if(h.part==='x'&&h.kind==='pos'){ui.closePos();return}if(h.part==='x'){acc.cancel(h.id).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});return}
-    ticket.drag={id:h.id,price:h.price,start:h.price,pointer:e.pointerId};try{canvas.setPointerCapture(e.pointerId)}catch{}},true);
+    if(h.part==='x'&&h.kind==='pos'){ui.closePos();return}if(h.part==='x'&&(h.id==='pv-tp'||h.id==='pv-sl')){$(h.id==='pv-tp'?'ztTpOn':'ztSlOn').checked=false;ui.render(true);T()?.redraw();return}if(h.part==='x'){acc.cancel(h.id).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});return}
+    ticket.drag={id:h.id,price:h.price,start:h.price,pointer:e.pointerId,off:h.off};try{canvas.setPointerCapture(e.pointerId)}catch{}},true);
   canvas.addEventListener('pointermove',e=>{const {x,y}=local(e);if(ticket.drag){e.stopImmediatePropagation();const p=T()?.priceAtY(y);if(pos(p)){ticket.drag.price=rt(p);T()?.redraw()}return}if(ui.open&&!e.buttons){const h=hitAt(x,y);if(h){canvas.style.cursor=h.part==='x'?'pointer':'ns-resize';canvas.dataset.zt='1'}else if(canvas.dataset.zt){canvas.style.cursor='';delete canvas.dataset.zt}}},true);
-  const end=e=>{const d=ticket.drag;if(!d)return;e.stopImmediatePropagation();ticket.drag=null;try{canvas.releasePointerCapture(d.pointer)}catch{}if(String(d.id).startsWith('pv-')){if(d.price!==d.start)applyPreview(d.id,d.price);T()?.redraw()}else if(d.price!==d.start)acc.modify(d.id,d.price).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});else T()?.redraw()};
+  const end=e=>{const d=ticket.drag;if(!d)return;e.stopImmediatePropagation();ticket.drag=null;try{canvas.releasePointerCapture(d.pointer)}catch{}if(String(d.id).startsWith('pv-')){if(d.price!==d.start)applyPreview(d.id,d.price);else if(d.off&&(d.id==='pv-tp'||d.id==='pv-sl')){$(d.id==='pv-tp'?'ztTpOn':'ztSlOn').checked=true;ui.render(true)}T()?.redraw()}else if(d.price!==d.start)acc.modify(d.id,d.price).then(r=>{if(!r.ok)ui.toast(r.error,true);ui.render(true);T()?.redraw()});else T()?.redraw()};
   canvas.addEventListener('pointerup',end,true);canvas.addEventListener('pointercancel',end,true);
   // right-click: remember the price, then add trading items to the terminal's own menu
   canvas.addEventListener('contextmenu',e=>{const {y}=local(e);ticket.menuPrice=T()?.priceAtY(y);setTimeout(addMenuItems,0)},true);
@@ -345,7 +349,7 @@ const ui={open:false,timer:null,askResolve:null,
     for(const k of ['tp','sl']){const on=$(k==='tp'?'ztTpOn':'ztSlOn').checked,n=Math.floor(Number($(k==='tp'?'ztTp':'ztSl').value)||0),pi=$(k==='tp'?'ztTpPrice':'ztSlPrice');pi.step=String(t);pi.disabled=!on;$(k==='tp'?'ztTp':'ztSl').disabled=!on;
       if((force||document.activeElement!==pi)&&pos(e)&&n>0)pi.value=fmtP(rt(e+(k==='tp'?1:-1)*sg*n*t));$(k==='tp'?'ztTpUsd':'ztSlUsd').textContent=on&&tv&&n>0?(k==='tp'?'+':'−')+(n*tv*q).toFixed(2)+' $':''}
     const l=lastPrice(),p=Number($('ztPrice').value);$('ztPriceTicks').textContent=ticket.type!=='market'&&pos(l)&&pos(p)?(p>=l?'+':'−')+Math.round(Math.abs(p-l)/t)+' ticks':''},
-  submitLabel(){const b=$('ztSubmit'),k=T()?.rtContract,name=sym().startsWith('rt:')?(k?.symbol||sym().slice(3)):(X.MARKETS[sym()]?.name||sym());b.className='zt-submit '+ticket.side;b.innerHTML='<b>'+(ticket.side==='buy'?'Buy':'Sell')+'</b><small>'+qty()+' '+esc(name)+' '+ticket.type.toUpperCase()+(ticket.type!=='market'&&pos(Number($('ztPrice').value))?' @ '+esc(fmtP(Number($('ztPrice').value))):'')+(acc.kind==='live'?' · REAL':'')+'</small>'},
+  submitLabel(){const b=$('ztSubmit'),k=T()?.rtContract,name=sym().startsWith('rt:')?(k?.symbol||sym().slice(3)):(X.MARKETS[sym()]?.name||sym());b.className='zt-submit '+ticket.side;b.innerHTML='<b>'+(ticket.side==='buy'?'Buy':'Sell')+'</b><small>'+qty()+' '+esc(name)+' '+ticket.type.toUpperCase()+(ticket.type!=='market'&&pos(Number($('ztPrice').value))?' @ '+esc(fmtP(Number($('ztPrice').value))):'')+(()=>{const br=bracketFor(ticket.side,entryRef());return (br.sl?' · SL '+esc(fmtP(br.sl)):'')+(br.tp?' · TP '+esc(fmtP(br.tp)):'')})()+(acc.kind==='live'?' · REAL':'')+'</small>'},
   posRow(){const p=acc.position(sym()),el=$('ztPos');el.hidden=!p.qty;if(!p.qty)return;el.innerHTML='<span class="'+(p.qty>0?'b':'s')+'">'+(p.qty>0?'Long ':'Short ')+Math.abs(p.qty)+'</span> @ '+esc(fmtP(p.avg))+' <strong class="'+(p.open<0?'neg':p.open>0?'posv':'')+'">'+esc(money(p.open))+'</strong><button type="button" id="ztPosClose">'+L('Close','Închide')+'</button>';$('ztPosClose').onclick=()=>this.closePos()},
   async closePos(){const p=acc.position(sym());if(!p.qty)return;if($('ztConfirm').checked&&!await this.ask((acc.kind==='live'?L('REAL ORDER · ','ORDIN REAL · '):'Paper · ')+L('Close ','Închide ')+(p.qty>0?'Long ':'Short ')+Math.abs(p.qty)+L(' and cancel orders on ',' și anulează ordinele de pe ')+(T()?.rtContract?.symbol||sym())))return;const r=await acc.flatten(sym());if(!r.ok)this.toast(r.error,true);this.render(true);T()?.redraw()},
   metrics(){this.posRow();const m=acc.metrics(),p=acc.position(sym());$('ztMetrics').innerHTML=[[L('Balance','Sold'),plain(m.balance)],[L('Day P&L','P&L zi'),money(m.day)],[L('Open P&L','P&L deschis'),money(m.open)],[L('Position','Poziție'),p.qty?(p.qty>0?'LONG ':'SHORT ')+Math.abs(p.qty)+' @ '+fmtP(p.avg):'—'],[L('Drawdown floor','Prag drawdown'),m.threshold!=null&&fin(m.threshold)?plain(m.threshold):'—']].map(([k,v])=>'<div><small>'+k+'</small><strong class="'+(String(v).startsWith('−')?'neg':String(v).startsWith('+')?'posv':'')+'">'+esc(v)+'</strong></div>').join('');
