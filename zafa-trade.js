@@ -174,7 +174,7 @@ function draw(ctx,g){
   if(g.phase==='plot'){
     ticket.hits=[];const p=acc.position(s);ctx.save();ctx.textBaseline='middle';
     const rows=[];if(p.qty&&pos(p.avg))rows.push({kind:'pos',price:p.avg,color:COL.pos,pill:String(Math.abs(p.qty)),text:(p.qty>0?'Long':'Short')+' · '+money(p.open)+(mg.be.on||mg.trail.on?' · '+[mg.be.on?'BE':'',mg.trail.on?'TRAIL':''].filter(Boolean).join('+'):''),id:'pos'});
-    for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:''),moving})}
+    for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;const closing=p.qty&&pos(p.avg)&&(o.side==='buy')===(p.qty<0),pvv=acc.pv(s),q2=Math.min(o.qty,Math.abs(p.qty)),res=closing&&pos(pvv)?(price-p.avg)*Math.sign(p.qty)*q2*pvv:null,tk=closing?Math.round(Math.abs(price-p.avg)/tickOf()):0;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:'')+(res!==null?' · '+(res>=0?'+':'−')+Math.abs(res).toFixed(2)+' $ · '+tk+' ticks':''),moving})}
     rows.push(...previewRows(s));
     for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ticket.hits.push(pill(ctx,g,r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
       ticket.hits.push(pill(ctx,g,r,y))}
@@ -221,7 +221,7 @@ let bboCache={t:0,v:{bid:null,ask:null}};
 function onTrade(s,p,t,side,q){
   if(!pos(p)||!X.MARKETS[s])return;const now=Date.now();if(now-bboCache.t>250){bboCache={t:now,v:T()?.bbo()||{bid:null,ask:null}}}const b=bboCache.v;
   const fb=bridge.cur?.bbo;const bid=s.startsWith('rt:')&&fb?.bid?fb.bid:b.bid,ask=s.startsWith('rt:')&&fb?.ask?fb.ask:b.ask;
-  sim.quote(s,{bid:pos(bid)&&bid<=p+tickOf()*50?bid:p,ask:pos(ask)&&ask>=p-tickOf()*50?ask:p,last:p,t:fin(t)&&Math.abs(now-t)<60000?t:now});sim.trade(s,{p,t:now});
+  const w50=tickOf()*50,okQ=pos(bid)&&pos(ask)&&ask>=bid&&Math.abs(bid-p)<=w50&&Math.abs(ask-p)<=w50;sim.quote(s,{bid:okQ?bid:p,ask:okQ?ask:p,last:p,t:fin(t)&&Math.abs(now-t)<60000?t:now});sim.trade(s,{p,t:now});
   if(now-ticket.lastQuote>250){ticket.lastQuote=now;ui.quote()}
 }
 
