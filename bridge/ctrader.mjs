@@ -91,7 +91,12 @@ export class CTraderSession extends EventEmitter{
     if(type==='market'){const ref=side==='buy'?q?.ask:q?.bid;if((sl!=null||tp!=null)&&!(ref>0))throw Error('No live price for the symbol yet.');
       if(sl!=null)o.relativeStopLoss=Math.round(Math.abs(ref-sl)*SCALE);if(tp!=null)o.relativeTakeProfit=Math.round(Math.abs(tp-ref)*SCALE)}
     else{if(sl!=null)o.stopLoss=round(sl,d.digits);if(tp!=null)o.takeProfit=round(tp,d.digits)}
-    return await this.req(PT.NEW_ORDER,o,PT.EXECUTION)}
+    const r=await this.req(PT.NEW_ORDER,o,PT.EXECUTION);
+    // relative SL/TP are measured from the fill: move them to the exact prices chosen on the chart
+    if(type==='market'&&r?.position&&(sl!=null||tp!=null)){const pp=r.position,want={stopLoss:sl!=null?round(sl,d.digits):num(pp.stopLoss),takeProfit:tp!=null?round(tp,d.digits):num(pp.takeProfit)},half=d.tick/2;
+      if((sl!=null&&Math.abs((num(pp.stopLoss)??-1)-want.stopLoss)>=half)||(tp!=null&&Math.abs((num(pp.takeProfit)??-1)-want.takeProfit)>=half)){const body={ctidTraderAccountId:Number(a.raw),positionId:Number(pp.positionId)};if(want.stopLoss!=null)body.stopLoss=want.stopLoss;if(want.takeProfit!=null)body.takeProfit=want.takeProfit;
+        await this.req(PT.AMEND_SLTP,body,PT.EXECUTION).catch(e=>this.emit('reject',{account:a.id,symbol:'ct:'+s.name,text:'SL/TP kept relative to the fill: '+e.message}))}}
+    return r}
   async modify({account,basket,price}){const a=this.account(account),id=String(basket);
     const pm=/^(sl|tp):(\d+)$/.exec(id);if(pm){const p=this.positions.get(a.raw+'|'+pm[2]);if(!p)throw Error('The position is no longer open.');const d=await this.detail(p.symbolId);
       return await this.req(PT.AMEND_SLTP,{ctidTraderAccountId:Number(a.raw),positionId:Number(pm[2]),...(pm[1]==='sl'?{stopLoss:round(price,d.digits)}:p.sl!=null?{stopLoss:p.sl}:{}),...(pm[1]==='tp'?{takeProfit:round(price,d.digits)}:p.tp!=null?{takeProfit:p.tp}:{})},PT.EXECUTION)}

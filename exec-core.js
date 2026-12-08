@@ -98,6 +98,12 @@ class SimBroker{
   if(o.type==='market'){const order=this.add(o);this.fill(order,roundTick(o.side==='buy'?(mk.ask||mk.last)+slip:(mk.bid||mk.last)-slip,m.tick),mk.t);this.guard();return {ok:true,order}}
   if(o.type==='limit'){const ask=mk.ask||mk.last,bid=mk.bid||mk.last;if(o.side==='buy'?o.price>=ask:o.price<=bid){const order=this.add(o);this.fill(order,o.side==='buy'?ask:bid,mk.t);this.guard();return {ok:true,order,marketable:true}}}
   return {ok:true,order:this.add(o)}}
+ // add a SL (stop) or TP (limit) to an open position; it closes the whole position and is cancelled when the position is flat
+ attach(sym,kind,price){const m=MARKETS[sym],p=this.position(sym),mk=this.market[sym];if(!m||!p.qty)return {ok:false,error:'Nu ai poziție deschisă.'};
+  const side=p.qty>0?'sell':'buy',type=kind==='tp'?'limit':'stop',px=roundTick(Number(price),m.tick);if(!pos(px))return {ok:false,error:'Preț invalid.'};
+  if(this.working(sym).some(x=>x.reduce&&x.type===type))return {ok:false,error:(kind==='tp'?'Poziția are deja TP':'Poziția are deja SL')+'; trage-l pe grafic.'};
+  const l=mk?.last;if(pos(l)&&(type==='stop'?(side==='sell'?px>=l:px<=l):(side==='sell'?px<=l:px>=l)))return {ok:false,error:(kind==='tp'?'TP':'SL')+' este pe partea greșită a pieței.'};
+  return {ok:true,order:this.add({sym,side,type,qty:Math.abs(p.qty),price:px,reduce:true,spec:p.spec,reason:kind==='tp'?'TP':'SL'})}}
  cancel(id){const o=this.s.orders.find(x=>x.id===id&&x.status==='working');if(!o)return false;o.status='cancelled';o.note='anulat';this.emit('order',o);return true}
  cancelAll(sym){let n=0;for(const o of this.working(sym)){o.status='cancelled';o.note='anulat';n++;this.emit('order',o)}return n}
  modify(id,price){const o=this.s.orders.find(x=>x.id===id&&x.status==='working');if(!o)return {ok:false,error:'Ordinul nu mai e activ.'};const m=MARKETS[o.sym],mk=this.market[o.sym];const px=roundTick(Number(price),m.tick);if(!pos(px))return {ok:false,error:'Preț invalid.'};

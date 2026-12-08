@@ -81,6 +81,9 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   const clients=new Set();const last=new Map();let session=null,ct=null;
   // cTrader: small local guard for CFDs (no prop-firm rules): max lots per order, fat-finger distance, fresh quote, kill switch until restart
   const ctRules={maxLots:5,maxDeviationPct:2,staleMs:30000};const ctKilled=new Set();
+  // exact SL/TP: Rithmic brackets are tick offsets from the fill, so once the bracket legs are working they are moved to the exact prices the trader chose
+  const wanted=new Map();// parent basket -> {account,sl,tp,done:Set}
+  const attached=new Set();// baskets of SL/TP orders added to an open position (cancelled when the position goes flat)
   // guard state per account (no secrets: rules, peak, lock)
   let stored={rules:null,accounts:{}};try{if(stateFile&&existsSync(stateFile))stored=JSON.parse(readFileSync(stateFile,'utf8'))||stored}catch{}
   const guards=new Map();
@@ -97,9 +100,9 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     s.on('trade',t=>{last.set(t.symbol,{p:t.p,t:now()});broadcast('trade',t)});
     s.on('bbo',b=>{const l=last.get(b.symbol);if(l)l.t=now();else if(b.bid>0&&b.ask>0)last.set(b.symbol,{p:(b.bid+b.ask)/2,t:now()});broadcast('bbo',b)});
     s.on('book',b=>{const l=last.get(b.symbol);if(l)l.t=now();broadcast('book',b)});
-    s.on('order',o=>broadcast('order',o));s.on('fill',f=>{log('fill',f.side,f.qty,f.symbol,'@',f.price);broadcast('fill',f)});
+    s.on('order',o=>{broadcast('order',o);snapBracket(s,o)});s.on('fill',f=>{log('fill',f.side,f.qty,f.symbol,'@',f.price);broadcast('fill',f)});
     s.on('reject',r=>{log('reject',r.symbol,r.text);broadcast('reject',r)});
-    s.on('position',p=>broadcast('position',p));
+    s.on('position',p=>{broadcast('position',p);if(!p.qty)cleanupFlat(s,p)});
     s.on('pnl',p=>{broadcast('pnl',p);const g=guard(p.account),lk=g.observe(p);if(lk){log('RISK LOCK',p.account,lk.reason);persist();flattenAll(p.account,'risk lock').catch(e=>log('flatten failed:',e.message));broadcast('lock',{account:p.account,lock:lk})}});
     s.on('accounts',a=>broadcast('accounts',a));s.on('status',st=>{log('status',st.state,st.plant||'',st.attempt?'attempt '+st.attempt:'');broadcast('status',st);if(session===s&&['logged-out','lost','forced-logout'].includes(st.state))session=null});
     s.on('log',m=>log(m));s.on('trace',trace);
@@ -142,6 +145,15 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     async ctFlatten(m){const s=needCt(),account=String(m.account);log('cTrader flatten',m.symbol||'all');await s.cancelAll({account,symbol:m.symbol}).catch(()=>{});await s.flatten({account,symbol:m.symbol});return true},
     async ctKill(m){const account=String(m.account);ctKilled.add(account);if(ct?.connected){await ct.cancelAll({account}).catch(e=>log('cancel all failed:',e.message));await ct.flatten({account}).catch(e=>log('flatten failed:',e.message))}const lk={kind:'kill',reason:'STOP TOTAL · until the bridge restarts'};broadcast('lock',{account,lock:lk});return {account,lock:lk}}
   };
+  function snapBracket(s,o){
+    const w=o.parent&&wanted.get(o.parent);if(!w||!o.working||!/^(open|trigger pending)$/i.test(String(o.status||''))||o.price==null)return;
+    const k=o.type==='stop'?'sl':o.type==='limit'?'tp':null;if(!k||w[k]==null||w.done.has(k))return;w.done.add(k);if(w.done.size>=(w.sl!=null)+(w.tp!=null))wanted.delete(o.parent);
+    const spec=FUTURES[rootOf(o.symbol)],target=w[k];if(!spec||Math.abs(o.price-target)<spec.tick/2)return;
+    const l=last.get(o.symbol)?.p;// never move a leg through the market: a buy stop must stay above, a sell stop below (mirror for targets)
+    if(l&&(k==='sl'?(o.side==='buy'?target<=l:target>=l):(o.side==='buy'?target>=l:target<=l))){log('bracket',k.toUpperCase(),'kept at',o.price,'(market already past',target+')');broadcast('reject',{account:o.account,symbol:o.symbol,text:k.toUpperCase()+' '+target+' is already past the market; it stays at '+o.price+'.'});return}
+    log('bracket',k.toUpperCase(),o.price,'→',target,'(exact price)');s.modify({account:o.account,basket:o.basket,price:target}).catch(e=>{log('bracket snap failed:',e.message);broadcast('reject',{account:o.account,symbol:o.symbol,text:'Could not move '+k.toUpperCase()+' to '+target+': '+e.message})})}
+  function cleanupFlat(s,p){// flat: SL/TP legs that no longer protect anything are cancelled, so they cannot open a new position
+    for(const o of s.orders.values())if(o.working&&o.account===p.account&&o.symbol===p.symbol&&(o.parent||attached.has(o.basket))){attached.delete(o.basket);log('flat · cancel leftover',o.basket);s.cancel({account:o.account,basket:o.basket}).catch(()=>{})}}
   async function flattenAll(account,why){
     if(!session)return;log('flatten all',account,why);
     await session.cancelAll({account}).catch(e=>log('cancel all failed:',e.message));
@@ -183,13 +195,29 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       if(err){log('blocked by guard:',err);throw Error(err)}
       const ref=o.type==='market'?last.get(symbol).p:o.price;
       log('order',o.side,o.qty,symbol,o.type,o.price??'',o.sl?'SL '+o.sl:'',o.tp?'TP '+o.tp:'');
-      if(o.sl!=null||o.tp!=null)return await s.bracketOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,stopTicks:o.sl!=null?g.ticks(symbol,ref,o.sl):0,targetTicks:o.tp!=null?g.ticks(symbol,ref,o.tp):0,tag:'zafa'});
+      if(o.sl!=null||o.tp!=null){const st=o.sl!=null?Math.max(1,g.ticks(symbol,ref,o.sl)):0,tt=o.tp!=null?Math.max(1,g.ticks(symbol,ref,o.tp)):0;
+        const r=await s.bracketOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,stopTicks:st,targetTicks:tt,tag:'zafa'});
+        if(r?.basket){wanted.set(r.basket,{account,sl:o.sl??null,tp:o.tp??null,done:new Set()});for(const x of s.orders.values())if(x.parent===r.basket)snapBracket(s,x)}return r}
       return await s.newOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:'zafa'});
     },
     async modify(m){if(isCt(m))return await ctOps.ctModify(m);const s=need(),account=String(m.account),o=s.orders.get(String(m.basket));if(!o)throw Error('Ordin necunoscut.');const price=Number(m.price),spec=FUTURES[rootOf(o.symbol)],l=last.get(o.symbol);
       if(!(price>0)||!spec||Math.abs(price/spec.tick-Math.round(price/spec.tick))>1e-6)throw Error('Preț invalid pentru tick-ul contractului.');
       if(!l||Math.abs(price-l.p)/l.p*100>guard(account).rules.maxDeviationPct)throw Error('Preț prea departe de piață.');
       log('modify',o.basket,price);await s.modify({account,basket:o.basket,price});return true},
+    // add a SL or TP to an open position (no bracket): a closing stop/limit for the whole position
+    async attach(m){const kind=m.kind==='tp'?'tp':'sl',price=Number(m.price);if(!(price>0))throw Error('Invalid price.');
+      if(isCt(m)){const s=needCt(),account=String(m.account),name=String(m.symbol).replace(/^ct:/,''),sym=s.byName.get(name.toUpperCase());if(!sym)throw Error('Unknown cTrader symbol.');const raw=account.slice(3);
+        const ps=[...s.positions.values()].filter(p=>p.raw===raw&&p.symbolId===sym.id);if(!ps.length)throw Error('No open position on '+name+'.');const q=s.spots.get(sym.id);
+        for(const p of ps){if(q&&(kind==='sl'?(p.side==='buy'?price>=q.bid:price<=q.ask):(p.side==='buy'?price<=q.bid:price>=q.ask)))throw Error((kind==='sl'?'SL':'TP')+' is on the wrong side of the market.')}
+        log('cTrader attach',kind,price);for(const p of ps)await s.modify({account,basket:kind+':'+p.positionId,price});return true}
+      const s=need(),account=String(m.account),symbol=String(m.symbol),exchange=String(m.exchange),pq=positionOf(account,symbol);if(!pq)throw Error('No open position on '+symbol+'.');
+      const side=pq>0?'sell':'buy',type=kind==='sl'?'stop':'limit',qty=Math.abs(pq),spec=FUTURES[rootOf(symbol)];
+      if(!spec||Math.abs(price/spec.tick-Math.round(price/spec.tick))>1e-6)throw Error('Preț invalid pentru tick-ul contractului.');
+      for(const o of s.orders.values())if(o.working&&o.account===account&&o.symbol===symbol&&o.side===side&&o.type===type)throw Error((kind==='sl'?'The position already has a SL':'The position already has a TP')+' · drag it instead.');
+      const l=last.get(symbol);if(!l||now()-l.t>10000)throw Error('No fresh price for '+symbol+'.');
+      if(kind==='sl'?(side==='sell'?price>=l.p:price<=l.p):(side==='sell'?price<=l.p:price>=l.p))throw Error((kind==='sl'?'SL':'TP')+' is on the wrong side of the market.');
+      if(Math.abs(price-l.p)/l.p*100>guard(account).rules.maxDeviationPct)throw Error('Preț prea departe de piață.');
+      log('attach',kind.toUpperCase(),side,qty,symbol,'@',price);const r=await s.newOrder({account,symbol,exchange,side,type,qty,price,tag:'zafa-'+kind});if(r?.basket)attached.add(r.basket);return true},
     async cancel(m){if(isCt(m))return await ctOps.ctCancel(m);log('cancel',m.basket);await need().cancel({account:String(m.account),basket:String(m.basket)});return true},
     async cancelAll(m){if(isCt(m)){await needCt().cancelAll({account:String(m.account)});return true}log('cancel all');await need().cancelAll({account:String(m.account)});return true},
     async flatten(m){if(isCt(m))return await ctOps.ctFlatten(m);const s=need(),account=String(m.account);if(m.symbol){log('flatten',m.symbol);await s.cancelAll({account}).catch(()=>{});await s.exitPosition({account,symbol:String(m.symbol),exchange:String(m.exchange)})}else await flattenAll(account,'manual');return true},

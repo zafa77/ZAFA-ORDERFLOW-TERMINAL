@@ -101,6 +101,22 @@ await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',sid
 const before=sent.length;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:9,sl:20990}),/contracte/);eq(sent.length,before,'blocked order never reaches Rithmic');
 await bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990,tp:21020});
 const br=sent.filter(s=>s.name==='RequestBracketOrder').at(-1).m;eq([br.bracket_type,br.stop_ticks,br.target_ticks,br.stop_quantity_64],['TARGET_AND_STOP',40,80,1],'bracket ticks from live price');
+// exact SL/TP: the fill lands away from the last price, the bracket legs are moved to the chosen prices
+{bridge.last.set('MNQZ6',{p:21000,t:Date.now()});control.last=21002;const m0=sent.filter(x=>x.name==='RequestModifyOrder').length;
+ await bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990,tp:21020});await wait(30);
+ const mods=sent.filter(x=>x.name==='RequestModifyOrder').slice(m0).map(x=>x.m);
+ eq(mods.map(x=>x.trigger_price??x.price).sort(),[20990,21020],'bracket legs moved from fill-relative (20992/21022) to the exact SL/TP');
+ const legs=[...bridge.session.orders.values()].filter(o=>o.parent&&o.working);ok(legs.length>=2,'legs know their parent');
+ bridge.session.route('order','InstrumentPnLPositionUpdate',{account_id:'ACC1',symbol:'MNQZ6',exchange:'CME',net_quantity:0});await wait(20);
+ ok(legs.every(o=>sent.some(x=>x.name==='RequestCancelOrder'&&x.m.basket_id===o.basket)),'flat: leftover SL/TP legs cancelled');
+ await rejects(bridge.ops.attach({account:'ACC1',symbol:'MNQZ6',exchange:'CME',kind:'sl',price:20990}),/No open position/,'attach needs a position');
+ bridge.session.route('order','InstrumentPnLPositionUpdate',{account_id:'ACC1',symbol:'MNQZ6',exchange:'CME',net_quantity:2,avg_open_fill_price:21000});bridge.last.set('MNQZ6',{p:21000,t:Date.now()});
+ await rejects(bridge.ops.attach({account:'ACC1',symbol:'MNQZ6',exchange:'CME',kind:'sl',price:21005}),/wrong side/,'SL above market on a long refused');
+ await rejects(bridge.ops.attach({account:'ACC1',symbol:'MNQZ6',exchange:'CME',kind:'tp',price:21000.1}),/tick/,'attach price on tick');
+ await bridge.ops.attach({account:'ACC1',symbol:'MNQZ6',exchange:'CME',kind:'sl',price:20980});await wait(20);
+ const at=sent.filter(x=>x.name==='RequestNewOrder').at(-1).m;eq([at.transaction_type,at.price_type,at.trigger_price,Number(at.quantity_64)],['SELL','STOP_MARKET',20980,2],'SL attached as a sell stop for the whole position');
+ await rejects(bridge.ops.attach({account:'ACC1',symbol:'MNQZ6',exchange:'CME',kind:'sl',price:20970}),/already has a SL/,'one SL per position');
+ control.last=21000;}
 control.fail=true;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'sell',type:'limit',qty:1,price:21010,sl:21030}),/RMS/,'broker reject surfaces');control.fail=false;
 await rejects(bridge.ops.rules({account:'ACC1',rules:{maxContracts:2}}).then(()=>bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:3,sl:20990})),/2 contracte/,'rules update applies');
 const k=await bridge.ops.kill({account:'ACC1'});eq(k.lock.kind,'kill');ok(sent.some(s=>s.name==='RequestCancelAllOrders'),'kill cancels all');
@@ -171,7 +187,18 @@ await bridge.close();
  eq(evs.filter(e=>e.ev==='position').at(-1).data.qty,0,'flat after close');ok(evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data.working===false,'SL line removed after close');
  await b.ops.kill({account:'ct:111'});await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.1}),/STOP TOTAL/,'kill blocks cTrader orders');
  b.clients.delete(c);await b.ops.ctLogout();ok(!b.ct,'logged out');ok(!JSON.stringify(ctSent.filter(m=>m.payloadType!==2100)).includes('good-secret'),'secret only sent in the app auth request');
- eq(parseArgs(['--ctrader-live']).ctraderLive,true);}
+ eq(parseArgs(['--ctrader-live']).ctraderLive,true);
+ // cTrader: a market fill away from the quote is snapped to the exact SL/TP; attach on an open position
+ {const {CTraderSession}=await import('../bridge/ctrader.mjs');const s=new CTraderSession({clientId:'c',clientSecret:'good-secret',WebSocketImpl:FakeCtWS});await s.login({accessToken:'t'});await s.subscribe('EURUSD');await wait(10);
+  s.spots.get(1).ask=1.08002;const n0=ctSent.length;await s.newOrder({account:'ct:111',symbol:'EURUSD',side:'buy',type:'market',lots:0.1,sl:1.0790,tp:1.0850});await wait(10);
+  const am=ctSent.slice(n0).find(m=>m.payloadType===2110);eq(am&&[am.payload.stopLoss,am.payload.takeProfit],[1.079,1.085],'cTrader SL/TP snapped to the exact chart prices after the fill');
+  const b2=createBridge({port:18774,gateway:'wss://fake',appName:'T',appVersion:'1',token:'x'},{schema:null,stateFile:null,log:quiet,CTSession:class extends CTraderSession{constructor(o){super({...o,WebSocketImpl:FakeCtWS})}}});
+  await b2.ops.ctLogin({env:'demo',clientId:'c',clientSecret:'good-secret',accessToken:'t'});await b2.ops.ctSubscribe({name:'EURUSD'});await wait(10);
+  await rejects(b2.ops.attach({account:'ct:111',symbol:'ct:EURUSD',kind:'sl',price:1.07}),/No open position/,'cTrader attach needs a position');
+  await b2.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.1});await wait(10);
+  await rejects(b2.ops.attach({account:'ct:111',symbol:'ct:EURUSD',kind:'sl',price:1.09}),/wrong side/,'cTrader SL side');
+  await b2.ops.attach({account:'ct:111',symbol:'ct:EURUSD',kind:'tp',price:1.0850});eq(ctSent.at(-1).payload.takeProfit,1.085,'cTrader TP attached by amending the position');
+  await b2.ops.ctLogout();s.close();}}
 
 // ---------- optional: real kit on this computer ----------
 if(process.env.ZAFA_RITHMIC_KIT){const real=loadProtoDir(process.env.ZAFA_RITHMIC_KIT);eq(checkSchema(real),true,'real kit has every template');const b=encode(real,'RequestNewOrder',{template_id:312,symbol:'MNQZ6',quantity_64:1,price_type:'MARKET'});eq(decode(real,'RequestNewOrder',b).price_type,'MARKET','real kit roundtrip')}

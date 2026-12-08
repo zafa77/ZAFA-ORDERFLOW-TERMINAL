@@ -214,7 +214,7 @@ export class RithmicSession extends EventEmitter{
         const o={...prev,basket:m.basket_id,account:m.account_id,symbol:m.symbol,exchange:m.exchange,side:m.transaction_type==='BUY'?'buy':m.transaction_type==='SELL'?'sell':prev.side,
           type:{LIMIT:'limit',MARKET:'market',STOP_MARKET:'stop',STOP_LIMIT:'stop-limit'}[m.price_type]||prev.type,qty:Number(m.quantity_64??m.quantity??prev.qty??0),
           price:m.price_type==='STOP_MARKET'||m.price_type==='STOP_LIMIT'?num(m.trigger_price):num(m.price)??prev.price,status:m.status||prev.status,filled:Number(m.total_fill_size_64??m.total_fill_size??prev.filled??0),
-          avg:num(m.avg_fill_price)??prev.avg,reason:m.completion_reason||prev.reason||null,text:m.text||m.report_text||prev.text||null,bracket:m.bracket_type||prev.bracket||null,t:m.ssboe?m.ssboe*1000:Date.now()};
+          avg:num(m.avg_fill_price)??prev.avg,reason:m.completion_reason||prev.reason||null,text:m.text||m.report_text||prev.text||null,bracket:m.bracket_type||prev.bracket||null,parent:m.original_basket_id||prev.parent||null,t:m.ssboe?m.ssboe*1000:Date.now()};
         o.working=isWorking(o);this.orders.set(o.basket,o);if(this.orders.size>2000){for(const [k,v] of this.orders)if(!v.working){this.orders.delete(k);if(this.orders.size<=1500)break}}
         this.emit('order',o);break}
       case 'ExchangeOrderNotification':

@@ -93,4 +93,9 @@ eq(b.modify(slo.id,26461).ok,true,'SL moved to entry + 1');t(b,26461);q(b,26460,
 {const b=mk();b.quote('xyz:XYZ100',{bid:26459,ask:27376.5,last:26460,t:clock});const r=b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1});eq(r.ok,false,'suspect ask refused');ok(/Cotația/.test(r.error),'clear reason');eq(b.position('xyz:XYZ100').qty,0,'no fill');
 b.quote('xyz:XYZ100',{bid:26461,ask:26460,last:26460,t:clock});eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1}).ok,false,'crossed book refused');
 q(b,26459,26460,26460);eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1}).ok,true,'sane quote fills');}
+// SL/TP added to an open position: exact price, whole position, cancelled when flat
+{const b=mk();q(b,26459,26460,26460);eq(b.attach('xyz:XYZ100','sl',26400).ok,false,'attach needs a position');b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:2});
+ eq(b.attach('xyz:XYZ100','sl',26470).ok,false,'SL above market on a long refused');const r=b.attach('xyz:XYZ100','sl',26440.3);eq(JSON.stringify([r.ok,r.order.side,r.order.type,r.order.qty,r.order.price,r.order.reduce]),JSON.stringify([true,'sell','stop',2,26440,true]),'SL attached at exact tick for the whole position');
+ eq(b.attach('xyz:XYZ100','sl',26430).ok,false,'one SL per position');eq(b.attach('xyz:XYZ100','tp',26500).ok,true,'TP attached');
+ q(b,26439,26440,26439);b.trade('xyz:XYZ100',{p:26439,t:clock});eq(b.position('xyz:XYZ100').qty,0,'SL fills and closes');eq(b.working('xyz:XYZ100').length,0,'TP cancelled when flat');}
 console.log('ZAFA Execution Core: '+n+' assertions passed (simulated only, no network).');
