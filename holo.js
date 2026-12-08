@@ -4,7 +4,7 @@
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine=matchMedia('(hover: hover) and (pointer: fine)').matches;
 const site=document.body.classList.contains('zsite');
-const SITE='.card,.stat,.step,.learn a,.module,.lesson,.lab,.page-panel,.controls,.notice,.feedback-notice';
+const SITE='.card,.stat,.step,.learn a,.module,.lesson,.lab,.tbc-card,.page-panel,.controls,.notice,.feedback-notice';
 const APP='.zen-glass,.zen-chip,#indicatorCatalog.zen-gallery,#zenTrade';
 const tiltOk=site&&fine&&!reduce;
 const seen=new Set();
