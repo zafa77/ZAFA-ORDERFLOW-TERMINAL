@@ -13,7 +13,7 @@ body{background:var(--bg)!important;color:var(--ink);font-family:Manrope,"Segoe 
 .znav .zlinks{display:flex;gap:4px;margin-left:auto}.znav .zlinks a{padding:8px 13px;border-radius:10px;color:var(--muted);font-weight:600;font-size:14px;text-decoration:none;transition:color .2s,background .2s}
 .znav .zlinks a:hover,.znav .zlinks a[aria-current=page]{color:var(--ink);background:#1A2034}
 .zbtn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 16px;font-weight:800;font-size:13px;background:var(--coral);color:#140806!important;text-decoration:none;box-shadow:0 10px 30px rgba(255,107,90,.3);transition:transform .25s var(--ease)}
-.zbtn:hover{transform:translateY(-2px)}
+.zbtn:hover{transform:translateY(-2px)}.zbtn{white-space:nowrap}@media (max-width:480px){.znav .zbtn{padding:8px 12px;font-size:12px}}
 .zfoot{border-top:1px solid var(--line);padding:46px 0;color:var(--muted);font-size:14px;margin-top:80px}
 .zfoot .zwrap{max-width:1240px;margin:auto;padding:0 32px}.zfoot .row{display:flex;gap:26px;flex-wrap:wrap;align-items:center}.zfoot a{color:var(--muted);text-decoration:none}.zfoot a:hover{color:var(--ink)}.zfoot .legal{margin-top:20px;font-size:12px;max-width:820px}
 /* older page chrome that the new nav replaces */

@@ -4,8 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html'];
-const scripts=['terminal.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js'];
-const styles=['zafa-trade.css','zen.css','site.css'];
+const scripts=['terminal.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js'];
+const styles=['zafa-trade.css','zen.css','site.css','holo.css'];
 const assets=[...pages,...scripts,...styles,'_headers'];
 const secretPatterns=[
  /sb_secret_[a-zA-Z0-9_-]{20,}/,
