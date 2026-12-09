@@ -6,7 +6,7 @@ import {EventEmitter} from 'node:events';
 export const CT_HOSTS={demo:'demo.ctraderapi.com',live:'live.ctraderapi.com'};
 export const PT={HEARTBEAT:51,ERROR:50,APP_AUTH_REQ:2100,APP_AUTH_RES:2101,ACC_AUTH_REQ:2102,ACC_AUTH_RES:2103,NEW_ORDER:2106,CANCEL_ORDER:2108,AMEND_ORDER:2109,AMEND_SLTP:2110,CLOSE_POSITION:2111,
   SYMBOLS_REQ:2114,SYMBOLS_RES:2115,SYMBOL_BY_ID_REQ:2116,SYMBOL_BY_ID_RES:2117,TRADER_REQ:2121,TRADER_RES:2122,TRADER_UPDATED:2123,RECONCILE_REQ:2124,RECONCILE_RES:2125,EXECUTION:2126,
-  SUB_SPOTS_REQ:2127,SUB_SPOTS_RES:2128,UNSUB_SPOTS_REQ:2129,UNSUB_SPOTS_RES:2130,SPOT:2131,ORDER_ERROR:2132,TRENDBARS_REQ:2137,TRENDBARS_RES:2138,OA_ERROR:2142,TOKEN_INVALIDATED:2147,
+  SUB_SPOTS_REQ:2127,SUB_SPOTS_RES:2128,UNSUB_SPOTS_REQ:2129,UNSUB_SPOTS_RES:2130,SPOT:2131,ORDER_ERROR:2132,DEAL_LIST_REQ:2133,DEAL_LIST_RES:2134,TRENDBARS_REQ:2137,TRENDBARS_RES:2138,OA_ERROR:2142,TOKEN_INVALIDATED:2147,
   CLIENT_DISCONNECT:2148,ACCOUNTS_BY_TOKEN_REQ:2149,ACCOUNTS_BY_TOKEN_RES:2150,ACC_LOGOUT_REQ:2162,ACC_LOGOUT_RES:2163,ACC_DISCONNECT:2164};
 const PERIOD={1:1,5:5,15:7,30:8,60:9,240:10,1440:12};
 const SCALE=100000;
@@ -124,6 +124,14 @@ export class CTraderSession extends EventEmitter{
     // a position's SL/TP show as working orders, so the chart can drag (amend) or remove them
     for(const x of this.positions.values())if(x.raw===acct&&x.symbolId===symbolId)for(const k of ['sl','tp'])this.emit('order',this.protection(x,k))}
   protection(x,k){const close=x.side==='buy'?'sell':'buy',price=x[k];return {account:x.account,basket:k+':'+x.positionId,symbol:'ct:'+(this.symbols.get(x.symbolId)?.name||x.symbolId),exchange:'cTrader',side:close,type:k==='sl'?'stop':'limit',qty:this.lotsOf(x.symbolId,x.volume),price,working:price!=null&&this.positions.has(x.raw+'|'+x.positionId),bracket:k==='sl'?'SL':'TP',filled:0,t:Date.now()}}
+  // the broker's own record of executions (deals) for the last days: proof of every fill, its P&L and the balance after it
+  async deals(account,days=7){const a=this.accounts.find(x=>x.id===account||x.raw===String(account));if(!a)throw Error('Unknown cTrader account.');
+    const to=Date.now(),from=to-Math.max(1,Math.min(7,Number(days)||7))*864e5,r=await this.req(PT.DEAL_LIST_REQ,{ctidTraderAccountId:Number(a.raw),fromTimestamp:from,toTimestamp:to,maxRows:500},PT.DEAL_LIST_RES);
+    const list=r.deal||[];for(const id of new Set(list.map(x=>Number(x.symbolId))))await this.detail(id).catch(()=>{});
+    const md0=this.traders.get(a.raw)?.moneyDigits??2;
+    return list.filter(x=>[2,3].includes(Number(x.dealStatus??2))).map(x=>{const sid=Number(x.symbolId),c=x.closePositionDetail,md=Number(c?.moneyDigits??x.moneyDigits??md0),m=v=>v==null?null:round(Number(v)/10**md,2);
+      return {id:String(x.dealId),t:Number(x.executionTimestamp||x.createTimestamp),symbol:this.symbols.get(sid)?.name||String(sid),side:Number(x.tradeSide)===1?'buy':'sell',qty:this.lotsOf(sid,Number(x.filledVolume||x.volume||0)),price:num(x.executionPrice),
+        positionId:String(x.positionId||''),closing:!!c,pnl:c?round((Number(c.grossProfit||0)+Number(c.swap||0)+Number(c.commission||0))/10**md,2):null,commission:m(x.commission),balance:c?m(c.balance):null}}).sort((p,q)=>q.t-p.t)}
   pnl(acct){const t=this.traders.get(acct)||{},ds=this.dayStart.get(acct);let open=0;for(const id of new Set([...this.positions.values()].filter(p=>p.raw===acct).map(p=>p.symbolId)))open+=this.netPosition(acct,id)?.openPnL||0;
     const p={account:'ct:'+acct,balance:t.balance,openPnL:round(open,2),dayPnL:t.balance!=null&&ds?round(t.balance-ds.balance+open,2):null,t:Date.now()};this.emit('pnl',p);return p}
   event(t,d){

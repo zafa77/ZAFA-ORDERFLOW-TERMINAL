@@ -88,7 +88,9 @@ The same bridge also connects to cTrader through the official **cTrader Open API
 5. In the local terminal (http://127.0.0.1:8770/terminal.html) open **Trade → cTrader · CFDs**, choose Demo, and paste the Client ID, the Client Secret and the access token. The broker's popular symbols then appear in **Market → CFD · cTrader**.
 
 - Demo accounts only, unless the bridge starts with `--ctrader-live`.
-- Client Secret and access token stay in the bridge memory for the session and are never logged or saved.
+- Client Secret and access token stay in the bridge memory for the session and are never logged.
+- **Keep me signed in** (ticked by default): the bridge saves the Client ID, Client Secret and access token in `%APPDATA%\ZAFA\ctrader.vault`, encrypted with Windows DPAPI for the current Windows user (useless on another account or computer, never inside the project folder). At the next start the bridge signs in by itself. *Forget saved login* in the Trade panel, or unticking the box at the next login, deletes the file. When the access token expires (about 30 days), log in again with a new token.
+- **History** (Trade → Account, orders and risk → History): the broker's own deal list for the last 7 days, with the realised P&L (commission and swap included) and the balance after each close.
 - Local guard for every cTrader order: max 5 lots per order, price/SL/TP within a fat-finger distance of the market, a fresh quote (under 30 s), SL on the right side of the market. The kill switch closes positions, cancels orders and blocks new orders until the bridge restarts.
 - Volumes are in lots with the broker's minimum and step. A position's SL/TP show on the chart as orders: drag to amend, ✕ to remove.
 - CFDs have no public trade prints: the chart is built from bid ticks (volume = tick count), and history comes from cTrader trendbars (1m, 5m, 15m, 30m, 1h, 4h, 1D).

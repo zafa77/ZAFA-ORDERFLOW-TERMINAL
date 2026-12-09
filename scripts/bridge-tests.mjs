@@ -7,6 +7,7 @@ import {parseProto,loadProtoDir,encode,decode,peekTemplate} from '../bridge/prot
 import {checkSchema,RithmicSession} from '../bridge/rithmic.mjs';
 import {LiveGuard,rootOf,tradingDay,cleanLiveRules} from '../bridge/guard.mjs';
 import {createBridge,transformHtml,resolveStatic,parseArgs} from '../bridge/zafa-bridge.mjs';
+import {createVault} from '../bridge/vault.mjs';
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++},eq=(a,b,m)=>{assert.deepEqual(a,b,m);n++};
 const rejects=async(p,re,m)=>{await assert.rejects(p,re,m);n++};
 
@@ -185,6 +186,7 @@ await bridge.close();
  ctControl.reject=true;await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'sell',type:'market',qty:0.1}),/NOT_ENOUGH_MONEY/,'broker error surfaces');ctControl.reject=false;
  await b.ops.flatten({account:'ct:111',symbol:'ct:EURUSD'});await wait(10);eq(ctSent.filter(m=>m.payloadType===2111).at(-1).payload,{ctidTraderAccountId:111,positionId:501,volume:5000000},'flatten closes the position');
  eq(evs.filter(e=>e.ev==='position').at(-1).data.qty,0,'flat after close');{const cf=evs.filter(e=>e.ev==='fill').at(-1).data;eq([cf.closed,cf.pnl],[true,-4.5],'closing fill carries realised P&L (gross + commission)');eq(evs.filter(e=>e.ev==='pnl'&&e.data.account==='ct:111').at(-1).data.balance,9995.5,'balance updated from the closing deal')}ok(evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data.working===false,'SL line removed after close');
+ {const dl=await b.ops.ctDeals({account:'ct:111'});eq(dl.length,2,'deal history: filled deals only');eq([dl[0].side,dl[0].closing,dl[0].pnl,dl[0].balance,dl[0].qty],['sell',true,-4.5,9995.5,0.5],'closing deal: P&L, balance, lots');eq([dl[1].closing,dl[1].pnl,dl[1].commission],[false,null,-1.75],'opening deal');eq(ctSent.filter(m=>m.payloadType===2133).at(-1).payload.ctidTraderAccountId,111)}
  await b.ops.kill({account:'ct:111'});await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.1}),/STOP TOTAL/,'kill blocks cTrader orders');
  b.clients.delete(c);await b.ops.ctLogout();ok(!b.ct,'logged out');ok(!JSON.stringify(ctSent.filter(m=>m.payloadType!==2100)).includes('good-secret'),'secret only sent in the app auth request');
  eq(parseArgs(['--ctrader-live']).ctraderLive,true);
@@ -199,6 +201,22 @@ await bridge.close();
   await rejects(b2.ops.attach({account:'ct:111',symbol:'ct:EURUSD',kind:'sl',price:1.09}),/wrong side/,'cTrader SL side');
   await b2.ops.attach({account:'ct:111',symbol:'ct:EURUSD',kind:'tp',price:1.0850});eq(ctSent.at(-1).payload.takeProfit,1.085,'cTrader TP attached by amending the position');
   await b2.ops.ctLogout();s.close();}}
+
+// ---------- remember the cTrader login (encrypted vault, injected here as a fake cipher) ----------
+{const {CTraderSession}=await import('../bridge/ctrader.mjs'),{FakeCtWS}=await import('./fake-ctrader.mjs');const {mkdtempSync,readFileSync:rf,existsSync:ex}=await import('node:fs');const {tmpdir}=await import('node:os');const {join:jn}=await import('node:path');
+ const file=jn(mkdtempSync(jn(tmpdir(),'zafa-v-')),'ct.vault');const enc=b=>'X'+Buffer.from(b).reverse().toString('base64'),dec=b=>Buffer.from(b.slice(1),'base64').reverse().toString();
+ const v=createVault(file,{protect:async b=>enc(b),unprotect:async b=>dec(b),enabled:true});const logs=[];const lg=(...a)=>logs.push(a.join(' '));
+ const mk=port=>createBridge({port,gateway:'wss://fake',appName:'T',appVersion:'1',token:'x'},{schema:null,stateFile:null,vault:v,log:lg,CTSession:class extends CTraderSession{constructor(o){super({...o,WebSocketImpl:FakeCtWS})}}});
+ let b=mk(18775);const r=await b.ops.ctLogin({env:'demo',clientId:'cid',clientSecret:'good-secret',accessToken:'tok',remember:true});eq(r.remembered,true,'login saved when Remember is ticked');ok(ex(file),'vault file written');
+ ok(!rf(file,'utf8').includes('good-secret'),'secret not readable in the vault file');ok(!logs.join('|').includes('good-secret')&&!logs.join('|').includes('tok '),'secret never logged');
+ eq((await b.ops.hello()).ctrader.remembered,true,'hello reports a saved login');await b.ops.ctLogout();
+ b=mk(18776);eq(await b.autoCtLogin(),true,'next start signs in with the saved login');ok(b.ct||(await b.ops.hello()).ctrader.connected,'connected after auto login');await b.ops.ctLogout();
+ await b.ops.ctForget();ok(!ex(file),'Forget deletes the saved login');eq(await mk(18777).autoCtLogin(),false,'nothing saved: no auto login');
+ b=mk(18778);await b.ops.ctLogin({env:'demo',clientId:'cid',clientSecret:'good-secret',accessToken:'tok',remember:true});await b.ops.ctLogout();
+ const bad=mk(18779);const bv=createVault(file,{protect:async b=>enc(b),unprotect:async()=>{throw Error('nope')},enabled:true});
+ const b5=createBridge({port:18780,gateway:'wss://fake',appName:'T',appVersion:'1',token:'x'},{schema:null,stateFile:null,vault:bv,log:lg,CTSession:class extends CTraderSession{constructor(o){super({...o,WebSocketImpl:FakeCtWS})}}});
+ eq(await b5.autoCtLogin(),false,'unreadable vault: no crash, asks to log in again');ok(logs.some(l=>/Saved cTrader login did not work/.test(l)));
+ await b.ops.ctLogin({env:'demo',clientId:'cid',clientSecret:'good-secret',accessToken:'tok',remember:false}).catch(()=>{});ok(!ex(file),'unticking Remember forgets it');await b.ops.ctLogout()}
 
 // ---------- optional: real kit on this computer ----------
 if(process.env.ZAFA_RITHMIC_KIT){const real=loadProtoDir(process.env.ZAFA_RITHMIC_KIT);eq(checkSchema(real),true,'real kit has every template');const b=encode(real,'RequestNewOrder',{template_id:312,symbol:'MNQZ6',quantity_64:1,price_type:'MARKET'});eq(decode(real,'RequestNewOrder',b).price_type,'MARKET','real kit roundtrip')}
