@@ -202,7 +202,11 @@ async function send(o,why){
 const COL={buy:'#3d8bfd',sell:'#ff5267',pos:'#e5bc77',tp:'#2fbf8f',sl:'#ff5267',pv:'#8fa3bf'};
 // gap left free at the right edge of the plot: the terminal's "+ alert" button lives there
 const EDGE=64;
-function previewRows(s){
+// an idle +SL/+TP chip waits a fixed distance on screen from its reference price, so it is always next to the price whatever the market or zoom
+const NEAR_PX=64;
+function nearPx(g,base,dir,fallbackTicks){const t=tickOf(),fb=rt(base+dir*fallbackTicks*t);if(!g||typeof g.Y!=='function'||!T()?.priceAtY)return fb;const y0=g.Y(base);if(!Number.isFinite(y0))return fb;
+  const y=Math.max(g.top+12,Math.min(g.bottom-12,y0-dir*NEAR_PX)),pr=T().priceAtY(y);if(!pos(pr))return fb;let p=rt(pr);if(dir*(p-base)<t)p=rt(base+dir*t);return p}
+function previewRows(s,g){
   if(!acc.usable(s)||T()?.replay)return [];const side=ticket.side,e=entryRef(side);if(!pos(e))return [];const rows=[],sg=side==='buy'?1:-1,tv=tickVal(),q=qty(),t=tickOf();
   const d=ticket.drag;const at=(k,p)=>d&&d.id===k?d.price:p;
   if(ticket.type!=='market')rows.push({kind:'pv',id:'pv-entry',price:at('pv-entry',e),color:side==='buy'?COL.buy:COL.sell,pill:String(q),text:(side==='buy'?'Buy ':'Sell ')+(ticket.type==='stop'?'Stop':'Limit'),ghost:true});
@@ -212,13 +216,13 @@ function previewRows(s){
   const pp=acc.position(s);
   if(!pp.qty){const shift=d&&d.id==='pv-entry'?ent-e:0;// dragging a limit/stop entry carries its SL/TP along
     for(const k of ['sl','tp']){const on=exitOn(k),id='pv-'+k,dragging=d&&d.id===id;
-    const p=dragging?d.price:on?exitPx(k,side,e)+shift:rt(ent+(k==='tp'?1:-1)*sg*exitTicks(k)*t),kk=Math.round(Math.abs(p-ent)/t),wrong=k==='sl'?sg*(p-ent)>=0:sg*(p-ent)<=0,usd=tv?' · '+(k==='tp'?'+':'−')+(kk*tv*q).toFixed(2)+' $':'';
+    const p=dragging?d.price:on?exitPx(k,side,e)+shift:nearPx(g,ent,(k==='tp'?1:-1)*sg,exitTicks(k)),kk=Math.round(Math.abs(p-ent)/t),wrong=k==='sl'?sg*(p-ent)>=0:sg*(p-ent)<=0,usd=tv?' · '+(k==='tp'?'+':'−')+(kk*tv*q).toFixed(2)+' $':'';
     if(on||dragging)rows.push({kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:k.toUpperCase(),text:wrong?L('past the entry · move it','trecut de intrare · mută-l'):kk+' ticks'+usd,ghost:true,x:on,moving:dragging,warn:wrong});
     else rows.push({kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:'+'+k.toUpperCase(),text:L('drag to set','trage ca să setezi'),ghost:true,off:true})}}
   else if(pos(pp.avg)){// in a trade without SL or TP: "+SL"/"+TP" chips, drag or click to add one for the whole position
     const ps=pp.qty>0?1:-1,close=ps>0?'sell':'buy',os=acc.orders(s),mark=lastPrice()||pp.avg,pv=acc.pv(s),n=Math.abs(pp.qty);
     for(const k of ['sl','tp']){const type=k==='sl'?'stop':'limit';if(os.some(o=>o.side===close&&o.type===type))continue;const id='at-'+k,dragging=d&&d.id===id;
-      const base=k==='sl'?(ps>0?Math.min(pp.avg,mark):Math.max(pp.avg,mark)):(ps>0?Math.max(pp.avg,mark):Math.min(pp.avg,mark)),p=dragging?d.price:rt(base+(k==='tp'?1:-1)*ps*exitTicks(k)*t);
+      const base=k==='sl'?(ps>0?Math.min(pp.avg,mark):Math.max(pp.avg,mark)):(ps>0?Math.max(pp.avg,mark):Math.min(pp.avg,mark)),p=dragging?d.price:nearPx(g,base,(k==='tp'?1:-1)*ps,exitTicks(k));
       const res=pos(pv)?(p-pp.avg)*ps*n*pv:null,kk=Math.round(Math.abs(p-pp.avg)/t);
       rows.push(dragging?{kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:k.toUpperCase(),text:(res!=null?(res>=0?'+':'−')+Math.abs(res).toFixed(2)+' $ · ':'')+kk+' ticks',ghost:true,moving:true}
         :{kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:'+'+k.toUpperCase(),text:L('drag to add','trage ca să adaugi'),ghost:true,off:true})}}
@@ -240,8 +244,8 @@ function draw(ctx,g){
     ticket.hits=[];const p=acc.position(s);ctx.save();ctx.textBaseline='middle';
     const rows=[];if(p.qty&&pos(p.avg))rows.push({kind:'pos',price:p.avg,color:COL.pos,pill:String(Math.abs(p.qty)),text:(p.qty>0?'Long':'Short')+' · '+money(p.open)+(mg.be.on||mg.trail.on?' · '+[mg.be.on?'BE':'',mg.trail.on?'TRAIL':''].filter(Boolean).join('+'):''),id:'pos'});
     for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;const closing=p.qty&&pos(p.avg)&&(o.side==='buy')===(p.qty<0),pvv=acc.pv(s),q2=Math.min(o.qty,Math.abs(p.qty)),res=closing&&pos(pvv)?(price-p.avg)*Math.sign(p.qty)*q2*pvv:null,tk=closing?Math.round(Math.abs(price-p.avg)/tickOf()):0;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:'')+(res!==null?' · '+(res>=0?'+':'−')+Math.abs(res).toFixed(2)+' $ · '+tk+' ticks':''),moving})}
-    rows.push(...previewRows(s));
-    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ticket.hits.push(pill(ctx,g,r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    rows.push(...previewRows(s,g));
+    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ctx.strokeStyle=r.color;ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;ticket.hits.push(pill(ctx,g,r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
       ticket.hits.push(pill(ctx,g,r,y))}
     ctx.restore();
   }else{
@@ -250,7 +254,7 @@ function draw(ctx,g){
     ctx.restore();
   }
 }
-function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos'){if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};continue}if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
+function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos'){if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};continue}if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(!h.off&&Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
 // dragging a preview line edits the ticket (no order is sent)
 function applyPreview(id,price){const t=tickOf(),sg=ticket.side==='buy'?1:-1;
   if(id==='pv-entry'){const old=entryRef();$('ztPrice').value=fmtP(price);ticket.type=kindAt(ticket.side,price);if(pos(old))for(const k of ['sl','tp'])if(pos(ticket.anchor[k]))setExit(k,ticket.anchor[k]+price-old)}
