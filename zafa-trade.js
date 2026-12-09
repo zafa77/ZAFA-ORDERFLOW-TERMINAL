@@ -47,7 +47,9 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
   req(op,data={}){return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'||op==='ctLogin'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
   adopt(s){this.logged=true;this.accounts=s.accounts||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);for(const g of s.guards||[])this.guards.set(g.account,g)},
   // cTrader (CFDs): accounts, positions and orders share the maps above, keyed by ct:<id> accounts and ct:<NAME> symbols
-  ctAdopt(s){const c=this.ct;c.logged=true;c.env=s.env;c.accounts=s.accounts||[];c.popular=s.popular||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);T()?.addCTMarkets(c.popular)},
+  ctAdopt(s){const c=this.ct;c.logged=true;c.env=s.env;c.accounts=s.accounts||[];c.popular=s.popular||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);
+    // the terminal may still be starting when the bridge answers (already signed in): add the CFD markets as soon as it is ready
+    const add=(n=0)=>{if(T()?.addCTMarkets){T().addCTMarkets(c.popular);ui.render(true)}else if(n<100)setTimeout(()=>add(n+1),150)};add()},
   ctFeed(name,h){const prev=this.ct.cur;this.ct.cur={name,h,info:null,last:null,bbo:{}};
     if(prev?.info&&prev.name!==name)this.req('ctUnsubscribe',{name:prev.name}).catch(()=>{});
     if(!this.ct.logged){h.error?.(L('connect cTrader from the Trade panel','conectează cTrader din panoul Trade'));return}this.ctStart()},
