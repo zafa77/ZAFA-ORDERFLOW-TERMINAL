@@ -184,7 +184,7 @@ await bridge.close();
  const lo=ctSent.filter(m=>m.payloadType===2106).at(-1).payload;eq([lo.orderType,lo.volume,lo.limitPrice,lo.stopLoss,lo.takeProfit],[2,1000,2655,2665,2640],'limit order with absolute SL/TP');
  ctControl.reject=true;await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'sell',type:'market',qty:0.1}),/NOT_ENOUGH_MONEY/,'broker error surfaces');ctControl.reject=false;
  await b.ops.flatten({account:'ct:111',symbol:'ct:EURUSD'});await wait(10);eq(ctSent.filter(m=>m.payloadType===2111).at(-1).payload,{ctidTraderAccountId:111,positionId:501,volume:5000000},'flatten closes the position');
- eq(evs.filter(e=>e.ev==='position').at(-1).data.qty,0,'flat after close');ok(evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data.working===false,'SL line removed after close');
+ eq(evs.filter(e=>e.ev==='position').at(-1).data.qty,0,'flat after close');{const cf=evs.filter(e=>e.ev==='fill').at(-1).data;eq([cf.closed,cf.pnl],[true,-4.5],'closing fill carries realised P&L (gross + commission)');eq(evs.filter(e=>e.ev==='pnl'&&e.data.account==='ct:111').at(-1).data.balance,9995.5,'balance updated from the closing deal')}ok(evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data.working===false,'SL line removed after close');
  await b.ops.kill({account:'ct:111'});await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'buy',type:'market',qty:0.1}),/STOP TOTAL/,'kill blocks cTrader orders');
  b.clients.delete(c);await b.ops.ctLogout();ok(!b.ct,'logged out');ok(!JSON.stringify(ctSent.filter(m=>m.payloadType!==2100)).includes('good-secret'),'secret only sent in the app auth request');
  eq(parseArgs(['--ctrader-live']).ctraderLive,true);

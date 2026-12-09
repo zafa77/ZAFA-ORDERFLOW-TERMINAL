@@ -30,7 +30,7 @@ export class FakeCtWS{
       case 2108:this.reply(id,2126,{ctidTraderAccountId:acct,executionType:5,order:{orderId:d.orderId,tradeData:{symbolId:1,volume:100000,tradeSide:1},orderType:2,orderStatus:5}});break;
       case 2110:{const p=this.positions.find(x=>x.positionId===d.positionId);p.stopLoss=d.stopLoss;p.takeProfit=d.takeProfit;this.reply(id,2126,{ctidTraderAccountId:acct,executionType:4,position:p});break}
       case 2111:{const p=this.positions.find(x=>x.positionId===d.positionId);this.positions=this.positions.filter(x=>x!==p);const closed={...p,positionStatus:2,tradeData:{...p.tradeData,volume:0}};
-        this.reply(id,2126,{ctidTraderAccountId:acct,executionType:3,order:{orderId:++this.ordSeq,tradeData:{...p.tradeData,tradeSide:p.tradeData.tradeSide===1?2:1},orderType:1,orderStatus:2,closingOrder:true,positionId:p.positionId},position:closed,deal:{dealId:2,orderId:this.ordSeq,positionId:p.positionId,symbolId:p.tradeData.symbolId,volume:d.volume,filledVolume:d.volume,executionPrice:1.0801,tradeSide:p.tradeData.tradeSide===1?2:1}});break}
+        this.reply(id,2126,{ctidTraderAccountId:acct,executionType:3,order:{orderId:++this.ordSeq,tradeData:{...p.tradeData,tradeSide:p.tradeData.tradeSide===1?2:1},orderType:1,orderStatus:2,closingOrder:true,positionId:p.positionId},position:closed,deal:{dealId:2,orderId:this.ordSeq,positionId:p.positionId,symbolId:p.tradeData.symbolId,volume:d.volume,filledVolume:d.volume,executionPrice:1.0801,tradeSide:p.tradeData.tradeSide===1?2:1,closePositionDetail:{entryPrice:1.08012,grossProfit:-100,commission:-350,swap:0,balance:999550,moneyDigits:2}}});break}
       case 2162:this.reply(id,2163,{ctidTraderAccountId:acct});break;
     }}
 }
