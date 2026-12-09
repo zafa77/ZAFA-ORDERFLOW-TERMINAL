@@ -151,3 +151,6 @@
 .zt-ct{margin-top:8px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.zt-ct[hidden]{display:none!important}
 .zt-ct summary{cursor:pointer;font-size:11px;letter-spacing:.04em;color:var(--muted,#9baec8);padding:4px 0;list-style-position:inside}.zt-ct[open] summary{color:#e8d9b0}
 .zt-ct .zt-login{margin-top:6px}.zt-login .zt-wide{grid-column:1/-1}
+.zt-risk{display:flex;flex-direction:column;gap:4px;border:1px solid #22344a;border-radius:5px;padding:7px 9px;background:#0c1826}
+.zt-risk input:disabled{opacity:.45}.zt-usd.bad{color:#ff8a9a}
+.zt-body input.zt-auto{color:#e5bc77;background:#0c1826;cursor:default}

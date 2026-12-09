@@ -98,4 +98,13 @@ q(b,26459,26460,26460);eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty
  eq(b.attach('xyz:XYZ100','sl',26470).ok,false,'SL above market on a long refused');const r=b.attach('xyz:XYZ100','sl',26440.3);eq(JSON.stringify([r.ok,r.order.side,r.order.type,r.order.qty,r.order.price,r.order.reduce]),JSON.stringify([true,'sell','stop',2,26440,true]),'SL attached at exact tick for the whole position');
  eq(b.attach('xyz:XYZ100','sl',26430).ok,false,'one SL per position');eq(b.attach('xyz:XYZ100','tp',26500).ok,true,'TP attached');
  q(b,26439,26440,26439);b.trade('xyz:XYZ100',{p:26439,t:clock});eq(b.position('xyz:XYZ100').qty,0,'SL fills and closes');eq(b.working('xyz:XYZ100').length,0,'TP cancelled when flat');}
+// size by risk: MNQ 2 $/pt, tick .25 -> 0.50 $/tick
+{const R=ctx.ZafaExec.riskSize;let r=R({risk:100,entry:21000,sl:20990,tick:.25,pv:2});eq(r.ok,true);eq(r.qty,5,'100 $ / (40 ticks x 0.50 $) = 5 MNQ');eq(r.risk,100);eq(r.ticks,40);
+ r=R({risk:100,entry:21000,sl:20985,tick:.25,pv:2});eq(r.qty,3,'rounds down: 100/30 = 3.33 -> 3');eq(r.risk,90,'never above the risk');
+ r=R({risk:100,entry:21000,sl:21010,tick:.25,pv:2});eq(r.qty,5,'short side uses the distance');
+ r=R({risk:100,entry:21000,sl:20900,tick:.25,pv:20});eq(r.ok,false,'NQ 100 pts = 2000 $ per contract > 100 $');eq(r.why,'wide');eq(r.minRisk,2000);
+ r=R({risk:1000,entry:21000,sl:20990,tick:.25,pv:2,max:5});eq(r.qty,5,'capped at the account max');eq(r.capped,true);
+ r=R({risk:50,entry:1.08,sl:1.079,tick:.00001,pv:100000,min:.01,step:.01});eq(r.qty,0.5,'cTrader EURUSD: 100 pips = 100 $ per lot, 50 $ -> 0.5 lots');
+ r=R({risk:7,entry:1.08,sl:1.079,tick:.00001,pv:100000,min:.01,step:.01});eq(r.qty,0.07,'lot step without float noise');
+ eq(R({risk:100,entry:21000,sl:21000,tick:.25,pv:2}).why,'sl');eq(R({risk:0,entry:21000,sl:20990,tick:.25,pv:2}).why,'risk');eq(R({risk:100,entry:null,sl:20990,tick:.25,pv:2}).why,'data');}
 console.log('ZAFA Execution Core: '+n+' assertions passed (simulated only, no network).');

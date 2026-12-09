@@ -147,8 +147,8 @@ let acc=paperAcc;
 
 // ------------------------------------------------------------------ trade management settings (saved in this browser)
 const MG_KEY='zafa-trade-mgmt-v1';
-const mg={be:{on:false,trigger:20,offset:2},trail:{on:false,dist:20,step:4},hotkeys:false,templates:[{name:'Scalp',tp:8,sl:6},{name:'Standard',tp:40,sl:20},{name:'Swing',tp:80,sl:40}]};
-{const v=load(MG_KEY);if(v&&typeof v==='object'){if(v.be)Object.assign(mg.be,v.be);if(v.trail)Object.assign(mg.trail,v.trail);mg.hotkeys=!!v.hotkeys;if(Array.isArray(v.templates))mg.templates=v.templates.filter(x=>x&&typeof x.name==='string').slice(0,8)}}
+const mg={risk:{on:false,usd:100},be:{on:false,trigger:20,offset:2},trail:{on:false,dist:20,step:4},hotkeys:false,templates:[{name:'Scalp',tp:8,sl:6},{name:'Standard',tp:40,sl:20},{name:'Swing',tp:80,sl:40}]};
+{const v=load(MG_KEY);if(v&&typeof v==='object'){if(v.risk&&typeof v.risk==='object'){mg.risk.on=!!v.risk.on;if(Number(v.risk.usd)>0)mg.risk.usd=Number(v.risk.usd)}if(v.be)Object.assign(mg.be,v.be);if(v.trail)Object.assign(mg.trail,v.trail);mg.hotkeys=!!v.hotkeys;if(Array.isArray(v.templates))mg.templates=v.templates.filter(x=>x&&typeof x.name==='string').slice(0,8)}}
 const saveMg=()=>{try{localStorage.setItem(MG_KEY,JSON.stringify(mg))}catch{}};
 const posInt=(v,min=0)=>Math.max(min,Math.floor(Number(v)||0));
 
@@ -159,7 +159,7 @@ const tickOf=()=>acc.tick(sym())||X.MARKETS[sym()]?.tick||.01;
 const dec=t=>X.decimals(t);
 const rt=p=>X.roundTick(p,tickOf());
 const fmtP=p=>pos(p)?Number(p).toFixed(dec(tickOf())):'—';
-const qty=()=>{if(acc.broker==='ct'){const st=acc.step(),v=Number($('ztQty')?.value)||acc.min();return Number(Math.max(acc.min(),Math.round(v/st)*st).toFixed(4))}return Math.max(1,Math.floor(Number($('ztQty')?.value)||1))};
+const qty=()=>{if(mg.risk.on){const r=riskNow();if(r.ok)return r.qty}if(acc.broker==='ct'){const st=acc.step(),v=Number($('ztQty')?.value)||acc.min();return Number(Math.max(acc.min(),Math.round(v/st)*st).toFixed(4))}return Math.max(1,Math.floor(Number($('ztQty')?.value)||1))};
 const lastPrice=()=>bridge.cur?.info&&T()?.rtContract?bridge.cur.last??T()?.last()?.p:bridge.ct.cur?.info&&T()?.ctContract?bridge.ct.cur.last??T()?.last()?.p:T()?.last()?.p;
 // SL/TP are exact prices: once set (dragged, clicked or typed) they stay where they are while the market moves; the tick fields only give the default distance
 const exitOn=k=>!!$(k==='tp'?'ztTpOn':'ztSlOn')?.checked;
@@ -173,6 +173,10 @@ function quoteNow(){const s=sym(),fb=s.startsWith('ct:')?bridge.ct.cur?.bbo:brid
   const w=s.startsWith('ct:')?Math.max(tickOf()*50,(l||0)*.005):tickOf()*50,ok=pos(b.bid)&&pos(b.ask)&&b.ask>=b.bid&&(!pos(l)||Math.abs(b.bid-l)<=w&&Math.abs(b.ask-l)<=w);
   return ok?{bid:b.bid,ask:b.ask,last:l,ok:true}:{bid:l,ask:l,last:l,ok:false}}
 function entryRef(side=ticket.side){if(ticket.type!=='market'){const p=Number($('ztPrice')?.value);return pos(p)?rt(p):null}const q=quoteNow();return side==='buy'?q.ask:q.bid}
+// size by risk: contracts (or lots) so that a fill at the SL loses at most the risk set; capped by the account's max contracts
+function riskFor(entry,sl){const ct=acc.broker==='ct',mx=Number(acc.rules?.()?.maxContracts);return X.riskSize({risk:mg.risk.usd,entry,sl,tick:tickOf(),pv:acc.pv(sym()),min:ct?acc.min():1,step:ct?acc.step():1,max:mx>0?mx:Infinity})}
+function riskNow(){if(!exitOn('sl'))return {ok:false,why:'nosl'};const e=entryRef();return riskFor(e,exitPx('sl',ticket.side,e))}
+function riskWhy(r){const u=acc.broker==='ct'?L('lot','lot'):L('contract','contract');return r.why==='nosl'?L('Turn on the stop loss: the size comes from the distance to it.','Activează stop loss-ul: mărimea se calculează din distanța până la el.'):r.why==='wide'?L('SL too wide for this risk: the minimum (1 ','SL prea larg pentru riscul ăsta: minimul (1 ')+u+') '+L('already risks ','riscă deja ')+r.minRisk.toFixed(2)+' $.':r.why==='risk'?L('Enter the risk in $.','Completează riscul în $.'):r.why==='sl'?L('The SL is at the entry.','SL-ul e la prețul de intrare.'):L('Waiting for a price.','Aștept un preț.')}
 const tickVal=()=>{const pv=acc.pv(sym()),t=tickOf();return pos(pv)?pv*t:null};
 // limit below / stop above for buys (mirror for sells), like TradingView's chart trading
 function kindAt(side,price){const l=lastPrice();if(!pos(l))return 'limit';return side==='buy'?(price<=l?'limit':'stop'):(price>=l?'limit':'stop')}
@@ -183,6 +187,7 @@ async function send(o,why){
   const fromTicket=!!o.ticket;delete o.ticket;const full={sym:sym(),qty:qty(),...o};const entry=full.type==='market'?entryRef(full.side):full.price;const opening=!acc.position(sym()).qty||(acc.position(sym()).qty>0)===(full.side==='buy');
   // the ticket's own order uses the SL/TP lines exactly; orders from the menu, DOM or hotkeys at another price keep the same distances from their own entry
   if(opening)Object.assign(full,fromTicket?bracketFor(full.side,entry):(()=>{const o2={},sg=full.side==='buy'?1:-1;if(pos(entry))for(const k of ['sl','tp'])if(exitOn(k))o2[k]=rt(entry+(k==='tp'?1:-1)*sg*exitTicks(k)*tickOf());return o2})());if(o.tp||o.sl)Object.assign(full,{tp:o.tp,sl:o.sl});
+  if(mg.risk.on&&opening){const r=riskFor(entry,full.sl);if(!pos(full.sl)){ui.toast(riskWhy({why:'nosl'}),true);return}if(!r.ok){ui.toast(riskWhy(r),true);return}full.qty=r.qty}
   {const sg=full.side==='buy'?1:-1;if(pos(entry)&&pos(full.sl)&&sg*(full.sl-entry)>=0){ui.toast(L('The price is already past your SL (','Prețul a trecut deja de SL-ul tău (')+fmtP(full.sl)+L('). Move the SL on the chart, then send again.','). Mută SL-ul pe grafic, apoi trimite din nou.'),true);return}
    if(pos(entry)&&pos(full.tp)&&sg*(full.tp-entry)<=0){ui.toast(L('The price is already past your TP (','Prețul a trecut deja de TP-ul tău (')+fmtP(full.tp)+L('). Move the TP on the chart, then send again.','). Mută TP-ul pe grafic, apoi trimite din nou.'),true);return}}
   const label=(full.side==='buy'?'BUY ':'SELL ')+full.qty+' '+(acc.kind==='live'?(T()?.rtContract?.symbol||''):sym())+' '+full.type.toUpperCase()+(full.price?' @ '+fmtP(full.price):'')+(full.sl?' · SL '+fmtP(full.sl):'')+(full.tp?' · TP '+fmtP(full.tp):'');
@@ -315,6 +320,7 @@ const ui={open:false,timer:null,askResolve:null,
  <div class="zt-types" role="tablist" aria-label="${L('Order type','Tip ordin')}"><button type="button" role="tab" data-zt-type="market">Market</button><button type="button" role="tab" data-zt-type="limit">Limit</button><button type="button" role="tab" data-zt-type="stop">Stop</button></div>
  <label id="ztPriceRow">${L('Price','Preț')}<span class="zt-pair"><input id="ztPrice" type="number" step="any" inputmode="decimal"><em id="ztPriceTicks" class="zt-unit"></em></span></label>
  <label><span id="ztQtyLbl">${L('Contracts','Contracte')}</span><input id="ztQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+ <div class="zt-risk"><label class="zt-sw"><span>${L('Size by risk','Mărime după risc')}</span><input type="checkbox" id="ztRiskOn" role="switch"></label><span class="zt-pair"><input id="ztRisk" type="number" min="1" step="any" inputmode="decimal" aria-label="${L('Risk per trade in $','Risc pe tranzacție în $')}"><em class="zt-unit">$</em></span><small id="ztRiskNote" class="zt-usd"></small></div>
  <div class="zt-info"><span>${L('Tick value','Valoare tick')}</span><b id="ztTickVal">—</b></div>
  <div class="zt-exits" hidden><div class="zt-exit-h">${L('Exits','Ieșiri')}</div><div class="zt-tpl" id="ztTpl" role="group" aria-label="${L('Bracket templates','Template-uri bracket')}"></div>
   <div class="zt-exit"><label class="zt-sw"><span>Take profit</span><input type="checkbox" id="ztTpOn" role="switch"></label><span class="zt-pair"><input id="ztTpPrice" type="number" step="any" aria-label="${L('Take profit price','Preț take profit')}"><input id="ztTp" type="number" min="1" step="1" value="40" aria-label="${L('Take profit in ticks','Take profit în ticks')}"><em class="zt-unit">ticks</em></span><small id="ztTpUsd" class="zt-usd"></small></div>
@@ -354,6 +360,9 @@ const ui={open:false,timer:null,askResolve:null,
     $('ztTpPrice').onchange=exitPrice('tp');$('ztSlPrice').onchange=exitPrice('sl');
     for(const id of ['ztTp','ztSl'])$(id).addEventListener('input',()=>setExit(id==='ztTp'?'tp':'sl',null));
     for(const id of ['ztTp','ztSl','ztQty','ztPrice'])$(id).addEventListener('input',()=>{this.exits();this.submitLabel();this.tpl();T()?.redraw()});
+    $('ztRiskOn').checked=mg.risk.on;$('ztRisk').value=String(mg.risk.usd);
+    $('ztRiskOn').onchange=()=>{mg.risk.on=$('ztRiskOn').checked;if(mg.risk.on&&!exitOn('sl')){$('ztSlOn').checked=true;setExit('sl',null)}saveMg();this.exits();this.submitLabel();T()?.redraw()};
+    $('ztRisk').addEventListener('input',()=>{const v=Number($('ztRisk').value);if(v>0){mg.risk.usd=v;saveMg()}this.exits();this.submitLabel();T()?.redraw()});
     for(const id of ['ztTpOn','ztSlOn'])$(id).onchange=()=>{setExit(id==='ztTpOn'?'tp':'sl',null);this.exits();this.tpl();T()?.redraw()};
     $('ztFlat').onclick=async()=>{const r=await acc.flatten(sym());if(!r.ok)this.toast(r.error,true);this.render(true)};
     $('ztCxl').onclick=async()=>{const r=await acc.cancelAll(sym());if(!r.ok)this.toast(r.error,true);this.render(true)};
@@ -395,6 +404,7 @@ const ui={open:false,timer:null,askResolve:null,
     else if(e.shiftKey)hit=false;
     else if(lk==='b')$('ztBuy').click();else if(lk==='s')$('ztSell').click();
     else if(lk==='m'||lk==='l'||lk==='t')document.querySelector('[data-zt-type="'+({m:'market',l:'limit',t:'stop'})[lk]+'"]')?.click();
+    else if((k==='+'||k==='='||k==='-'||k==='_')&&mg.risk.on){this.toast(L('Size by risk is on: change the risk or the SL.','Mărimea după risc e activă: schimbă riscul sau SL-ul.'))}
     else if(k==='+'||k==='='){$('ztQty').value=String(acc.broker==='ct'?Number((qty()+acc.step()).toFixed(4)):qty()+1);this.exits();this.submitLabel();T()?.redraw()}
     else if(k==='-'||k==='_'){$('ztQty').value=String(acc.broker==='ct'?Number(Math.max(acc.min(),qty()-acc.step()).toFixed(4)):Math.max(1,qty()-1));this.exits();this.submitLabel();T()?.redraw()}
     else if(/^[1-8]$/.test(k)&&mg.templates[+k-1])this.applyTemplate(+k-1);
@@ -425,6 +435,7 @@ const ui={open:false,timer:null,askResolve:null,
   exits(force){const e=entryRef(),t=tickOf(),sg=ticket.side==='buy'?1:-1,tv=tickVal(),q=qty();
     for(const k of ['tp','sl']){const on=$(k==='tp'?'ztTpOn':'ztSlOn').checked,px=exitPx(k,ticket.side,e),n=pos(px)&&pos(e)?Math.round(Math.abs(px-e)/t):Math.floor(Number($(k==='tp'?'ztTp':'ztSl').value)||0),pi=$(k==='tp'?'ztTpPrice':'ztSlPrice');pi.step=String(t);pi.disabled=!on;$(k==='tp'?'ztTp':'ztSl').disabled=!on;
       if((force||document.activeElement!==pi)&&pos(px))pi.value=fmtP(px);$(k==='tp'?'ztTpUsd':'ztSlUsd').textContent=on&&tv&&n>0?(k==='tp'?'+':'−')+(n*tv*q).toFixed(2)+' $':''}
+    {const on=mg.risk.on,qi=$('ztQty'),note=$('ztRiskNote');$('ztRisk').disabled=!on;qi.readOnly=on;qi.classList.toggle('zt-auto',on);if(!on)note.textContent='';else{const r=riskNow();note.classList.toggle('bad',!r.ok);if(r.ok){qi.value=String(r.qty);note.textContent=r.qty+' × '+r.ticks+' ticks × '+(r.per/r.ticks).toFixed(2)+' $ = '+r.risk.toFixed(2)+' $ '+L('at the SL','la SL')+(r.capped?L(' · capped at the account max',' · limitat la maximul contului'):'')}else note.textContent=riskWhy(r);this.submitLabel()}}
     const l=lastPrice(),p=Number($('ztPrice').value);$('ztPriceTicks').textContent=ticket.type!=='market'&&pos(l)&&pos(p)?(p>=l?'+':'−')+Math.round(Math.abs(p-l)/t)+' ticks':''},
   submitLabel(){const b=$('ztSubmit'),k=T()?.rtContract,name=sym().startsWith('rt:')?(k?.symbol||sym().slice(3)):(X.MARKETS[sym()]?.name||sym());b.className='zt-submit '+ticket.side;b.innerHTML='<b>'+(ticket.side==='buy'?'Buy':'Sell')+'</b><small>'+qty()+' '+esc(name)+' '+ticket.type.toUpperCase()+(ticket.type!=='market'&&pos(Number($('ztPrice').value))?' @ '+esc(fmtP(Number($('ztPrice').value))):'')+(()=>{const br=bracketFor(ticket.side,entryRef());return (br.sl?' · SL '+esc(fmtP(br.sl)):'')+(br.tp?' · TP '+esc(fmtP(br.tp)):'')})()+(acc.kind==='live'?' · REAL':'')+'</small>'},
   posRow(){const p=acc.position(sym()),el=$('ztPos');el.hidden=!p.qty;if(!p.qty)return;el.innerHTML='<span class="'+(p.qty>0?'b':'s')+'">'+(p.qty>0?'Long ':'Short ')+Math.abs(p.qty)+'</span> @ '+esc(fmtP(p.avg))+' <strong class="'+(p.open<0?'neg':p.open>0?'posv':'')+'">'+esc(money(p.open))+'</strong><button type="button" id="ztPosClose">'+L('Close','Închide')+'</button>';$('ztPosClose').onclick=()=>this.closePos()},

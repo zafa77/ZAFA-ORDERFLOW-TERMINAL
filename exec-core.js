@@ -143,5 +143,13 @@ function roundTrips(fills,specOf=()=>null){const open=new Map(),out=[];
       const lot=o.lots[0],m=Math.min(q,lot.q);o.pnlPts+=(f.price-lot.p)*o.sg*m;o.outQ+=m;o.outV+=m*f.price;lot.q-=m;q-=m;if(lot.q<=0)o.lots.shift();
       if(!o.lots.length){const sp=specOf(o.sym)||{},entry=o.inV/o.inQ,exit=o.outV/o.outQ;out.push({id:o.acct+'|'+o.sym+'|'+o.t0,acct:o.acct,sym:o.sym,side:o.side,qty:o.max,entry,exit,t0:o.t0,t1:f.t,pnl:pos(sp.pointValue)?o.pnlPts*sp.pointValue:null,ticks:pos(sp.tick)?Math.round(o.sg*(exit-entry)/sp.tick):null});open.delete(k);o=null}}}
   return out.reverse()}
-root.ZafaExec={MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket,stopPlan,roundTrips};
+// Position size from a dollar risk: whole units (or lot steps) so that the loss at the stop never exceeds the risk
+function riskSize({risk,entry,sl,tick,pv,min=1,step=1,max=Infinity}){
+  if(!pos(risk))return {ok:false,why:'risk'};if(!pos(entry)||!pos(sl)||!pos(tick)||!pos(pv)||!pos(step))return {ok:false,why:'data'};
+  const ticks=Math.round(Math.abs(entry-sl)/tick);if(ticks<1)return {ok:false,why:'sl'};
+  const per=ticks*tick*pv,d=decimals(step);let qty=Number((Math.floor(risk/per/step+1e-9)*step).toFixed(d)),capped=false;
+  if(fin(max)&&max>0&&qty>max){qty=Number((Math.floor(max/step+1e-9)*step).toFixed(d));capped=true}
+  if(qty<min-1e-9)return {ok:false,why:'wide',ticks,per,minRisk:Number((min*per).toFixed(2))};
+  return {ok:true,qty,ticks,per,risk:Number((qty*per).toFixed(2)),capped}}
+root.ZafaExec={riskSize,MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket,stopPlan,roundTrips};
 })(typeof window!=='undefined'?window:globalThis);
