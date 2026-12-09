@@ -149,8 +149,8 @@ let acc=paperAcc;
 
 // ------------------------------------------------------------------ trade management settings (saved in this browser)
 const MG_KEY='zafa-trade-mgmt-v1';
-const mg={risk:{on:false,usd:100},be:{on:false,trigger:20,offset:2},trail:{on:false,dist:20,step:4},hotkeys:false,templates:[{name:'Scalp',tp:8,sl:6},{name:'Standard',tp:40,sl:20},{name:'Swing',tp:80,sl:40}]};
-{const v=load(MG_KEY);if(v&&typeof v==='object'){if(v.risk&&typeof v.risk==='object'){mg.risk.on=!!v.risk.on;if(Number(v.risk.usd)>0)mg.risk.usd=Number(v.risk.usd)}if(v.be)Object.assign(mg.be,v.be);if(v.trail)Object.assign(mg.trail,v.trail);mg.hotkeys=!!v.hotkeys;if(Array.isArray(v.templates))mg.templates=v.templates.filter(x=>x&&typeof x.name==='string').slice(0,8)}}
+const mg={confirm:false,risk:{on:false,usd:100},be:{on:false,trigger:20,offset:2},trail:{on:false,dist:20,step:4},hotkeys:false,templates:[{name:'Scalp',tp:8,sl:6},{name:'Standard',tp:40,sl:20},{name:'Swing',tp:80,sl:40}]};
+{const v=load(MG_KEY);if(v&&typeof v==='object'){mg.confirm=v.confirm===true;if(v.risk&&typeof v.risk==='object'){mg.risk.on=!!v.risk.on;if(Number(v.risk.usd)>0)mg.risk.usd=Number(v.risk.usd)}if(v.be)Object.assign(mg.be,v.be);if(v.trail)Object.assign(mg.trail,v.trail);mg.hotkeys=!!v.hotkeys;if(Array.isArray(v.templates))mg.templates=v.templates.filter(x=>x&&typeof x.name==='string').slice(0,8)}}
 const saveMg=()=>{try{localStorage.setItem(MG_KEY,JSON.stringify(mg))}catch{}};
 const posInt=(v,min=0)=>Math.max(min,Math.floor(Number(v)||0));
 
@@ -199,7 +199,9 @@ async function send(o,why){
   if($('ztConfirm').checked){if(!await ui.ask(orderTag()+label))return}
   const r=await acc.place(full);if(!r.ok)ui.toast(r.error,true);else{if(acc.kind==='live')ui.toast(L('Sent: ','Trimis: ')+label);
     // next trade starts from the same distances, measured afresh from its own entry
-    const t=tickOf();if(pos(entry))for(const k of ['sl','tp'])if(pos(full[k]))$(k==='tp'?'ztTp':'ztSl').value=String(Math.max(1,Math.round(Math.abs(full[k]-entry)/t)));setExit('sl',null);setExit('tp',null)}
+    const t=tickOf();if(pos(entry))for(const k of ['sl','tp'])if(pos(full[k]))$(k==='tp'?'ztTp':'ztSl').value=String(Math.max(1,Math.round(Math.abs(full[k]-entry)/t)));setExit('sl',null);setExit('tp',null);
+    // the SL/TP now live on the position (drag them there); once it closes the chart shows the idle +SL/+TP chips again, next to the price
+    if(opening){$('ztSlOn').checked=false;$('ztTpOn').checked=false}}
   ui.render(true);T()?.redraw();
 }
 
@@ -348,7 +350,7 @@ const ui={open:false,timer:null,askResolve:null,
  <div class="zt-metrics" id="ztMetrics"></div>
  <div class="zt-actions"><button type="button" id="ztFlat">Flatten</button><button type="button" id="ztRev">Reverse</button><button type="button" id="ztCxl">Cancel all</button></div>
  <button type="button" id="ztKill" class="zt-kill">${L('KILL SWITCH','STOP TOTAL')}</button>
- <div class="zt-opts"><label class="zt-check"><input type="checkbox" id="ztConfirm" checked> ${L('Confirm orders','Confirmă ordinele')}</label><label class="zt-check"><input type="checkbox" id="ztDom" checked> ${L('Click to trade on DOM','Click pe DOM')}</label><label class="zt-check"><input type="checkbox" id="ztHot"> ${L('Hotkeys','Taste rapide')}</label><button type="button" id="ztHotHelp" class="zt-help-btn" aria-expanded="false" title="${L('Hotkeys','Taste rapide')}">?</button></div>
+ <div class="zt-opts"><label class="zt-check"><input type="checkbox" id="ztConfirm"> ${L('Confirm orders','Confirmă ordinele')}</label><label class="zt-check"><input type="checkbox" id="ztDom" checked> ${L('Click to trade on DOM','Click pe DOM')}</label><label class="zt-check"><input type="checkbox" id="ztHot"> ${L('Hotkeys','Taste rapide')}</label><button type="button" id="ztHotHelp" class="zt-help-btn" aria-expanded="false" title="${L('Hotkeys','Taste rapide')}">?</button></div>
  <div class="zt-help" id="ztHelp" hidden><b>${L('Hotkeys (when not typing in a field)','Taste rapide (când nu scrii într-un câmp)')}</b><span><kbd>B</kbd> / <kbd>S</kbd> ${L('pick Buy / Sell','alege Buy / Sell')}</span><span><kbd>M</kbd> <kbd>L</kbd> <kbd>T</kbd> Market / Limit / Stop</span><span><kbd>+</kbd> / <kbd>−</kbd> ${L('contracts','contracte')}</span><span><kbd>1</kbd>–<kbd>8</kbd> ${L('bracket template','template bracket')}</span><span><kbd>Enter</kbd> ${L('send the ticket','trimite ordinul')}</span><span><kbd>Shift</kbd>+<kbd>F</kbd> Flatten · <kbd>Shift</kbd>+<kbd>C</kbd> Cancel all · <kbd>Shift</kbd>+<kbd>R</kbd> Reverse</span><span><kbd>Esc</kbd> ${L('cancel the confirmation','anulează confirmarea')}</span><small>${L('Orders still ask for confirmation when “Confirm orders” is on.','Ordinele cer în continuare confirmare când „Confirmă ordinele” e activ.')}</small></div>
  <div class="zt-tabs" role="tablist"><button type="button" data-zt-tab="orders">${L('Orders','Ordine')}</button><button type="button" data-zt-tab="fills">${L('Fills','Execuții')}</button><button type="button" data-zt-tab="history">${L('History','Istoric')}</button><button type="button" data-zt-tab="rules">${L('Rules','Reguli')}</button></div>
  <div class="zt-table" id="ztTable"></div>
@@ -370,13 +372,14 @@ const ui={open:false,timer:null,askResolve:null,
     $('ztTpPrice').onchange=exitPrice('tp');$('ztSlPrice').onchange=exitPrice('sl');
     for(const id of ['ztTp','ztSl'])$(id).addEventListener('input',()=>setExit(id==='ztTp'?'tp':'sl',null));
     for(const id of ['ztTp','ztSl','ztQty','ztPrice'])$(id).addEventListener('input',()=>{this.exits();this.submitLabel();this.tpl();T()?.redraw()});
+    $('ztConfirm').checked=mg.confirm;$('ztConfirm').addEventListener('change',()=>{mg.confirm=$('ztConfirm').checked;saveMg()});
     $('ztRiskOn').checked=mg.risk.on;$('ztRisk').value=String(mg.risk.usd);
     $('ztRiskOn').onchange=()=>{mg.risk.on=$('ztRiskOn').checked;if(mg.risk.on&&!exitOn('sl')){$('ztSlOn').checked=true;setExit('sl',null)}saveMg();this.exits();this.submitLabel();T()?.redraw()};
     $('ztRisk').addEventListener('input',()=>{const v=Number($('ztRisk').value);if(v>0){mg.risk.usd=v;saveMg()}this.exits();this.submitLabel();T()?.redraw()});
     for(const id of ['ztTpOn','ztSlOn'])$(id).onchange=()=>{setExit(id==='ztTpOn'?'tp':'sl',null);this.exits();this.tpl();T()?.redraw()};
     $('ztFlat').onclick=async()=>{const r=await acc.flatten(sym());if(!r.ok)this.toast(r.error,true);this.render(true)};
     $('ztCxl').onclick=async()=>{const r=await acc.cancelAll(sym());if(!r.ok)this.toast(r.error,true);this.render(true)};
-    $('ztRev').onclick=async()=>{const p=acc.position(sym());if(!p.qty){this.toast(L('No position to reverse.','Nu ai poziție de inversat.'),true);return}if(!await this.ask(L('Reverse ','Inversează ')+(p.qty>0?'LONG':'SHORT')+' '+Math.abs(p.qty)+' → '+(p.qty>0?'SHORT':'LONG')+' '+Math.abs(p.qty)))return;const r=await acc.place({sym:sym(),side:p.qty>0?'sell':'buy',type:'market',qty:Math.abs(p.qty)*2});if(!r.ok)this.toast(r.error,true);this.render(true)};
+    $('ztRev').onclick=async()=>{const p=acc.position(sym());if(!p.qty){this.toast(L('No position to reverse.','Nu ai poziție de inversat.'),true);return}if($('ztConfirm').checked&&!await this.ask(L('Reverse ','Inversează ')+(p.qty>0?'LONG':'SHORT')+' '+Math.abs(p.qty)+' → '+(p.qty>0?'SHORT':'LONG')+' '+Math.abs(p.qty)))return;const r=await acc.place({sym:sym(),side:p.qty>0?'sell':'buy',type:'market',qty:Math.abs(p.qty)*2});if(!r.ok)this.toast(r.error,true);this.render(true)};
     $('ztKill').onclick=async()=>{if(!await this.ask(L('KILL SWITCH: close positions, cancel orders and lock the account until 18:00 New York.','STOP TOTAL: închide pozițiile, anulează ordinele și blochează contul până la 18:00 New York.')))return;const r=await acc.kill();if(!r.ok)this.toast(r.error,true);this.render(true);T()?.redraw()};
     $('ztSpec').onchange=()=>{if(acc.kind==='paper'&&!sim.setSpec(sym(),$('ztSpec').value))this.toast(L('The contract cannot be changed with an open position.','Contractul nu poate fi schimbat cu poziție deschisă.'),true);this.render(true)};
     $('ztAskYes').onclick=()=>this.answer(true);$('ztAskNo').onclick=()=>this.answer(false);
@@ -425,7 +428,7 @@ const ui={open:false,timer:null,askResolve:null,
   toggle(on){this.open=!!on;try{sessionStorage.setItem('zafa-trade-open',this.open?'1':'')}catch{}const btn=$('ztToggle');btn.setAttribute('aria-pressed',String(this.open));btn.textContent=(this.open?'✓ ':'+ ')+'Trade (Paper / Live)';$('widget-trade').hidden=!this.open;
     const rail=$('widgetrail'),paperOpen=!$('widget-paper').hidden,mobile=!!T()?.mobile();rail.hidden=!(this.open||paperOpen);$('workspace')?.classList.toggle('has-rail',!rail.hidden&&!mobile);if(mobile&&(this.open||!paperOpen))T()?.panel(this.open);
     if(this.open){this.render(true);if(mobile)$('widget-trade').scrollIntoView({block:'nearest'})}window.dispatchEvent(new Event('resize'));T()?.redraw()},
-  selectAccount(v){try{sessionStorage.setItem('zafa-trade-acct',v)}catch{}if(v==='paper')acc=paperAcc;else{const a=allLive().find(x=>'live:'+x.id===v);if(!a){$('ztAccount').value='paper';acc=paperAcc}else{acc=accFor(a);if(acc.broker==='ct'){if(!String(sym()).startsWith('ct:'))this.toast(L('cTrader: pick a CFD from Market (group "CFD · cTrader").','cTrader: alege un CFD din Market (grupul „CFD · cTrader”).'),true)}else if(!String(sym()).startsWith('rt:'))this.toast(L('Live: pick a Rithmic contract from Market (e.g. MNQ).','Live: alege un contract Rithmic din Market (ex. MNQ).'),true)}}$('ztConfirm').checked=true;this.render(true);T()?.redraw()},
+  selectAccount(v){try{sessionStorage.setItem('zafa-trade-acct',v)}catch{}if(v==='paper')acc=paperAcc;else{const a=allLive().find(x=>'live:'+x.id===v);if(!a){$('ztAccount').value='paper';acc=paperAcc}else{acc=accFor(a);if(acc.broker==='ct'){if(!String(sym()).startsWith('ct:'))this.toast(L('cTrader: pick a CFD from Market (group "CFD · cTrader").','cTrader: alege un CFD din Market (grupul „CFD · cTrader”).'),true)}else if(!String(sym()).startsWith('rt:'))this.toast(L('Live: pick a Rithmic contract from Market (e.g. MNQ).','Live: alege un contract Rithmic din Market (ex. MNQ).'),true)}}$('ztConfirm').checked=mg.confirm;this.render(true);T()?.redraw()},
   async login(){const user=$('ztUser').value.trim(),pass=$('ztPass'),system=$('ztSystem').value;const password=pass.value;pass.value='';if(!user||!password){this.toast(L('Enter user and password.','Completează utilizatorul și parola.'),true);return}
     $('ztLoginBtn').disabled=true;$('ztBridge').textContent=L('Connecting to Rithmic…','Conectare la Rithmic…');
     try{const snap=await bridge.req('login',{user,password,system,keep:!!$('ztKeep')?.checked});bridge.adopt(snap);this.fillAccounts();this.toast(L('Connected to ','Conectat la ')+system+' · '+bridge.accounts.length+L(' account(s).',' cont(uri).'));bridge.startFeed();watchSubscribe()}
