@@ -188,7 +188,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       if(!opts.approved&&!TEST_SYSTEMS.test(system)){password=null;throw Error('Production systems ('+system+') need Rithmic approval first. After approval, start the bridge with --approved, the approved --app-name and the --gateway Rithmic gives you.')}
       if(session?.connected||session?.reconnecting){password=null;throw Error('Ești deja conectat.')}
       const s=new Session({schema,url:opts.gateway,appName:opts.appName,appVersion:opts.appVersion});wire(s);
-      try{log('login',system,keep?'(auto-reconnect on; credentials kept in memory only, never logged)':'(credentials not logged)');const snap=await s.login({user,password,system,keep});session=s;broadcast('status',{state:'logged-in',system,autoReconnect:keep});
+      try{log('login',system,keep?'(auto-reconnect on; credentials kept in memory only, never logged)':'(credentials not logged)');trace('bridge','note','UserLogin',{system,auto_reconnect:keep});const snap=await s.login({user,password,system,keep});session=s;broadcast('status',{state:'logged-in',system,autoReconnect:keep});
         return {...snap,guards:snap.accounts.map(a=>guardView(a.id))}}
       catch(e){s.removeAllListeners();const msg=String(e.message);throw Error(password?msg.split(password).join('***'):msg)}
       finally{password=null}
