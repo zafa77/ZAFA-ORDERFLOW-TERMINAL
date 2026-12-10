@@ -114,7 +114,7 @@ export class RithmicSession extends EventEmitter{
       }));
       for(const [kind,p] of results)this.plants[kind]=p;
       const order=results.find(r=>r[0]==='order')?.[2];
-      this.user=user;this.fcm=order?.fcm_id;this.ib=order?.ib_id;
+      this.user=user;this.system=system;this.fcm=order?.fcm_id;this.ib=order?.ib_id;
     }catch(e){for(const p of opened){p.closed=true;try{p.ws.close()}catch{}}this.plants={};throw e}
   }
   async loadAccounts(){
@@ -136,7 +136,7 @@ export class RithmicSession extends EventEmitter{
     }
     this.emit('accounts',this.snapshot());
   }
-  snapshot(){return {user:this.user,accounts:this.accounts,routes:this.routes.map(({exchange,route,status,isDefault})=>({exchange,route,status,isDefault})),orders:[...this.orders.values()],positions:[...this.positions.values()],pnl:[...this.pnl.values()]}}
+  snapshot(){return {user:this.user,system:this.system,accounts:this.accounts,routes:this.routes.map(({exchange,route,status,isDefault})=>({exchange,route,status,isDefault})),orders:[...this.orders.values()],positions:[...this.positions.values()],pnl:[...this.pnl.values()]}}
   lost(kind){if(this.reconnecting)return;if(this.#cred){this.reconnect(kind);return}this.emit('status',{state:'lost',plant:kind});this.logout().catch(()=>{})}
   /** A plant dropped: close the others, log in again with backoff, then restore accounts, order/P&L updates and market data. */
   async reconnect(kind){
