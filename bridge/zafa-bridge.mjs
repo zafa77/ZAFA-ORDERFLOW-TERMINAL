@@ -210,7 +210,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       const s=need(),account=String(m.account),symbol=String(m.symbol),exchange=String(m.exchange);
       const o={symbol,side:m.side,type:m.type,qty:Number(m.qty),price:m.price!=null?Number(m.price):undefined,sl:m.sl!=null?Number(m.sl):undefined,tp:m.tp!=null?Number(m.tp):undefined};
       if(o.type==='market')delete o.price;
-      const g=guard(account),err=g.check(o,{last:last.get(symbol),position:positionOf(account,symbol),working:workingQty(account,symbol,o.side),acct:s.pnl.get(account)});
+      const g=guard(account),err=g.check(o,{last:last.get(symbol),position:positionOf(account,symbol),working:workingQty(account,symbol,o.side),acct:s.pnl.get(account),test:/test/i.test(s.system||'')&&!/^(LucidTrading|Rithmic 01)$/i.test(s.system||'')});
       if(err){log('blocked by guard:',err);throw Error(err)}
       const ref=o.type==='market'?last.get(symbol).p:o.price;
       log('order',o.side,o.qty,symbol,o.type,o.price??'',o.sl?'SL '+o.sl:'',o.tp?'TP '+o.tp:'');

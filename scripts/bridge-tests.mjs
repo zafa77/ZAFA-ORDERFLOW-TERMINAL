@@ -39,7 +39,7 @@ eq(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx()),null,
 ok(/Risc/.test(g.check({symbol:'NQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx())),'NQ risk 50*20=1000 > 200');
 ok(/tick/.test(g.check({symbol:'MNQZ6',side:'buy',type:'limit',qty:1,price:20990.1,sl:20950},ctx())),'price must be on tick');
 ok(/fat-finger/.test(g.check({symbol:'MNQZ6',side:'buy',type:'limit',qty:1,price:20000,sl:19990},ctx())),'fat-finger');
-ok(/proaspăt/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx({last:{p:21000,t:clock-6000}}))),'stale price');
+ok(/proaspăt/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx({last:{p:21000,t:clock-6000}}))),'stale price');ok(/proaspăt/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},ctx({last:null}))),'no price: refused on production');eq(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1,sl:20950},{...ctx({last:null}),acct:null,test:true}),null,'Rithmic Test: no price and no P&L still allowed');ok(/SL/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:1},{...ctx({last:null}),acct:null,test:true})),'Rithmic Test keeps the SL rule');
 ok(/3 contracte/.test(g.check({symbol:'MNQZ6',side:'buy',type:'market',qty:2,sl:20950},ctx({position:1,working:1}))),'max contracts incl. working');
 eq(g.check({symbol:'MNQZ6',side:'sell',type:'market',qty:2},ctx({position:2})),null,'closing order needs no SL');
 ok(/deja atins/.test(g.check({symbol:'MNQZ6',side:'buy',type:'stop',qty:1,price:20990,sl:20950},ctx())),'buy stop below market');

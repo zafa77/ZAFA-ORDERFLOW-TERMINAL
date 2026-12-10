@@ -54,24 +54,26 @@ export class LiveGuard{
     if(!['buy','sell'].includes(o.side))return 'Direcție invalidă.';
     if(!['market','limit','stop'].includes(o.type))return 'Tip de ordin invalid.';
     if(!Number.isInteger(o.qty)||o.qty<1)return 'Cantitatea trebuie să fie un număr întreg de contracte (minim 1).';
-    const last=ctx.last;if(!last||!(last.p>0)||this.now()-last.t>r.staleMs)return 'Prețul live nu e proaspăt; ordinul nu a fost trimis.';
-    const acct=ctx.acct;if(!acct||!Number.isFinite(Number(acct.balance)))return 'Contul nu are încă date P&L de la Rithmic.';
-    if(r.dailyLossLimit>0&&Number(acct.dayPnL)<=-r.dailyLossLimit)return 'Limita de pierdere zilnică a fost atinsă.';
+    // ctx.test: Rithmic Test, no real money. Its feed and P&L are often silent, so orders go out without a fresh price or a balance
+    // (the price and balance checks below are skipped for lack of data); production keeps every check.
+    const fresh=ctx.last&&ctx.last.p>0&&this.now()-ctx.last.t<=r.staleMs,last=fresh?ctx.last:null;if(!last&&!ctx.test)return 'Prețul live nu e proaspăt; ordinul nu a fost trimis.';
+    const hasAcct=ctx.acct&&Number.isFinite(Number(ctx.acct.balance)),acct=ctx.acct;if(!hasAcct&&!ctx.test)return 'Contul nu are încă date P&L de la Rithmic.';
+    if(hasAcct&&r.dailyLossLimit>0&&Number(acct.dayPnL)<=-r.dailyLossLimit)return 'Limita de pierdere zilnică a fost atinsă.';
     const onTick=p=>Math.abs(p/spec.tick-Math.round(p/spec.tick))<1e-6;
     for(const k of ['price','sl','tp'])if(o[k]!=null&&(!(o[k]>0)||!onTick(o[k])))return 'Prețul '+k+' nu este pe un tick valid ('+spec.tick+').';
     if(o.type!=='market'&&!(o.price>0))return 'Prețul ordinului lipsește.';
-    if(o.price>0&&Math.abs(o.price-last.p)/last.p*100>r.maxDeviationPct)return 'Prețul e la peste '+r.maxDeviationPct+'% de ultimul preț (protecție fat-finger).';
-    if(o.type==='stop'&&(o.side==='buy'?o.price<=last.p:o.price>=last.p))return 'Stop-ul este deja atins de preț.';
+    if(last&&o.price>0&&Math.abs(o.price-last.p)/last.p*100>r.maxDeviationPct)return 'Prețul e la peste '+r.maxDeviationPct+'% de ultimul preț (protecție fat-finger).';
+    if(last&&o.type==='stop'&&(o.side==='buy'?o.price<=last.p:o.price>=last.p))return 'Stop-ul este deja atins de preț.';
     const s=o.side==='buy'?1:-1,pos=Number(ctx.position)||0,opening=!pos||Math.sign(pos)===s||o.qty>Math.abs(pos);
-    const ref=o.type==='market'?last.p:o.price;
-    if(o.sl!=null&&(s>0?o.sl>=ref:o.sl<=ref))return 'SL trebuie să fie '+(s>0?'sub':'peste')+' prețul de intrare.';
-    if(o.tp!=null&&(s>0?o.tp<=ref:o.tp>=ref))return 'TP trebuie să fie '+(s>0?'peste':'sub')+' prețul de intrare.';
+    const ref=o.type==='market'?last?.p:o.price;
+    if(ref>0&&o.sl!=null&&(s>0?o.sl>=ref:o.sl<=ref))return 'SL trebuie să fie '+(s>0?'sub':'peste')+' prețul de intrare.';
+    if(ref>0&&o.tp!=null&&(s>0?o.tp<=ref:o.tp>=ref))return 'TP trebuie să fie '+(s>0?'peste':'sub')+' prețul de intrare.';
     if(opening){
       const exposure=Math.abs(pos+s*o.qty)+(Number(ctx.working)||0);
       if(exposure>r.maxContracts)return 'Ar depăși maximul de '+r.maxContracts+' contracte (poziție + ordine în lucru).';
       if(r.requireSL&&o.sl==null)return 'Regula ta cere SL la fiecare intrare.';
-      if(r.maxRiskPerTrade>0&&o.sl!=null){const risk=Math.abs(ref-o.sl)*o.qty*spec.pv;if(risk>r.maxRiskPerTrade)return 'Risc de '+risk.toFixed(2)+' $ peste limita de '+r.maxRiskPerTrade+' $ pe tranzacție.'}
-      const t=this.threshold();if(Number.isFinite(t)&&Number(acct.balance)+(Number(acct.openPnL)||0)<=t)return 'Contul este la pragul de drawdown.';
+      if(r.maxRiskPerTrade>0&&o.sl!=null&&ref>0){const risk=Math.abs(ref-o.sl)*o.qty*spec.pv;if(risk>r.maxRiskPerTrade)return 'Risc de '+risk.toFixed(2)+' $ peste limita de '+r.maxRiskPerTrade+' $ pe tranzacție.'}
+      const t=this.threshold();if(hasAcct&&Number.isFinite(t)&&Number(acct.balance)+(Number(acct.openPnL)||0)<=t)return 'Contul este la pragul de drawdown.';
     }
     return null;
   }
