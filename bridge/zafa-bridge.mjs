@@ -13,6 +13,7 @@ import {loadProtoDir} from './proto.mjs';
 import {checkSchema,listSystems,RithmicSession} from './rithmic.mjs';
 import {FUTURES,LiveGuard,cleanLiveRules,rootOf} from './guard.mjs';
 import {CTraderSession} from './ctrader.mjs';
+import {createIcebergDetector} from './iceberg.mjs';
 import {createVault,defaultPath} from './vault.mjs';
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -92,12 +93,17 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   const persist=()=>{if(!stateFile)return;try{mkdirSync(dirname(stateFile),{recursive:true});const accounts={};for(const [k,g] of guards)accounts[k]=g.s;stored={rules:[...guards.values()][0]?.rules||stored.rules,accounts:{...stored.accounts,...accounts}};writeFileSync(stateFile,JSON.stringify(stored,null,1))}catch(e){log('guard state not saved:',e.message)}};
   const broadcast=(ev,data)=>{for(const c of clients)if(c.open)c.send({ev,data})};
   // session log for Rithmic support / conformance: every request and response, with user and password redacted
-  const MD=new Set(['LastTrade','BestBidOffer','OrderBook']),SECRET=new Set(['password','user']);
+  const MD=new Set(['LastTrade','BestBidOffer','OrderBook','DepthByOrder']),SECRET=new Set(['password','user']);
   const trace=(plant,dir,name,msg)=>{if(!opts.log||(!opts.logMd&&MD.has(name)))return;
     try{const f={};for(const [k,v] of Object.entries(msg||{}))f[k]=SECRET.has(k)?'***':typeof v==='bigint'?v.toString():v;
       appendFileSync(opts.log,JSON.stringify({t:new Date(now()).toISOString(),plant,dir,msg:name,...f})+'\n')}catch(e){log('session log not written:',e.message)}};
 
+  const icebergLog=[];
+  const ice=createIcebergDetector({onDetect:d=>{icebergLog.push(d);if(icebergLog.length>200)icebergLog.shift();broadcast('iceberg',d);log('iceberg',d.side==='sell'?'seller':'buyer',d.symbol,'@',d.price,'executed',d.executed,'shown',d.shown,'('+d.evidence+')')}});
+  const mboStat=new Map();
   function wire(s){
+    s.on('trade',t=>ice.trade(t));s.on('bbo',b=>ice.bbo(b));
+    s.on('mbo',m=>{ice.mbo(m.symbol,m.rows,m.t);const st=mboStat.get(m.symbol)||{rows:0};st.rows+=m.rows.length;st.t=now();mboStat.set(m.symbol,st)});
     s.on('trade',t=>{last.set(t.symbol,{p:t.p,t:now()});broadcast('trade',t)});
     s.on('bbo',b=>{const l=last.get(b.symbol);if(l)l.t=now();else if(b.bid>0&&b.ask>0)last.set(b.symbol,{p:(b.bid+b.ask)/2,t:now()});broadcast('bbo',b)});
     s.on('book',b=>{const l=last.get(b.symbol);if(l)l.t=now();broadcast('book',b)});
@@ -189,7 +195,12 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     },
     async logout(){if(session){const s=session;session=null;await s.logout()}return true},
     async subscribe(m){const s=need(),root=rootOf(m.root);if(!root)throw Error('Contract necunoscut.');const f=FUTURES[root];const c=await s.resolveContract(root,f.exchange,f.months);await s.subscribe(c.symbol,c.exchange);return {...c,root,tick:f.tick,pv:f.pv,name:f.name}},
-    async unsubscribe(m){await need().unsubscribe(String(m.symbol),String(m.exchange));return true},
+    async unsubscribe(m){await need().unsubscribe(String(m.symbol),String(m.exchange));const s=need();await s.unsubscribeMbo?.(String(m.symbol),String(m.exchange));return true},
+    // order-by-order depth for the iceberg detector; refused cleanly when the Rithmic user has no MBO permission
+    async mbo(m){const s=need(),sym=String(m.symbol||''),ex=String(m.exchange||'');if(!sym||!ex)throw Error('symbol and exchange needed');
+      if(m.on===false){await s.unsubscribeMbo(sym,ex);return {on:false}}
+      try{const r=await s.subscribeMbo(sym,ex);log('order-by-order depth on for',sym,'('+r.rows+' resting orders)');return {on:true,rows:r.rows}}
+      catch(e){log('order-by-order depth not available for',sym+':',e.message);return {on:false,error:e.message}}},
     async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.symbol),String(m.exchange),min,from,to)},
     async rules(m){if(isCt(m))throw Error('The cTrader guard is fixed: max '+ctRules.maxLots+' lots per order, '+ctRules.maxDeviationPct+'% fat-finger distance, fresh quote.');const a=String(m.account);const g=guard(a);if(g.s.lock)throw Error('Regulile nu pot fi schimbate cât timp contul e blocat.');g.setRules(cleanLiveRules({...g.rules,...m.rules}));for(const x of guards.values())if(x!==g&&!x.s.lock)x.setRules(g.rules);persist();return guardView(a)},
     async guard(m){return guardView(String(m.account))},
@@ -259,7 +270,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: zafa.v1\r\n\r\n`);
     const conn=new Conn(sock,t=>handle(conn,t));clients.add(conn);conn.onClose=()=>clients.delete(conn);
   });
-  return {server,token,ops,clients,get session(){return session},get ct(){return ct},guard,last,
+  return {server,token,ops,clients,icebergLog,get session(){return session},get ct(){return ct},guard,last,
     listen(){return new Promise(r=>server.listen(opts.port,'127.0.0.1',()=>r(this)))},
     async autoCtLogin(){if(!vault.has())return false;let saved=null;try{saved=await vault.load();await ctConnect({...saved,env:saved.env==='live'?'live':'demo'},' · saved login');return true}
       catch(e){log('Saved cTrader login did not work ('+e.message+'). Log in again from the Trade panel.');return false}finally{saved=null}},

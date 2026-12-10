@@ -66,6 +66,7 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
       case 'trade':watchTick(d.symbol,d.p);if(this.cur?.info&&d.symbol===this.cur.info.symbol)this.cur.h.trade?.(d);break;
       case 'bbo':watchQuote(d);if(this.cur?.info&&d.symbol===this.cur.info.symbol){const q={...this.cur.bbo};for(const k of ['bid','ask','bidSize','askSize','t'])if(d[k]!=null)q[k]=d[k];if(pos(q.bid)&&pos(q.ask)&&q.ask<q.bid){if(d.bid!=null)q.ask=null;else q.bid=null}this.cur.bbo=q;d=q;const key='rt:'+this.cur.info.root,lp=this.cur.last,w=tickOf()*50;if(pos(d.bid)&&pos(d.ask)&&!(pos(lp)&&(Math.abs(d.ask-lp)>w||Math.abs(d.bid-lp)>w)))sim.quote(key,{bid:d.bid,ask:d.ask,last:this.cur.last||(d.bid+d.ask)/2,t:Date.now()});const n=Date.now();if(n-ticket.lastQuote>250){ticket.lastQuote=n;ui.quote()}}break;
       case 'book':if(this.cur?.info&&d.symbol===this.cur.info.symbol)this.applyBook(d);break;
+      case 'iceberg':this.icebergs=this.icebergs||[];this.icebergs.push(d);if(this.icebergs.length>300)this.icebergs.splice(0,this.icebergs.length-300);T()?.redraw?.();break;
       case 'order':this.orders.set(d.basket,d);ui.soon();break;
       case 'fill':journalLive(d);this.fills.unshift(d);this.fills.length=Math.min(this.fills.length,200);{const nm=String(d.symbol).replace(/^(ct|rt):/,''),base=(d.side==='buy'?L('Bought ','Cumpărat '):L('Sold ','Vândut '))+d.qty+' '+nm+' @ '+d.price;if(d.closed)for(const k in ticket.hist)delete ticket.hist[k];ui.toast(d.closed?L('Position closed · ','Poziție închisă · ')+base+' · P&L '+(d.pnl>=0?'+':'−')+Math.abs(d.pnl).toFixed(2)+' $':base,d.closed&&d.pnl<0)}ui.soon();break;
       case 'reject':ui.toast(L('Rejected by broker: ','Respins de broker: ')+d.text,true);break;
@@ -84,7 +85,7 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
   feed(root,h){const prev=this.cur;this.cur={root,h,info:null,last:null};this.book={bids:new Map(),asks:new Map(),snap:false};
     if(prev?.info&&prev.info.root!==root&&!watch.roots.includes(prev.info.root))this.req('unsubscribe',{symbol:prev.info.symbol,exchange:prev.info.exchange}).catch(()=>{});
     if(!this.logged){h.error?.(L('log in from the Trade panel','conectează-te din panoul Trade'));setTimeout(()=>{if(!this.logged&&!ui.open)ui.toggle(true);$('ztUser')?.focus()},0);return}this.startFeed()},
-  async startFeed(){const f=this.cur;if(!f||!this.logged)return;try{const info=await this.req('subscribe',{root:f.root});if(this.cur!==f)return;f.info=info;const trade=f.h.trade;f.h.trade=x=>{f.last=x.p;trade?.(x)};f.h.ready?.(info);ui.render(true)}catch(e){f.h.error?.(e.message)}},
+  async startFeed(){const f=this.cur;if(!f||!this.logged)return;try{const info=await this.req('subscribe',{root:f.root});if(this.cur!==f)return;f.info=info;this.req('mbo',{symbol:info.symbol,exchange:info.exchange}).then(r=>{f.mbo=r;this.mbo=r}).catch(e=>{f.mbo={on:false,error:e.message};this.mbo=f.mbo});const trade=f.h.trade;f.h.trade=x=>{f.last=x.p;trade?.(x)};f.h.ready?.(info);ui.render(true)}catch(e){f.h.error?.(e.message)}},
   bars(info,minutes,from,to){return this.req('bars',{symbol:info.symbol,exchange:info.exchange,minutes,from,to})}
 };
 

@@ -98,6 +98,8 @@ eq(await bridge.ops.systems(),['Rithmic Test']);
 const loginMsg={user:'u',password:'good-pass',system:'Rithmic Test'};const lr=await bridge.ops.login(loginMsg);eq(loginMsg.password,null,'password dropped from request object');eq(lr.guards[0].rules.requireSL,true,'live default requires SL');
 await rejects(bridge.ops.login({user:'u',password:'x',system:'Rithmic Test'}),/deja/,'double login refused');
 const sub=await bridge.ops.subscribe({root:'MNQ'});eq([sub.symbol,sub.tick,sub.pv],['MNQZ6',.25,2]);await new Promise(r=>setTimeout(r,10));
+{const r=await bridge.ops.mbo({symbol:'MNQZ6',exchange:'CME'});eq([r.on,r.rows],[true,1],'order-by-order depth on, snapshot read');await new Promise(r=>setTimeout(r,30));
+ const ice=bridge.icebergLog||[];ok(ice.length>=1,'iceberg found from order-by-order refills');if(ice[0])eq([ice[0].side,ice[0].price,ice[0].evidence],['sell',21000.25,'mbo'],'hidden seller at 21000.25')}
 await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/SL/,'guard blocks entry without SL');
 const before=sent.length;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:9,sl:20990}),/contracte/);eq(sent.length,before,'blocked order never reaches Rithmic');
 await bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990,tp:21020});

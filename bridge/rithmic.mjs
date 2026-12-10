@@ -5,7 +5,7 @@ import {encode,decode,peekTemplate} from './proto.mjs';
 
 export const TEMPLATES={10:'RequestLogin',11:'ResponseLogin',12:'RequestLogout',13:'ResponseLogout',16:'RequestRithmicSystemInfo',17:'ResponseRithmicSystemInfo',
   18:'RequestHeartbeat',19:'ResponseHeartbeat',75:'Reject',76:'UserAccountUpdate',77:'ForcedLogout',
-  100:'RequestMarketDataUpdate',101:'ResponseMarketDataUpdate',113:'RequestFrontMonthContract',114:'ResponseFrontMonthContract',150:'LastTrade',151:'BestBidOffer',156:'OrderBook',
+  100:'RequestMarketDataUpdate',101:'ResponseMarketDataUpdate',113:'RequestFrontMonthContract',114:'ResponseFrontMonthContract',115:'RequestDepthByOrderSnapshot',116:'ResponseDepthByOrderSnapshot',117:'RequestDepthByOrderUpdates',118:'ResponseDepthByOrderUpdates',150:'LastTrade',151:'BestBidOffer',156:'OrderBook',160:'DepthByOrder',
   202:'RequestTimeBarReplay',203:'ResponseTimeBarReplay',
   300:'RequestLoginInfo',301:'ResponseLoginInfo',302:'RequestAccountList',303:'ResponseAccountList',308:'RequestSubscribeForOrderUpdates',309:'ResponseSubscribeForOrderUpdates',
   310:'RequestTradeRoutes',311:'ResponseTradeRoutes',312:'RequestNewOrder',313:'ResponseNewOrder',314:'RequestModifyOrder',315:'ResponseModifyOrder',316:'RequestCancelOrder',317:'ResponseCancelOrder',
@@ -172,6 +172,13 @@ export class RithmicSession extends EventEmitter{
     return {symbol:pick,exchange};
   }
   async subscribe(symbol,exchange){const k=symbol+'.'+exchange;if(this.md.has(k))return;await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'SUBSCRIBE',update_bits:1|2|4});this.md.set(k,{symbol,exchange})}
+  /** Order-by-order depth (MBO): snapshot, then live updates. Needs the market-by-order permission on the Rithmic user. */
+  async subscribeMbo(symbol,exchange){const k=symbol+'.'+exchange;this.mbo=this.mbo||new Set();if(this.mbo.has(k))return {rows:0};
+    const r=await this.plants.ticker.request('RequestDepthByOrderSnapshot',{symbol,exchange});let n=0;const rows=[];
+    for(const x of r.rows||[]){const side=x.depth_side==='BUY'?'buy':x.depth_side==='SELL'?'sell':null,sz=x.depth_size_64||x.depth_size||[];(x.exchange_order_id||[]).forEach((id,i)=>{rows.push({update:'NEW',side,price:x.depth_price,size:Number(sz[i]||0),prio:x.depth_order_priority?.[i]!=null?String(x.depth_order_priority[i]):null,id});n++})}
+    if(rows.length)this.emit('mbo',{symbol,exchange,snapshot:true,rows,t:Date.now()});
+    await this.plants.ticker.request('RequestDepthByOrderUpdates',{symbol,exchange,request:'SUBSCRIBE'});this.mbo.add(k);return {rows:n}}
+  async unsubscribeMbo(symbol,exchange){const k=symbol+'.'+exchange;if(!this.mbo?.has(k))return;this.mbo.delete(k);await this.plants.ticker.request('RequestDepthByOrderUpdates',{symbol,exchange,request:'UNSUBSCRIBE'}).catch(()=>{})}
   async unsubscribe(symbol,exchange){const k=symbol+'.'+exchange;if(!this.md.has(k))return;this.md.delete(k);await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'UNSUBSCRIBE',update_bits:1|2|4}).catch(()=>{})}
   async bars(symbol,exchange,minutes,fromSec,toSec){
     if(!this.plants.history)throw Error('history plant not connected');
@@ -208,6 +215,8 @@ export class RithmicSession extends EventEmitter{
     switch(name){
       case 'LastTrade':if(m.trade_price!=null&&!m.is_snapshot)this.emit('trade',{symbol:m.symbol,exchange:m.exchange,p:m.trade_price,q:Number(m.trade_size_64??m.trade_size??0),side:m.aggressor==='BUY'?'buy':m.aggressor==='SELL'?'sell':null,t:m.ssboe?m.ssboe*1000+Math.floor((m.usecs||0)/1000):Date.now(),vol:m.volume!=null?Number(m.volume):null});break;
       case 'BestBidOffer':this.emit('bbo',{symbol:m.symbol,exchange:m.exchange,bid:m.bid_price,bidSize:m.bid_size_64??m.bid_size,ask:m.ask_price,askSize:m.ask_size_64??m.ask_size,t:m.ssboe?m.ssboe*1000:Date.now()});break;
+      case 'DepthByOrder':{const sz=m.depth_size_64||m.depth_size||[],rows=(m.exchange_order_id||[]).map((id,i)=>({update:m.update_type?.[i]||'CHANGE',side:m.transaction_type?.[i]==='BUY'?'buy':m.transaction_type?.[i]==='SELL'?'sell':null,price:m.depth_price?.[i],size:Number(sz[i]||0),prio:m.depth_order_priority?.[i]!=null?String(m.depth_order_priority[i]):null,id}));
+        if(rows.length)this.emit('mbo',{symbol:m.symbol,exchange:m.exchange,rows,t:m.ssboe?m.ssboe*1000+Math.floor((m.usecs||0)/1000):Date.now()});break}
       case 'OrderBook':this.emit('book',{symbol:m.symbol,exchange:m.exchange,type:m.update_type,bids:(m.bid_price||[]).map((p,i)=>[p,Number((m.bid_size_64||m.bid_size||[])[i]||0)]),asks:(m.ask_price||[]).map((p,i)=>[p,Number((m.ask_size_64||m.ask_size||[])[i]||0)]),t:m.ssboe?m.ssboe*1000:Date.now()});break;
       case 'RithmicOrderNotification':{
         if(!m.basket_id)break;const prev=this.orders.get(m.basket_id)||{};

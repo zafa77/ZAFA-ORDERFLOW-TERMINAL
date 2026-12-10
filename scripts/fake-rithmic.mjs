@@ -4,9 +4,10 @@ import {TEMPLATES,TID} from '../bridge/rithmic.mjs';
 
 const ENUMS={transaction_type:'BUY=1;SELL=2;',aggressor:'BUY=1;SELL=2;',duration:'DAY=1;GTC=2;',price_type:'LIMIT=1;MARKET=2;STOP_LIMIT=3;STOP_MARKET=4;',manual_or_auto:'MANUAL=1;AUTO=2;',
   infra_type:'TICKER_PLANT=1;ORDER_PLANT=2;HISTORY_PLANT=3;PNL_PLANT=4;',request:'SUBSCRIBE=1;UNSUBSCRIBE=2;',bar_type:'SECOND_BAR=1;MINUTE_BAR=2;',direction:'FIRST=1;LAST=2;',time_order:'FORWARDS=1;BACKWARDS=2;',
-  bracket_type:'STOP_ONLY=1;TARGET_ONLY=2;TARGET_AND_STOP=3;',user_type:'USER_TYPE_FCM=1;USER_TYPE_IB=2;USER_TYPE_TRADER=3;',notify_type:'STATUS=1;FILL=5;REJECT=6;',update_type:'SOLO=7;'};
+  bracket_type:'STOP_ONLY=1;TARGET_ONLY=2;TARGET_AND_STOP=3;',user_type:'USER_TYPE_FCM=1;USER_TYPE_IB=2;USER_TYPE_TRADER=3;',notify_type:'STATUS=1;FILL=5;REJECT=6;',update_type:'NEW=1;CHANGE=2;DELETE=3;SOLO=7;',depth_side:'BUY=1;SELL=2;'};
 const F='template_version:string user:string password:string app_name:string app_version:string system_name:string heartbeat_interval:double fcm_id:string ib_id:string user_tag:string account_id:string account_name:string account_currency:string loss_limit:string account_auto_liquidate:string exchange:string trade_route:string status:string is_default:bool subscribe_for_updates:bool symbol:string trading_symbol:string trading_exchange:string need_updates:bool update_bits:uint32 quantity_64:uint64 price:double trigger_price:double basket_id:string target_ticks:int32 stop_ticks:int32 target_quantity_64:uint64 stop_quantity_64:uint64 trade_price:double trade_size_64:uint64 volume:uint64 is_snapshot:bool ssboe:int32 usecs:int32 bid_price:double ask_price:double bid_size_64:uint64 ask_size_64:uint64 total_fill_size_64:uint64 avg_fill_price:double completion_reason:string text:string report_text:string fill_price:double fill_size_64:uint64 fill_id:string net_quantity:int32 avg_open_fill_price:double open_position_pnl:string closed_position_pnl:string day_pnl:string account_balance:string available_buying_power:string order_buy_qty:int32 order_sell_qty:int32 bar_type_period:int32 start_index:int32 finish_index:int32 user_max_count:int32 marker:int32 open_price:double close_price:double high_price:double low_price:double num_trades:uint64 ask_volume:uint64 bid_volume:uint64 original_basket_id:string'.split(' ').map(x=>x.split(':'));
 const REPEATED=new Set(['system_name']);
+const MBO_REP=new Set(['update_type','transaction_type']);
 function synth(){
   let txt='';
   for(const name of Object.values(TEMPLATES)){
@@ -14,7 +15,9 @@ function synth(){
     for(const [k,v] of Object.entries(ENUMS))body+=`enum T_${k} { ${v.split(';').filter(Boolean).map(x=>x.replace('=',' = ')).join('; ')}; }\n`;
     body+='required int32 template_id = 154467;\nrepeated string user_msg = 2;\nrepeated string rp_code = 3;\nrepeated string rq_handler_rp_code = 4;\nrepeated string system_name_list = 5;\n';
     for(const [k,t] of F){i++;const type=ENUMS[k]?'T_'+k:t;body+=`${REPEATED.has(k)||(name==='OrderBook'&&/^(bid|ask)_(price|size_64)$/.test(k))?'repeated':'optional'} ${type} ${k} = ${100+i};\n`}
-    for(const [k] of Object.entries(ENUMS))body+=`optional T_${k} ${k} = ${300+Object.keys(ENUMS).indexOf(k)};\n`;
+    const mboMsg=name==='DepthByOrder'||name==='ResponseDepthByOrderSnapshot',rep=name==='DepthByOrder';
+    for(const [k] of Object.entries(ENUMS))body+=`${rep&&MBO_REP.has(k)?'repeated':'optional'} T_${k} ${k} = ${300+Object.keys(ENUMS).indexOf(k)};\n`;
+    if(mboMsg)body+=`${rep?'repeated':'optional'} double depth_price = 401;\nrepeated uint64 depth_size_64 = 402;\nrepeated uint64 depth_order_priority = 403;\nrepeated string exchange_order_id = 404;\n`;
     txt+=`message ${name} {\n${body}}\n`;
   }
   // system list uses repeated system_name
@@ -39,6 +42,10 @@ export class FakeWS{
       case 'RequestTradeRoutes':this.reply(R,{...u,rq_handler_rp_code:['0'],fcm_id:'FCM',ib_id:'IB',exchange:'CME',trade_route:'simulator',status:'UP',is_default:true});done();break;
       case 'RequestPnLPositionSnapshot':done();this.reply('AccountPnLPositionUpdate',{account_id:'ACC1',account_balance:'50000',open_position_pnl:'0',day_pnl:'0'});break;
       case 'RequestFrontMonthContract':if(control.noFront){this.reply(R,{...u,rp_code:['7','no data']});break}done({symbol:m.symbol,trading_symbol:m.symbol+'Z6',trading_exchange:m.exchange});break;
+      case 'RequestDepthByOrderSnapshot':if(control.noMbo){this.reply(R,{...u,rp_code:['13','permission denied']});break}
+        this.reply(R,{...u,rq_handler_rp_code:['0'],symbol:m.symbol,exchange:m.exchange,depth_side:'SELL',depth_price:21000.25,depth_size_64:[5],depth_order_priority:[1],exchange_order_id:['ICE1']});done();break;
+      case 'RequestDepthByOrderUpdates':done();if(m.request==='SUBSCRIBE'){let prio=1;const row=(size,newPrio)=>this.reply('DepthByOrder',{symbol:m.symbol,exchange:m.exchange,update_type:['CHANGE'],transaction_type:['SELL'],depth_price:[21000.25],depth_size_64:[size],depth_order_priority:[newPrio?++prio:prio],exchange_order_id:['ICE1']});
+          row(2,false);row(5,true);row(1,false);row(5,true)}break;
       case 'RequestMarketDataUpdate':done();if(m.request==='SUBSCRIBE'){this.reply('LastTrade',{symbol:m.symbol,exchange:m.exchange,trade_price:21000,trade_size_64:2,aggressor:'BUY',ssboe:Math.floor(Date.now()/1000)});this.reply('BestBidOffer',{symbol:m.symbol,exchange:m.exchange,bid_price:20999.75,ask_price:21000,bid_size_64:5,ask_size_64:7})}break;
       case 'RequestTimeBarReplay':{const span=m.finish_index-m.start_index,step=(m.bar_type==='DAILY_BAR'?1440:m.bar_type_period||1)*60;if(span<120){this.reply(R,{...u,rq_handler_rp_code:['0'],marker:1765000000,open_price:1,high_price:2,low_price:.5,close_price:1.5,volume:10});done();break}
         let c=control.last;const rows=[];for(let t=Math.floor(m.finish_index/step)*step-step;t>=m.start_index&&rows.length<300;t-=step){const o=c+Math.round((Math.random()-.5)*16)*.25,h=Math.max(o,c)+Math.round(Math.random()*8)*.25,l=Math.min(o,c)-Math.round(Math.random()*8)*.25;rows.push({marker:t,open_price:o,high_price:h,low_price:l,close_price:c,volume:100+Math.floor(Math.random()*900)});c=o}

@@ -95,3 +95,12 @@ The same bridge also connects to cTrader through the official **cTrader Open API
 - Volumes are in lots with the broker's minimum and step. A position's SL/TP show on the chart as orders: drag to amend, ✕ to remove.
 - CFDs have no public trade prints: the chart is built from bid ticks (volume = tick count), and history comes from cTrader trendbars (1m, 5m, 15m, 30m, 1h, 4h, 1D).
 - Tests: `node scripts/bridge-tests.mjs` runs the cTrader flow against a fake Open API server (`scripts/fake-ctrader.mjs`), with no network and no credentials.
+
+## Iceberg detector and order-by-order depth
+
+After you pick a futures market, the page asks the bridge for order-by-order depth (Rithmic "depth by order").
+If the Rithmic user has that permission, the bridge watches each resting order: the same exchange order id coming
+back to full size with a new queue priority is how CME shows a native iceberg refill (marked ● on the chart).
+Without that permission the bridge still looks at the best bid/ask and the trades: more traded at one price than
+was shown, while the level held and refilled. Both are heuristics. Detections go to the page (Indicators →
+Iceberg Detector) and to the bridge window. Nothing is stored.

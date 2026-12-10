@@ -23,5 +23,6 @@ const advanced=spawnSync(process.execPath,[resolve(root,'scripts/advanced-flow-t
 const bridgeTests=spawnSync(process.execPath,[resolve(root,'scripts/bridge-tests.mjs')],{cwd:root,encoding:'utf8'});if(bridgeTests.status!==0)fail('Bridge tests failed: '+bridgeTests.stderr);console.log(bridgeTests.stdout.trim());
 const exec=spawnSync(process.execPath,[resolve(root,'scripts/exec-tests.mjs')],{cwd:root,encoding:'utf8'});if(exec.status!==0)fail('Execution core tests failed: '+exec.stderr);console.log(exec.stdout.trim());
 const prop=spawnSync(process.execPath,[resolve(root,'scripts/prop-tests.mjs')],{cwd:root,encoding:'utf8'});if(prop.status!==0)fail('Prop rules tests failed: '+prop.stderr);console.log(prop.stdout.trim());
+const iceT=spawnSync(process.execPath,[resolve(root,'scripts/iceberg-tests.mjs')],{cwd:root,encoding:'utf8'});if(iceT.status!==0)fail('Iceberg tests failed: '+iceT.stderr);console.log(iceT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
 console.log('ZAFA: verified '+assets.length+' public assets. Deployment output: dist/. No server code, secrets or SQL copied.');
