@@ -157,7 +157,7 @@ export class RithmicSession extends EventEmitter{
   async frontMonth(root,exchange){const r=await this.plants.ticker.request('RequestFrontMonthContract',{symbol:root,exchange,need_updates:false});return {symbol:r.last.trading_symbol||r.last.symbol,exchange:r.last.trading_exchange||exchange}}
   /** Front month from Rithmic; when the system has no front-month data (e.g. Rithmic Test answers "7 no data"),
    *  try the next listed contracts by calendar and keep the one that trades most in a short probe. */
-  async resolveContract(root,exchange,months,{probeMs=3000,now=new Date()}={}){
+  async resolveContract(root,exchange,months,{probeMs=6000,now=new Date()}={}){
     try{return await this.frontMonth(root,exchange)}catch(e){if(!/no data/i.test(e.message)||!months)throw e}
     // equity index futures (HMUZ): CME rolls 8 days before the 3rd-Friday expiry, the same contract charts call NQ1!/ES1!
     if(months==='HMUZ')return {symbol:indexFront(root,now),exchange};
@@ -168,7 +168,10 @@ export class RithmicSession extends EventEmitter{
     finally{this.off('trade',tr);this.off('bbo',bb);for(const s of cands)if(!this.md.has(s+'.'+exchange))await this.plants.ticker.request('RequestMarketDataUpdate',{symbol:s,exchange,request:'UNSUBSCRIBE',update_bits:1|2}).catch(()=>{})}
     // nearest listed contract with data is the front month; move to the next one only when it clearly trades more (roll week)
     const [c0,c1]=cands,v0=seen.get(c0),v1=seen.get(c1);let pick=v0!=null?c0:v1!=null?c1:null;if(v0!=null&&v1!=null&&v1>=10&&v1>2*v0)pick=c1;
-    if(!pick)throw Error('Rithmic sends no data for '+root+' ('+cands.join(', ')+')');
+    // a quiet market (or the test system) may send nothing during the probe: pick by the calendar, skipping the contract of the
+    // current month, which is in delivery or already expired (GC in December -> GCG7, CL in December -> CLF7)
+    if(!pick)pick=c0&&'FGHJKMNQUVXZ'.indexOf(c0[c0.length-2])===now.getUTCMonth()&&c1?c1:c0;
+    if(!pick)throw Error('Rithmic sends no data for '+root);
     return {symbol:pick,exchange};
   }
   async subscribe(symbol,exchange){const k=symbol+'.'+exchange;if(this.md.has(k))return;await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'SUBSCRIBE',update_bits:1|2|4});this.md.set(k,{symbol,exchange})}
