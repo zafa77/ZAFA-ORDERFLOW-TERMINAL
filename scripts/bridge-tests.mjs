@@ -140,7 +140,7 @@ eq(parseArgs(['--kit','x','--approved','--log','a.jsonl']).approved,true);eq(par
 // ---------- local server ----------
 eq(parseArgs(['--kit','x']).port,8770);assert.throws(()=>parseArgs(['--gateway','http://evil']),/wss/);n++;
 const html=transformHtml('<html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; connect-src \'self\' https://api.x"></head>',{port:8770,token:'abc'});
-ok(html.includes('connect-src ws://127.0.0.1:8770 \'self\''),'CSP allows only the local bridge in addition');ok(html.includes('name="zafa-bridge" content="abc"'),'token meta injected');
+ok(html.includes('connect-src ws://127.0.0.1:8770 http://127.0.0.1:8770 \'self\''),'CSP allows only the local bridge in addition');ok(html.includes('name="zafa-bridge" content="abc"'),'token meta injected');
 eq(resolveStatic('/bridge/zafa-bridge.mjs'),null,'bridge source not served');eq(resolveStatic('/../package.json'),null,'no traversal');eq(resolveStatic('/%2e%2e/x.html'),null,'no encoded traversal');eq(resolveStatic('/.git/config'),null,'no dotfiles');ok(resolveStatic('/terminal.html'),'terminal served');
 await bridge.listen();
 const get=(path,host='127.0.0.1:18770')=>new Promise(r=>http.get({host:'127.0.0.1',port:18770,path,headers:{host}},res=>{let b='';res.on('data',d=>b+=d);res.on('end',()=>r({s:res.statusCode,b,h:res.headers}))}));

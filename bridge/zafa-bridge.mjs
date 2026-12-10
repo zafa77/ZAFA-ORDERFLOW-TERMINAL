@@ -37,7 +37,7 @@ const DENY=/^(bridge|scripts|supabase|node_modules|dist|qa-results)(\/|$)|(^|\/)
 
 export function transformHtml(html,{port,token}){
   const origin=`ws://127.0.0.1:${port}`;
-  let out=html.replace(/(<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*?connect-src\s)/i,`$1${origin} `);
+  let out=html.replace(/(<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*?connect-src\s)/i,`$1${origin} http://127.0.0.1:${port} `);
   if(out===html&&/Content-Security-Policy/i.test(html))out=html.replace(/(<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*?)(")/i,`$1; connect-src 'self' ${origin}$2`);
   return out.replace(/<head>/i,`<head><meta name="zafa-bridge" content="${token}" data-port="${port}">`);
 }
