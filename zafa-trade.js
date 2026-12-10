@@ -225,7 +225,9 @@ async function send(o,why){
     // next trade starts from the same distances, measured afresh from its own entry
     const t=tickOf();if(pos(entry))for(const k of ['sl','tp'])if(pos(full[k]))$(k==='tp'?'ztTp':'ztSl').value=String(Math.max(1,Math.round(Math.abs(full[k]-entry)/t)));setExit('sl',null);setExit('tp',null);
     // the SL/TP now live on the position (drag them there); once it closes the chart shows the idle +SL/+TP chips again, next to the price
-    if(opening){$('ztSlOn').checked=false;$('ztTpOn').checked=false}}
+    if(opening){$('ztSlOn').checked=false;$('ztTpOn').checked=false}
+    // a sent limit/stop is now a real order on the chart: drop the ticket's preview so the two never sit on top of each other
+    if(fromTicket&&full.type!=='market')$('ztPrice').value=''}
   ui.render(true);T()?.redraw();
 }
 
@@ -262,7 +264,7 @@ function previewRows(s,g){
 function pill(ctx,g,r,y){
   // [ qty | text ] [ ✕ ]  — like TradingView's chart-trading labels
   ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'||r.kind==='pos'||r.x?20:0;
-  const x1=g.right-EDGE,x0=Math.max(4,x1-(pw+tw+xw+(xw?3:0))),h=18,top=Math.round(y)-9;
+  const x1=r.right||g.right-EDGE,x0=Math.max(4,x1-(pw+tw+xw+(xw?3:0))),h=18,top=Math.round(y)-9;
   ctx.globalAlpha=r.off?.55:r.ghost?.85:1;ctx.fillStyle=r.color;ctx.fillRect(x0,top,pw,h);ctx.fillStyle='#0b1522';ctx.fillRect(x0+pw,top,tw,h);ctx.strokeStyle=r.color;ctx.lineWidth=1;ctx.strokeRect(x0+.5,top+.5,pw+tw-1,h-1);
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 11px system-ui,Arial,sans-serif';ctx.fillText(r.pill,x0+pw/2,y);ctx.font='600 11px system-ui,Arial,sans-serif';ctx.fillStyle=r.color==='#ff5267'?'#ff9aa8':r.color;ctx.textAlign='left';ctx.fillText(r.text,x0+pw+7,y);
   const hit={id:r.id,kind:r.kind,y,x0,x1:x0+pw+tw,price:r.price,color:r.color,off:!!r.off};
@@ -277,8 +279,10 @@ function draw(ctx,g){
     for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;const closing=p.qty&&pos(p.avg)&&(o.side==='buy')===(p.qty<0),pvv=acc.pv(s),q2=Math.min(o.qty,Math.abs(p.qty)),res=closing&&pos(pvv)?(price-p.avg)*Math.sign(p.qty)*q2*pvv:null,tk=closing?Math.round(Math.abs(price-p.avg)/tickOf()):0;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:'')+(res!==null?' · '+(res>=0?'+':'−')+Math.abs(res).toFixed(2)+' $ · '+tk+' ticks':''),moving})}
     rows.push(...previewRows(s,g));
     ticket.ask=null;if(s.startsWith('ct:')){const q=quoteNow();if(q.ok&&pos(q.ask)&&q.ask>q.bid){const y=g.Y(q.ask);if(y>=g.top&&y<=g.bottom){ticket.ask={y,price:q.ask};ctx.strokeStyle='#ff8a9a';ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.setLineDash([1,3]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}}}
-    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ctx.strokeStyle=r.color;ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;ticket.hits.push(pill(ctx,g,r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
-      ticket.hits.push(pill(ctx,g,r,y))}
+    // labels at (nearly) the same price go side by side, leftwards, instead of covering each other
+    const placed=[],put=(r,y)=>{let right=g.right-EDGE;for(const q of placed)if(Math.abs(q.y-y)<18&&right>q.x0-6)right=q.x0-6;r.right=right;const h=pill(ctx,g,r,y);placed.push({y,x0:h.x0});return h};
+    for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ctx.strokeStyle=r.color;ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;ticket.hits.push(put(r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      ticket.hits.push(put(r,y))}
     ctx.restore();
   }else{
     ctx.save();ctx.font='700 10px system-ui,Arial,sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
