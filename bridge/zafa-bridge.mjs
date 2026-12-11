@@ -93,7 +93,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   const persist=()=>{if(!stateFile)return;try{mkdirSync(dirname(stateFile),{recursive:true});const accounts={};for(const [k,g] of guards)accounts[k]=g.s;stored={rules:[...guards.values()][0]?.rules||stored.rules,accounts:{...stored.accounts,...accounts}};writeFileSync(stateFile,JSON.stringify(stored,null,1))}catch(e){log('guard state not saved:',e.message)}};
   const broadcast=(ev,data)=>{for(const c of clients)if(c.open)c.send({ev,data})};
   // session log for Rithmic support / conformance: every request and response, with user and password redacted
-  const MD=new Set(['LastTrade','BestBidOffer','OrderBook','DepthByOrder']),SECRET=new Set(['password','user']);
+  const MD=new Set(['LastTrade','BestBidOffer','OrderBook','DepthByOrder']),SECRET=new Set(['password','user','user_id','first_name','last_name','email_address','phone_number','address_street_1','address_street_2','city','state','postal_code','country_code']);
   const trace=(plant,dir,name,msg)=>{if(!opts.log||(!opts.logMd&&MD.has(name)))return;
     try{const f={};for(const [k,v] of Object.entries(msg||{}))f[k]=SECRET.has(k)?'***':typeof v==='bigint'?v.toString():v;
       appendFileSync(opts.log,JSON.stringify({t:new Date(now()).toISOString(),plant,dir,msg:name,...f})+'\n')}catch(e){log('session log not written:',e.message)}};
