@@ -101,6 +101,12 @@ await rejects(bridge.ops.login({user:'u',password:'x',system:'Rithmic Test'}),/d
 const sub=await bridge.ops.subscribe({root:'MNQ'});eq([sub.symbol,sub.tick,sub.pv],['MNQZ6',.25,2]);await new Promise(r=>setTimeout(r,10));
 {const r=await bridge.ops.mbo({symbol:'MNQZ6',exchange:'CME'});eq([r.on,r.rows],[true,1],'order-by-order depth on, snapshot read');await new Promise(r=>setTimeout(r,30));
  const ice=bridge.icebergLog||[];ok(ice.length>=1,'iceberg found from order-by-order refills');if(ice[0])eq([ice[0].side,ice[0].price,ice[0].evidence],['sell',21000.25,'mbo'],'hidden seller at 21000.25')}
+// two pages watching the same market: the feed stops only when the last one lets go (also when a page closes)
+{const A={},B={},md=()=>bridge.session.md.has('MNQZ6.CME');await bridge.ops.subscribe({root:'MNQ'},A);await bridge.ops.subscribe({root:'MNQ'},B);
+ await bridge.ops.unsubscribe({symbol:'MNQZ6',exchange:'CME'},A);eq(md(),true,'feed kept while another page needs it');
+ await bridge.ops.unsubscribe({symbol:'MNQZ6',exchange:'CME'});eq(md(),true,'the first page still holds it');
+ bridge.releaseAll(B);await new Promise(r=>setTimeout(r,10));eq(md(),false,'feed stopped when the last page closed');
+ await bridge.ops.subscribe({root:'MNQ'});eq(md(),true,'subscribed again for the rest of the tests')}
 await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/SL/,'guard blocks entry without SL');
 const before=sent.length;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:9,sl:20990}),/contracte/);eq(sent.length,before,'blocked order never reaches Rithmic');
 await bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990,tp:21020});
@@ -145,7 +151,7 @@ ok(html.includes('connect-src ws://127.0.0.1:8770 http://127.0.0.1:8770 \'self\'
 eq(resolveStatic('/bridge/zafa-bridge.mjs'),null,'bridge source not served');eq(resolveStatic('/../package.json'),null,'no traversal');eq(resolveStatic('/%2e%2e/x.html'),null,'no encoded traversal');eq(resolveStatic('/.git/config'),null,'no dotfiles');ok(resolveStatic('/terminal.html'),'terminal served');
 await bridge.listen();
 const get=(path,host='127.0.0.1:18770')=>new Promise(r=>http.get({host:'127.0.0.1',port:18770,path,headers:{host}},res=>{let b='';res.on('data',d=>b+=d);res.on('end',()=>r({s:res.statusCode,b,h:res.headers}))}));
-let res=await get('/terminal.html');eq(res.s,200);ok(res.b.includes('content="t0ken"'),'served page carries token');eq(res.h['x-frame-options'],'DENY');
+let res=await get('/terminal.html');eq(res.s,200);ok(res.b.includes('content="t0ken"'),'served page carries token');eq(res.h['x-frame-options'],'SAMEORIGIN');eq(res.h['content-security-policy'],"frame-ancestors 'self'",'only ZAFA pages may frame ZAFA pages');
 eq((await get('/terminal.html','evil.example:18770')).s,421,'DNS-rebinding host refused');
 const up=(headers)=>new Promise(r=>{const q=http.request({host:'127.0.0.1',port:18770,path:'/bridge',headers:{Connection:'Upgrade',Upgrade:'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ==',host:'127.0.0.1:18770',...headers}});q.on('upgrade',(rs,sock)=>{sock.destroy();r(101)});q.on('response',rs=>r(rs.statusCode));q.on('error',()=>r(0));q.end()});
 eq(await up({Origin:'https://evil.example','Sec-WebSocket-Protocol':'zafa.v1, tok.t0ken'}),403,'foreign origin refused');

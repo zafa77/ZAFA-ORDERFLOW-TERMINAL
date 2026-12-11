@@ -81,6 +81,12 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   const token=opts.token||randomBytes(24).toString('hex');
   const hosts=new Set([`127.0.0.1:${opts.port}`,`localhost:${opts.port}`]),origins=new Set([`http://127.0.0.1:${opts.port}`,`http://localhost:${opts.port}`]);
   const clients=new Set();const last=new Map();let session=null,ct=null;
+  // several pages (for example the charts of the multi-chart view) can watch one market: stop a feed only when no page still needs it
+  const holds={md:new Map(),mbo:new Map(),ct:new Map()};
+  const hold=(kind,key,who)=>{let h=holds[kind].get(key);if(!h)holds[kind].set(key,h=new Set());h.add(who??'local')};
+  const release=(kind,key,who)=>{const h=holds[kind].get(key);if(!h)return true;h.delete(who??'local');if(h.size)return false;holds[kind].delete(key);return true};
+  function releaseAll(who){for(const [kind,map] of Object.entries(holds))for(const key of [...map.keys()]){if(!map.get(key).has(who)||!release(kind,key,who))continue;const [sym,ex]=key.split('|');
+    if(kind==='md'&&session)session.unsubscribe(sym,ex).catch(()=>{});else if(kind==='mbo'&&session)session.unsubscribeMbo?.(sym,ex)?.catch?.(()=>{});else if(kind==='ct'&&ct)ct.unsubscribe(sym).catch(()=>{})}}
   // cTrader: small local guard for CFDs (no prop-firm rules): max lots per order, fat-finger distance, fresh quote, kill switch until restart
   const ctRules={maxLots:5,maxDeviationPct:2,staleMs:30000};const ctKilled=new Set();
   // exact SL/TP: Rithmic brackets are tick offsets from the fill, so once the bracket legs are working they are moved to the exact prices the trader chose
@@ -148,8 +154,8 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     async ctForget(){vault.forget();log('cTrader saved login removed');return true},
     async ctLogout(){if(ct){const s=ct;ct=null;await s.logout()}return true},
     async ctSearch(m){return needCt().search(m.q)},
-    async ctSubscribe(m){return await needCt().subscribe(String(m.name))},
-    async ctUnsubscribe(m){await needCt().unsubscribe(String(m.name));return true},
+    async ctSubscribe(m,who){const r=await needCt().subscribe(String(m.name));hold('ct',String(m.name),who);return r},
+    async ctUnsubscribe(m,who){if(release('ct',String(m.name),who))await needCt().unsubscribe(String(m.name));return true},
     async ctDeals(m){return await needCt().deals(String(m.account),Number(m.days)||7)},
     async ctBars(m){const s=needCt(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.name),min,from,to)},
     async ctOrder(m){const s=needCt(),{name,lots}=ctCheck(s,m),o={account:String(m.account),symbol:name,side:m.side==='sell'?'sell':'buy',type:String(m.type),lots,price:m.price!=null?Number(m.price):undefined,sl:m.sl!=null?Number(m.sl):undefined,tp:m.tp!=null?Number(m.tp):undefined};
@@ -194,11 +200,11 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       finally{password=null}
     },
     async logout(){if(session){const s=session;session=null;await s.logout()}return true},
-    async subscribe(m){const s=need(),root=rootOf(m.root);if(!root)throw Error('Contract necunoscut.');const f=FUTURES[root];const c=await s.resolveContract(root,f.exchange,f.months);await s.subscribe(c.symbol,c.exchange);return {...c,root,tick:f.tick,pv:f.pv,name:f.name}},
-    async unsubscribe(m){await need().unsubscribe(String(m.symbol),String(m.exchange));const s=need();await s.unsubscribeMbo?.(String(m.symbol),String(m.exchange));return true},
+    async subscribe(m,who){const s=need(),root=rootOf(m.root);if(!root)throw Error('Contract necunoscut.');const f=FUTURES[root];const c=await s.resolveContract(root,f.exchange,f.months);await s.subscribe(c.symbol,c.exchange);hold('md',c.symbol+'|'+c.exchange,who);return {...c,root,tick:f.tick,pv:f.pv,name:f.name}},
+    async unsubscribe(m,who){const s=need(),sym=String(m.symbol),ex=String(m.exchange),key=sym+'|'+ex;if(release('md',key,who))await s.unsubscribe(sym,ex);if(holds.mbo.get(key)?.has(who??'local')&&release('mbo',key,who))await s.unsubscribeMbo?.(sym,ex);return true},
     // order-by-order depth for the iceberg detector; refused cleanly when the Rithmic user has no MBO permission
-    async mbo(m){const s=need(),sym=String(m.symbol||''),ex=String(m.exchange||'');if(!sym||!ex)throw Error('symbol and exchange needed');
-      if(m.on===false){await s.unsubscribeMbo(sym,ex);return {on:false}}
+    async mbo(m,who){const s=need(),sym=String(m.symbol||''),ex=String(m.exchange||'');if(!sym||!ex)throw Error('symbol and exchange needed');
+      if(m.on===false){if(release('mbo',sym+'|'+ex,who))await s.unsubscribeMbo(sym,ex);return {on:false}}hold('mbo',sym+'|'+ex,who);
       try{const r=await s.subscribeMbo(sym,ex);log('order-by-order depth on for',sym,'('+r.rows+' resting orders)');return {on:true,rows:r.rows}}
       catch(e){log('order-by-order depth not available for',sym+':',e.message);return {on:false,error:e.message}}},
     async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.symbol),String(m.exchange),min,from,to)},
@@ -248,12 +254,12 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   async function handle(conn,text){
     let m;try{m=JSON.parse(text)}catch{return}
     if(!m||typeof m!=='object'||typeof m.op!=='string'||!Object.hasOwn(ops,m.op)){conn.send({id:m?.id,ok:false,error:'unknown op'});return}
-    try{const result=await ops[m.op](m);conn.send({id:m.id,ok:true,result})}
+    try{const result=await ops[m.op](m,conn);conn.send({id:m.id,ok:true,result})}
     catch(e){conn.send({id:m.id,ok:false,error:String(e?.message||e).slice(0,300)})}
   }
 
   const server=http.createServer((req,res)=>{
-    const sec={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin'};
+    const sec={'X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"frame-ancestors 'self'",'Referrer-Policy':'no-referrer','Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin'};
     if(!hosts.has(req.headers.host||'')){res.writeHead(421,sec);res.end('wrong host');return}
     if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,sec);res.end();return}
     const file=resolveStatic(req.url||'/');
@@ -270,9 +276,9 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     const key=req.headers['sec-websocket-key'];if(!key)return deny(400);
     const accept=createHash('sha1').update(key+GUID).digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: zafa.v1\r\n\r\n`);
-    const conn=new Conn(sock,t=>handle(conn,t));clients.add(conn);conn.onClose=()=>clients.delete(conn);
+    const conn=new Conn(sock,t=>handle(conn,t));clients.add(conn);conn.onClose=()=>{clients.delete(conn);releaseAll(conn)};
   });
-  return {server,token,ops,clients,icebergLog,get session(){return session},get ct(){return ct},guard,last,
+  return {server,token,ops,clients,holds,releaseAll,icebergLog,get session(){return session},get ct(){return ct},guard,last,
     listen(){return new Promise(r=>server.listen(opts.port,'127.0.0.1',()=>r(this)))},
     async autoCtLogin(){if(!vault.has())return false;let saved=null;try{saved=await vault.load();await ctConnect({...saved,env:saved.env==='live'?'live':'demo'},' · saved login');return true}
       catch(e){log('Saved cTrader login did not work ('+e.message+'). Log in again from the Trade panel.');return false}finally{saved=null}},

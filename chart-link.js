@@ -19,19 +19,20 @@ const send=(kind,p)=>{if(!channel||!linked)return;const m=market();if(kind==='po
 function clearLocal(){local=null;if(lastMarket)send('clear');refresh()}
 function reset(){clearLocal();remote=null;layer.hidden=true}
 function refresh(broadcast=false){const g=project(),m=market();if(!g||!active()){layer.hidden=true;return}
-let x,y,p,other=false;
+let x,y,p,other=false,timeOnly=false;
 if(local){x=within(local.x,0,g.right);y=local.y;if(y<g.top||y>g.bottom){layer.hidden=true;return}p=g.at(x,y);if(!validPoint(p)){layer.hidden=true;return}if(broadcast&&linked&&m&&Date.now()-lastSent>=35){lastSent=Date.now();send('point',p)}}
-else if(linked&&m&&remote?.market===m&&validPoint(remote)){p=remote;other=true;const xy=g.xy(p);x=xy.x;y=xy.y;if(x<0||x>g.right||y<g.top||y>g.bottom){layer.hidden=true;return}}
+// another market (for example ES next to NQ in the multi-chart view): only the time is shared, as a vertical line
+else if(linked&&m&&remote&&validPoint(remote)){p=remote;other=true;timeOnly=remote.market!==m;const xy=g.xy(p);x=xy.x;y=timeOnly?(g.top+g.bottom)/2:xy.y;if(x<0||x>g.right||y<g.top||y>g.bottom){layer.hidden=true;return}}
 else{layer.hidden=true;return}
 if(!Number.isFinite(x)||!Number.isFinite(y)){layer.hidden=true;return}
-layer.hidden=false;layer.classList.toggle('zc-remote',other);vx.style.transform='translateX('+x+'px)';vx.style.top=g.top+'px';vx.style.height=(g.bottom-g.top)+'px';hy.style.transform='translateY('+y+'px)';hy.style.width=g.right+'px';
+layer.hidden=false;layer.classList.toggle('zc-remote',other);hy.style.display=pl.style.display=timeOnly?'none':'';vx.style.transform='translateX('+x+'px)';vx.style.top=g.top+'px';vx.style.height=(g.bottom-g.top)+'px';hy.style.transform='translateY('+y+'px)';hy.style.width=g.right+'px';
 pl.style.top=y+'px';pl.style.left=g.right+'px';pl.textContent=priceText(p.price,g.perPixel);
 tl.style.top=(g.bottom+2)+'px';tl.style.left=within(x,56,Math.max(56,g.right-56))+'px';tl.textContent=stamp.format(p.time)+' RO';
 }
 function schedule(){if(frame!==null)return;frame=requestAnimationFrame(()=>{frame=null;refresh(true)})}
 plot.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||e.buttons||!active()){clearLocal();return}const b=canvas.getBoundingClientRect();local={x:e.clientX-b.left,y:e.clientY-b.top};schedule()});
 plot.addEventListener('pointerleave',clearLocal);plot.addEventListener('pointerdown',clearLocal);window.addEventListener('blur',clearLocal);window.addEventListener('pagehide',reset);
-if(channel)channel.onmessage=e=>{const d=e.data;if(!d||d.sender===sender||!linked||!active())return;if(d.kind==='clear'){if(remote?.sender===d.sender){remote=null;refresh()}return}if(d.kind==='point'&&d.market&&d.market===market()&&validPoint(d)){remote=d;refresh()}};
+if(channel)channel.onmessage=e=>{const d=e.data;if(!d||d.sender===sender||!linked||!active())return;if(d.kind==='clear'){if(remote?.sender===d.sender){remote=null;refresh()}return}if(d.kind==='point'&&d.market&&validPoint(d)){remote=d;refresh()}};
 function applyLink(value,write){if(!value&&lastMarket)send('clear');linked=!!value;remote=null;if(control)control.checked=linked;if(write)setEnabled(linked);refresh()}
 if(control){control.checked=linked;control.addEventListener('change',()=>applyLink(control.checked,true))}
 window.addEventListener('storage',e=>{if(e.key===KEY)applyLink(enabled(),false)});

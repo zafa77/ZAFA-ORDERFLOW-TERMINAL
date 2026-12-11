@@ -3,8 +3,8 @@ import {resolve, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html'];
-const scripts=['terminal.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','flow-alerts.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js'];
+const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html','multi.html'];
+const scripts=['terminal.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js'];
 const styles=['zafa-trade.css','zen.css','site.css','holo.css'];
 const assets=[...pages,...scripts,...styles,'_headers'];
 const secretPatterns=[
@@ -17,7 +17,7 @@ const secretPatterns=[
 ];
 function fail(msg){throw Error(msg)}
 for(const path of assets){const text=readFileSync(resolve(root,path),'utf8');if(secretPatterns.some(re=>re.test(text)))fail('Potential credential in '+path+' (value suppressed)');if(path.endsWith('.html')){if(!text.includes('Content-Security-Policy')||!(text.includes("script-src 'self'")||text.includes("default-src 'none'")))fail('Missing strict script policy in '+path);if(/<script\b[^>]*>\s*[^<\s]/i.test(text)||/<[^>]*\son[a-z]+=["']/i.test(text))fail('Inline executable markup in '+path);for(const match of text.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)){const file=match[1].split('?')[0];if(!file.startsWith('./')||!scripts.includes(file.slice(2)))fail('Unexpected script source in '+path)}}if(path.endsWith('.js')){const check=spawnSync(process.execPath,['--check',resolve(root,path)],{encoding:'utf8'});if(check.status!==0)fail('Invalid script '+path+': '+check.stderr);if(/\beval\s*\(|\bnew\s+Function\s*\(/.test(text))fail('Dynamic evaluation in '+path)}}
-if(!readFileSync(resolve(root,'_headers'),'utf8').includes("frame-ancestors 'none'"))fail('Missing frame protection');
+if(!readFileSync(resolve(root,'_headers'),'utf8').includes("frame-ancestors 'self'"))fail('Missing frame protection (only ZAFA pages may frame ZAFA pages)');
 const rights=spawnSync(process.execPath,[resolve(root,'scripts/security-tests.mjs')],{cwd:root,encoding:'utf8'});if(rights.status!==0)fail('Account rights mock tests failed: '+rights.stderr);console.log(rights.stdout.trim());
 const advanced=spawnSync(process.execPath,[resolve(root,'scripts/advanced-flow-tests.mjs')],{cwd:root,encoding:'utf8'});if(advanced.status!==0)fail('Advanced flow tests failed: '+advanced.stderr);console.log(advanced.stdout.trim());
 const bridgeTests=spawnSync(process.execPath,[resolve(root,'scripts/bridge-tests.mjs')],{cwd:root,encoding:'utf8'});if(bridgeTests.status!==0)fail('Bridge tests failed: '+bridgeTests.stderr);console.log(bridgeTests.stdout.trim());

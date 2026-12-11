@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'; worker-src 'none'"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0E1220"><title>ZAFA · Multi-chart</title><style>
+:root{color-scheme:dark;--bg:#0E1220;--panel:#151A2B;--line:#262C42;--text:#E8ECF4;--muted:#8A93AD;--accent:#FF6B5A;--a:#4FD1C5;--b:#F6C343}*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:13px/1.4 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,select{font:inherit;color:inherit}a{color:inherit;text-decoration:none}
+#mcTop{height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line)}
+.mc-brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.18em;font-size:13px}.mc-brand svg{color:var(--accent)}
+.mc-back{border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-weight:700}.mc-back:hover{border-color:var(--accent)}
+.mc-layouts{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.mc-layouts button{background:none;border:0;border-radius:9px;padding:5px 9px;cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:6px;font-weight:700}
+.mc-layouts button[aria-pressed=true]{background:var(--accent);color:#fff}
+.mc-note{color:var(--muted);font-size:12px;margin-left:auto;max-width:520px;text-align:right}
+#mcGrid{position:absolute;top:48px;left:0;right:0;bottom:0;display:grid;gap:4px;padding:4px}
+#mcGrid.l-2h{grid-template-columns:1fr 1fr}#mcGrid.l-2v{grid-template-rows:1fr 1fr}
+#mcGrid.l-3{grid-template-columns:3fr 2fr;grid-template-rows:1fr 1fr}#mcGrid.l-3 .mc-cell:first-child{grid-row:1/3}
+#mcGrid.l-4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+#mcGrid.has-max .mc-cell:not(.max){display:none}#mcGrid.has-max{grid-template-columns:1fr;grid-template-rows:1fr}#mcGrid.has-max .mc-cell.max{grid-row:auto}
+.mc-cell{position:relative;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:#0b0f1a}
+.mc-bar{height:26px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 10px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+.mc-bar b{font-weight:800}.mc-bar .mc-n{color:var(--muted);font-weight:800}
+.mc-bar .sp{flex:1}
+.mc-bar button{background:none;border:1px solid var(--line);border-radius:999px;padding:1px 9px;cursor:pointer;color:var(--muted);font-weight:800;font-size:11px}
+.mc-bar button:hover{border-color:var(--text);color:var(--text)}
+.mc-link[data-g=A]{color:#0E1220;background:var(--a);border-color:var(--a)}.mc-link[data-g=B]{color:#0E1220;background:var(--b);border-color:var(--b)}
+.mc-cell iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+@media(max-width:760px){.mc-note{display:none}#mcGrid,#mcGrid.l-2h,#mcGrid.l-3,#mcGrid.l-4{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(420px,1fr);overflow:auto}#mcGrid.l-3 .mc-cell:first-child{grid-row:auto}}
+</style></head><body>
+<header id="mcTop"><a class="mc-brand" href="./index.html" title="ZAFA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 3-3 3-3-3zM12 16l3 3-3 3-3-3zM12 8.5l3.5 3.5-3.5 3.5L8.5 12z"/></svg><span>ZAFA</span></a>
+<a class="mc-back" id="mcBack" href="./terminal.html">← Terminal</a>
+<div class="mc-layouts" id="mcLayouts" role="group" aria-label="Layout"></div>
+<p class="mc-note" id="mcNote"></p></header>
+<main id="mcGrid" aria-label="Charts"></main>
+<script src="./i18n.js?v=1"></script>
+<script src="./multi.js?v=1"></script>
+</body></html>

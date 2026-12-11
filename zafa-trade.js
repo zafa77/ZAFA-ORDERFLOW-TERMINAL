@@ -7,6 +7,8 @@
 'use strict';
 // The ticket shows no Exits (TP/SL) or auto-management section: orders go out plain, and the Buy/Sell button stays in view.
 const EXITS_UI=false;
+// one chart of the multi-chart grid (multi.html): data and chart lines only, no order entry
+const PANE=/[?&]pane=[0-3](&|$)/.test(location.search)&&window.parent!==window,PANE_OPS=new Set(['hello','systems','subscribe','unsubscribe','mbo','bars','ticks','ctSubscribe','ctUnsubscribe','ctBars','ctSearch','ctDeals']);
 const X=window.ZafaExec;if(!X)return;
 const T=()=>window.ZafaTerminal||null;
 const $=id=>document.getElementById(id);
@@ -46,7 +48,7 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
       // the bridge answers again but refuses this page: it was restarted with a new key, so only a reload reconnects
       if(!this.stale)fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>{if(r.ok&&this.state!=='open'&&!this.stale){this.stale=true;ui.toast(L('ZAFA Bridge was restarted. Reload the page (F5) to reconnect.','ZAFA Bridge a fost repornit. Reîncarcă pagina (F5) ca să te reconectezi.'),true);ui.render(true)}}).catch(()=>{})};
   },
-  req(op,data={}){return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'||op==='ctLogin'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
+  req(op,data={}){if(PANE&&!PANE_OPS.has(op))return Promise.reject(Error(L('Charts in the multi-chart view only read market data.','Graficele din vederea multi-grafic doar citesc date de piață.')));return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'||op==='ctLogin'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
   adopt(s){this.logged=true;this.system=s.system||this.system;this.accounts=s.accounts||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);for(const g of s.guards||[])this.guards.set(g.account,g)},
   // cTrader (CFDs): accounts, positions and orders share the maps above, keyed by ct:<id> accounts and ct:<NAME> symbols
   ctAdopt(s){const c=this.ct;c.logged=true;c.env=s.env;c.accounts=s.accounts||[];c.popular=s.popular||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);
@@ -229,6 +231,7 @@ const tickVal=()=>{const pv=acc.pv(sym()),t=tickOf();return pos(pv)?pv*t:null};
 function kindAt(side,price){const l=lastPrice();if(!pos(l))return 'limit';return side==='buy'?(price<=l?'limit':'stop'):(price>=l?'limit':'stop')}
 
 async function send(o,why){
+  if(PANE){ui.toast(L('Charts in the multi-chart view do not place orders: use the main terminal.','Graficele din vederea multi-grafic nu trimit ordine: folosește terminalul principal.'),true);return}
   if(T()?.replay&&acc.kind!=='replay'){ui.toast(L('Replay is on: only the Replay account can trade.','Replay activ: doar contul Replay poate tranzacționa.'),true);return}
   if(acc.kind==='replay'&&!T()?.replay){ui.toast(L('The replay has ended.','Replay-ul s-a încheiat.'),true);return}
   if(!acc.usable(sym())){ui.toast(acc.why(sym())||L('This market is not available for this account.','Piața nu e disponibilă pentru acest cont.'),true);return}
@@ -472,7 +475,7 @@ const ui={open:false,timer:null,askResolve:null,
     // hotkeys
     $('ztHot').checked=mg.hotkeys;$('ztHot').onchange=()=>{mg.hotkeys=$('ztHot').checked;saveMg();if(mg.hotkeys){$('ztHelp').hidden=false;$('ztHotHelp').setAttribute('aria-expanded','true')}};
     $('ztHotHelp').onclick=()=>{const h=$('ztHelp');h.hidden=!h.hidden;$('ztHotHelp').setAttribute('aria-expanded',String(!h.hidden))};
-    document.addEventListener('keydown',e=>this.hotkey(e));
+    if(!PANE)document.addEventListener('keydown',e=>this.hotkey(e));
     this.tpl();
     setInterval(()=>{if(this.open)this.render()},1000);
     return true;
@@ -496,7 +499,7 @@ const ui={open:false,timer:null,askResolve:null,
     else if(k==='Enter'){if(this.askResolve)this.answer(true);else if(!$('ztSubmit').disabled)$('ztSubmit').click()}
     else hit=false;
     if(hit){e.preventDefault();e.stopPropagation()}},
-  toggle(on){this.open=!!on;try{sessionStorage.setItem('zafa-trade-open',this.open?'1':'')}catch{}const btn=$('ztToggle');btn.setAttribute('aria-pressed',String(this.open));btn.textContent=(this.open?'✓ ':'+ ')+'Trade (Paper / Live)';$('widget-trade').hidden=!this.open;
+  toggle(on){if(PANE)on=false;this.open=!!on;try{sessionStorage.setItem('zafa-trade-open',this.open?'1':'')}catch{}const btn=$('ztToggle');btn.setAttribute('aria-pressed',String(this.open));btn.textContent=(this.open?'✓ ':'+ ')+'Trade (Paper / Live)';$('widget-trade').hidden=!this.open;
     const rail=$('widgetrail'),paperOpen=!$('widget-paper').hidden,mobile=!!T()?.mobile();rail.hidden=!(this.open||paperOpen);$('workspace')?.classList.toggle('has-rail',!rail.hidden&&!mobile);if(mobile&&(this.open||!paperOpen))T()?.panel(this.open);
     if(this.open){this.render(true);if(mobile)$('widget-trade').scrollIntoView({block:'nearest'})}window.dispatchEvent(new Event('resize'));T()?.redraw()},
   selectAccount(v){if(replay.on&&v!=='replay'){$('ztAccount').value='replay';acc=replayAcc;return}if(v==='replay'){acc=replay.on?replayAcc:paperAcc;if(!replay.on)$('ztAccount').value='paper';this.render(true);return}try{sessionStorage.setItem('zafa-trade-acct',v)}catch{}if(v==='paper')acc=paperAcc;else{const a=allLive().find(x=>'live:'+x.id===v);if(!a){$('ztAccount').value='paper';acc=paperAcc}else{acc=accFor(a);if(acc.broker==='ct'){if(!String(sym()).startsWith('ct:'))this.toast(L('cTrader: pick a CFD from Market (group "CFD · cTrader").','cTrader: alege un CFD din Market (grupul „CFD · cTrader”).'),true)}else if(!String(sym()).startsWith('rt:'))this.toast(L('Live: pick a Rithmic contract from Market (e.g. MNQ).','Live: alege un contract Rithmic din Market (ex. MNQ).'),true)}}$('ztConfirm').checked=mg.confirm;this.render(true);T()?.redraw()},
@@ -640,7 +643,7 @@ const WKEY='zafa-watch-v1';
 const watch={roots:(()=>{const v=load(WKEY);return Array.isArray(v)?v.filter(r=>FUT[r]):['NQ','MNQ','ES','MES','GC','CL']})(),bySym:new Map(),data:new Map(),el:null,timer:null,editing:false};
 function watchTick(symbol,p){const r=watch.bySym.get(symbol);if(!r||!pos(p))return;const d=watch.data.get(r)||{};d.prev=d.last;d.last=p;d.t=Date.now();if(d.first==null)d.first=p;watch.data.set(r,d);watchSoon()}
 function watchQuote(b){const r=watch.bySym.get(b.symbol);if(!r)return;const d=watch.data.get(r)||{};if(pos(b.bid))d.bid=b.bid;if(pos(b.ask))d.ask=b.ask;if(d.last==null&&pos(d.bid)&&pos(d.ask))d.last=(d.bid+d.ask)/2;watch.data.set(r,d);watchSoon()}
-async function watchSubscribe(){if(!bridge.logged)return;for(const r of watch.roots){if([...watch.bySym.values()].includes(r))continue;try{const info=await bridge.req('subscribe',{root:r});watch.bySym.set(info.symbol,r);const d=watch.data.get(r)||{};d.contract=info.symbol;d.exchange=info.exchange;watch.data.set(r,d)}catch{}}watchRender()}
+async function watchSubscribe(){if(!bridge.logged||PANE)return;for(const r of watch.roots){if([...watch.bySym.values()].includes(r))continue;try{const info=await bridge.req('subscribe',{root:r});watch.bySym.set(info.symbol,r);const d=watch.data.get(r)||{};d.contract=info.symbol;d.exchange=info.exchange;watch.data.set(r,d)}catch{}}watchRender()}
 function watchSoon(){if(!watch.el||watch.el.hidden||watch.timer)return;watch.timer=setTimeout(()=>{watch.timer=null;watchRender()},300)}
 function watchToggle(on){if(!watch.el){const d=document.createElement('div');d.id='ztWatch';d.className='zt-watch';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-label','Watchlist');document.body.append(d);watch.el=d;
     d.addEventListener('click',e=>{const row=e.target.closest('[data-watch]');if(row&&!watch.editing){T()?.switchMarket('rt:'+row.dataset.watch);return}if(e.target.closest('[data-watch-edit]')){watch.editing=!watch.editing;watchRender();return}if(e.target.closest('[data-watch-close]')){watchToggle(false);return}});
@@ -668,5 +671,5 @@ async function manage(){
 setInterval(()=>{manage().catch(()=>{mgState.busy=false})},500);
 
 if(ui.build()){setupChart();setupDOM();if(meta)bridge.open();const fromHash=()=>{if(location.hash==='#trade'){ui.toggle(true);window.history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',fromHash);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fromHash);else setTimeout(fromHash,0);try{if(sessionStorage.getItem('zafa-trade-open')){const go=()=>ui.toggle(true);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,0)}}catch{}}
-window.ZafaTrade={draw,onTrade,bridge,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>ui.open&&!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>ui.toggle(on)};
+window.ZafaTrade={draw,onTrade,bridge,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>ui.open&&!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>{if(!PANE)ui.toggle(on)}};
 })();
