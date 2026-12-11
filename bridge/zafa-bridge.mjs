@@ -202,6 +202,8 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       try{const r=await s.subscribeMbo(sym,ex);log('order-by-order depth on for',sym,'('+r.rows+' resting orders)');return {on:true,rows:r.rows}}
       catch(e){log('order-by-order depth not available for',sym+':',e.message);return {on:false,error:e.message}}},
     async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.symbol),String(m.exchange),min,from,to)},
+    // trade-by-trade history for footprint and range/tick/volume/renko charts (max 24 h, max 10 000 prints)
+    async ticks(m){const s=need(),to=Math.floor(Number(m.to)||now()/1000),from=Math.max(to-86400,Math.floor(Number(m.from)||to-14400));return await s.ticks(String(m.symbol),String(m.exchange),from,to,10000)},
     async rules(m){if(isCt(m))throw Error('The cTrader guard is fixed: max '+ctRules.maxLots+' lots per order, '+ctRules.maxDeviationPct+'% fat-finger distance, fresh quote.');const a=String(m.account);const g=guard(a);if(g.s.lock)throw Error('Regulile nu pot fi schimbate cât timp contul e blocat.');g.setRules(cleanLiveRules({...g.rules,...m.rules}));for(const x of guards.values())if(x!==g&&!x.s.lock)x.setRules(g.rules);persist();return guardView(a)},
     async guard(m){return guardView(String(m.account))},
     async unlock(m){const g=guard(String(m.account));const okk=g.unlock();persist();if(!okk)throw Error('Blocajul rămâne până la următoarea zi de tranzacționare (18:00 New York), iar cel de drawdown nu se ridică.');return guardView(String(m.account))},

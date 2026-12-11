@@ -6,7 +6,7 @@ import {encode,decode,peekTemplate} from './proto.mjs';
 export const TEMPLATES={10:'RequestLogin',11:'ResponseLogin',12:'RequestLogout',13:'ResponseLogout',16:'RequestRithmicSystemInfo',17:'ResponseRithmicSystemInfo',
   18:'RequestHeartbeat',19:'ResponseHeartbeat',75:'Reject',76:'UserAccountUpdate',77:'ForcedLogout',
   100:'RequestMarketDataUpdate',101:'ResponseMarketDataUpdate',113:'RequestFrontMonthContract',114:'ResponseFrontMonthContract',115:'RequestDepthByOrderSnapshot',116:'ResponseDepthByOrderSnapshot',117:'RequestDepthByOrderUpdates',118:'ResponseDepthByOrderUpdates',150:'LastTrade',151:'BestBidOffer',156:'OrderBook',160:'DepthByOrder',
-  202:'RequestTimeBarReplay',203:'ResponseTimeBarReplay',
+  202:'RequestTimeBarReplay',203:'ResponseTimeBarReplay',206:'RequestTickBarReplay',207:'ResponseTickBarReplay',
   300:'RequestLoginInfo',301:'ResponseLoginInfo',302:'RequestAccountList',303:'ResponseAccountList',308:'RequestSubscribeForOrderUpdates',309:'ResponseSubscribeForOrderUpdates',
   310:'RequestTradeRoutes',311:'ResponseTradeRoutes',312:'RequestNewOrder',313:'ResponseNewOrder',314:'RequestModifyOrder',315:'ResponseModifyOrder',316:'RequestCancelOrder',317:'ResponseCancelOrder',
   320:'RequestShowOrders',321:'ResponseShowOrders',330:'RequestBracketOrder',331:'ResponseBracketOrder',346:'RequestCancelAllOrders',347:'ResponseCancelAllOrders',
@@ -187,6 +187,16 @@ export class RithmicSession extends EventEmitter{
     if(!this.plants.history)throw Error('history plant not connected');
     const r=await this.plants.history.request('RequestTimeBarReplay',{symbol,exchange,bar_type:minutes>=1440?'DAILY_BAR':'MINUTE_BAR',bar_type_period:minutes>=1440?1:minutes,start_index:fromSec,finish_index:toSec,direction:'LAST',time_order:'FORWARDS',user_max_count:2000});
     return r.rows.filter(b=>b.marker).map(b=>({t:b.marker*1000,o:b.open_price,h:b.high_price,l:b.low_price,c:b.close_price,v:Number(b.volume||0),buy:Number(b.ask_volume||0),sell:Number(b.bid_volume||0),n:Number(b.num_trades||0)}));
+  }
+
+  // Trade-by-trade history: Rithmic 1-tick bars. Each one is a single print; the volume at the ask was bought, at the bid sold.
+  async ticks(symbol,exchange,fromSec,toSec,max=10000){
+    if(!this.plants.history)throw Error('history plant not connected');
+    const r=await this.plants.history.request('RequestTickBarReplay',{symbol,exchange,bar_type:'TICK_BAR',bar_sub_type:'REGULAR',bar_type_specifier:'1',start_index:fromSec,finish_index:toSec,direction:'LAST',time_order:'FORWARDS',user_max_count:max});
+    const out=[];
+    for(const b of r.rows){const s=Number(b.data_bar_ssboe?.[0]),us=Number(b.data_bar_usecs?.[0]||0),p=Number(b.close_price);if(!(s>0)||!(p>0))continue;
+      const t=s*1000+Math.floor(us/1000),buy=Number(b.ask_volume||0),sell=Number(b.bid_volume||0);if(buy>0)out.push({t,p,q:buy,side:'buy'});if(sell>0)out.push({t,p,q:sell,side:'sell'})}
+    return out;
   }
 
   // ---------- orders (the risk guard runs before any of these is called) ----------

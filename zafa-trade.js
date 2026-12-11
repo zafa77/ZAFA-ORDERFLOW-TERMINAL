@@ -88,7 +88,8 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
     if(prev?.info&&prev.info.root!==root&&!watch.roots.includes(prev.info.root))this.req('unsubscribe',{symbol:prev.info.symbol,exchange:prev.info.exchange}).catch(()=>{});
     if(!this.logged){h.error?.(L('log in from the Trade panel','conectează-te din panoul Trade'));setTimeout(()=>{if(!this.logged&&!ui.open)ui.toggle(true);$('ztUser')?.focus()},0);return}this.startFeed()},
   async startFeed(){const f=this.cur;if(!f||!this.logged)return;try{const info=await this.req('subscribe',{root:f.root});if(this.cur!==f)return;f.info=info;this.req('mbo',{symbol:info.symbol,exchange:info.exchange}).then(r=>{f.mbo=r;this.mbo=r}).catch(e=>{f.mbo={on:false,error:e.message};this.mbo=f.mbo});const trade=f.h.trade;f.h.trade=x=>{f.last=x.p;trade?.(x)};f.h.ready?.(info);ui.render(true)}catch(e){f.h.error?.(e.message)}},
-  bars(info,minutes,from,to){return this.req('bars',{symbol:info.symbol,exchange:info.exchange,minutes,from,to})}
+  bars(info,minutes,from,to){return this.req('bars',{symbol:info.symbol,exchange:info.exchange,minutes,from,to})},
+  ticks(info,from,to){return this.req('ticks',{symbol:info.symbol,exchange:info.exchange,from,to})}
 };
 
 // ------------------------------------------------------------------ accounts (one interface for paper and live)
