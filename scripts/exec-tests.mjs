@@ -84,7 +84,16 @@ rt=roundTrips([F(1,'buy',1,21000),F(2,'buy',1,21010),F(3,'sell',2,21020)],sp);eq
 rt=roundTrips([F(1,'sell',2,21000),F(2,'buy',1,20990),F(3,'buy',1,21010)],sp);eq(rt.length,1,'partial exits close once');eq(rt[0].pnl,0,'short +10 then -10 = 0');
 rt=roundTrips([F(1,'buy',1,21000),F(2,'sell',3,21004),F(3,'buy',2,21000)],sp);eq(rt.length,2,'flip makes two trips');eq(rt[0].side,'short','newest first');eq(rt[0].pnl,16,'short 2 x 4 pts');eq(rt[1].pnl,8,'long 4 pts');
 rt=roundTrips([F(1,'buy',1,21000),F(2,'buy',1,5000,'live:1','rt:MES'),F(3,'sell',1,21001)],sp);eq(rt.length,1,'accounts and symbols kept apart');
-eq(roundTrips([F(1,'buy',1,21000),F(2,'sell',1,21010)])[0].pnl,null,'unknown contract: no $ P&L');}
+eq(roundTrips([F(1,'buy',1,21000),F(2,'sell',1,21010)])[0].pnl,null,'unknown contract: no $ P&L');
+// MAE / MFE: prices seen while open, matched to the round trip by account, root and opening time
+{const {Excursions,excursion,journalStats}=ctx.ZafaExec;const x=new Excursions();const fl=[F(1,'buy',1,21000,'live:A','MNQH7'),F(5,'sell',1,21010,'live:A','MNQH7')];
+ x.sync(fl.slice(0,1));x.price('rt:MNQ',20995);x.price('rt:MNQ',21020);x.price('rt:ES',1);x.sync(fl);x.sync(fl);
+ const trip=roundTrips(fl,sp)[0],e=excursion(trip,x.of(trip));eq(e.mae,5,'MAE: 5 pts against the long');eq(e.mfe,20,'MFE: 20 pts for it');eq(Object.keys(x.open).length,0,'flat after exit, fills not counted twice');
+ const y=new Excursions();const fs=[F(10,'sell',2,21000),F(11,'buy',1,20990),F(12,'buy',3,20980)];y.sync(fs.slice(0,1));y.price('rt:MNQ',21004);y.price('rt:MNQ',20985);y.sync(fs.slice(0,2));y.price('rt:MNQ',20970);y.sync(fs);
+ const ts=roundTrips(fs,sp),sh=ts.find(t=>t.side==='short'),ex=excursion(sh,y.of(sh));eq(ex.mae,4,'short MAE');eq(ex.mfe,30,'short MFE incl. after scale-out');eq(y.open['paper|MNQ'].q,2,'flip leaves the new long open');eq(y.open['paper|MNQ'].t0,12,'new trip starts at the flip fill');
+ const z=new Excursions(JSON.parse(JSON.stringify(y)));eq(z.of(sh).hi,21004,'state survives save/load');
+ const st=journalStats([{pnl:20,t0:Date.UTC(2026,11,7,15)},{pnl:-10,t0:Date.UTC(2026,11,7,15,30)},{pnl:30,t0:Date.UTC(2026,11,8,16)},{pnl:null,t0:1}],t=>t.pnl>0?['ORB']:[],t=>new Date(t).getUTCHours());
+ eq(st.setup[0].key,'ORB','best setup first');eq(st.setup[0].net,50,'setup net');eq(st.setup[0].winRate,1,'setup win rate');eq(st.setup[1].key,'—','untagged group');eq(st.hour.map(h=>h.key).join(),'15,16','hours sorted');eq(st.hour[0].pf,2,'profit factor per hour');eq(st.day.length,2,'two trading days');}}
 // moving a bracket's stop to break-even in the simulator, then getting stopped there
 {const b=mk();q(b,26459,26460,26460);const r=b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1,tp:26500,sl:26440});eq(r.ok,true,'bracket entry');
 const slo=b.working('xyz:XYZ100').find(o=>o.type==='stop');ok(slo&&slo.reduce,'SL child is reduce-only stop');q(b,26469,26470,26470);

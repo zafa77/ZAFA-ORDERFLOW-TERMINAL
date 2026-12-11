@@ -143,6 +143,32 @@ function roundTrips(fills,specOf=()=>null){const open=new Map(),out=[];
       const lot=o.lots[0],m=Math.min(q,lot.q);o.pnlPts+=(f.price-lot.p)*o.sg*m;o.outQ+=m;o.outV+=m*f.price;lot.q-=m;q-=m;if(lot.q<=0)o.lots.shift();
       if(!o.lots.length){const sp=specOf(o.sym)||{},entry=o.inV/o.inQ,exit=o.outV/o.outQ;out.push({id:o.acct+'|'+o.sym+'|'+o.t0,acct:o.acct,sym:o.sym,side:o.side,qty:o.max,entry,exit,t0:o.t0,t1:f.t,pnl:pos(sp.pointValue)?o.pnlPts*sp.pointValue:null,ticks:pos(sp.tick)?Math.round(o.sg*(exit-entry)/sp.tick):null});open.delete(k);o=null}}}
   return out.reverse()}
+// Journal: highest and lowest price seen while a position is open (for MAE/MFE). Fills open, add to, reduce or flip a position
+// exactly like roundTrips (same key and same opening time), so each finished trip is found again as acct|root|t0.
+const xRoot=sy=>String(sy).replace(/^(rt|ct):/,'').replace(/^([A-Z0-9]{1,4}?)[FGHJKMNQUVXZ]\d{1,2}$/,'$1');
+class Excursions{
+  constructor(state){const s=state&&typeof state==='object'?state:{};this.open=s.open&&typeof s.open==='object'?s.open:{};this.done=s.done&&typeof s.done==='object'?s.done:{};this.lastT=fin(s.lastT)?s.lastT:0;this.seen=Array.isArray(s.seen)?s.seen.slice(-50):[]}
+  static key(acct,sym,t0){return acct+'|'+xRoot(sym)+'|'+t0}
+  fill(f){const k=f.acct+'|'+xRoot(f.sym),sg=f.side==='buy'?1:-1;let q=Number(f.qty)||0,o=this.open[k];if(!(q>0)||!pos(f.price))return;
+    if(o){o.hi=Math.max(o.hi,f.price);o.lo=Math.min(o.lo,f.price)}
+    if(o&&o.sg!==sg){const m=Math.min(q,o.q);o.q-=m;q-=m;if(o.q<=1e-9){this.done[Excursions.key(f.acct,f.sym,o.t0)]=o.partial?{hi:o.hi,lo:o.lo,partial:true}:{hi:o.hi,lo:o.lo};delete this.open[k];o=null}}
+    if(q>1e-9){if(o){o.q+=q}else this.open[k]={sg,q,t0:f.t,hi:f.price,lo:f.price}}
+    const ks=Object.keys(this.done);if(ks.length>3000)for(const x of ks.slice(0,ks.length-3000))delete this.done[x]}
+  // feed every fill once, in time order (fills may be re-read from storage: the ones already seen are skipped)
+  sync(fills){for(const f of fills){const sig=f.t+'|'+f.acct+'|'+f.sym+'|'+f.side+'|'+f.qty+'|'+f.price;if(f.t<this.lastT||(f.t===this.lastT&&this.seen.includes(sig)))continue;if(f.t>this.lastT){this.lastT=f.t;this.seen=[]}this.seen.push(sig);this.fill(f)}}
+  price(sym,p,acct){if(!pos(p))return false;const r=xRoot(sym);let hit=false;for(const k in this.open){const [a,s]=k.split('|');if(s!==r||(acct&&a!==acct))continue;const o=this.open[k];o.hi=Math.max(o.hi,p);o.lo=Math.min(o.lo,p);hit=true}return hit}
+  of(trip){return this.done[Excursions.key(trip.acct,trip.sym,trip.t0)]||null}
+  toJSON(){return {open:this.open,done:this.done,lastT:this.lastT,seen:this.seen}}}
+// MAE / MFE of one round trip, in price points (always >= 0): the worst move against it and the best move for it
+function excursion(trip,x){if(!x||!pos(trip?.entry))return null;const long=trip.side==='long';
+  return {mae:Math.max(0,long?trip.entry-x.lo:x.hi-trip.entry),mfe:Math.max(0,long?x.hi-trip.entry:trip.entry-x.lo)}}
+// Journal statistics: by setup tag, by hour of entry (local) and by trading day. trips need pnl; tagsOf(trip) -> [tags]
+function journalStats(trips,tagsOf=()=>[],hourOf=t=>new Date(t).getHours(),dayOf=t=>tradingDay(t)){
+  const add=(m,k,t)=>{let g=m.get(k);if(!g)m.set(k,g={key:k,n:0,wins:0,net:0,gw:0,gl:0});g.n++;g.net+=t.pnl;if(t.pnl>0){g.wins++;g.gw+=t.pnl}else if(t.pnl<0)g.gl-=t.pnl};
+  const setup=new Map(),hour=new Map(),day=new Map();
+  for(const t of trips){if(t.pnl==null||!fin(t.pnl))continue;const tags=(tagsOf(t)||[]).filter(Boolean);for(const g of tags.length?tags:['—'])add(setup,g,t);add(hour,hourOf(t.t0),t);add(day,dayOf(t.t0),t)}
+  const fin2=m=>[...m.values()].map(g=>({...g,winRate:g.n?g.wins/g.n:0,avg:g.n?g.net/g.n:0,pf:g.gl>0?g.gw/g.gl:g.gw>0?Infinity:null}));
+  return {setup:fin2(setup).sort((a,b)=>b.net-a.net),hour:fin2(hour).sort((a,b)=>a.key-b.key),day:fin2(day).sort((a,b)=>a.key<b.key?-1:1)}}
 // Position size from a dollar risk: whole units (or lot steps) so that the loss at the stop never exceeds the risk
 function riskSize({risk,entry,sl,tick,pv,min=1,step=1,max=Infinity}){
   if(!pos(risk))return {ok:false,why:'risk'};if(!pos(entry)||!pos(sl)||!pos(tick)||!pos(pv)||!pos(step))return {ok:false,why:'data'};
@@ -151,5 +177,5 @@ function riskSize({risk,entry,sl,tick,pv,min=1,step=1,max=Infinity}){
   if(fin(max)&&max>0&&qty>max){qty=Number((Math.floor(max/step+1e-9)*step).toFixed(d));capped=true}
   if(qty<min-1e-9)return {ok:false,why:'wide',ticks,per,minRisk:Number((min*per).toFixed(2))};
   return {ok:true,qty,ticks,per,risk:Number((qty*per).toFixed(2)),capped}}
-root.ZafaExec={riskSize,MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket,stopPlan,roundTrips};
+root.ZafaExec={riskSize,MARKETS,DEFAULT_RULES,ADAPTERS,SimBroker,roundTick,decimals,tradingDay,cleanRules,addMarket,stopPlan,roundTrips,Excursions,excursion,journalStats};
 })(typeof window!=='undefined'?window:globalThis);
