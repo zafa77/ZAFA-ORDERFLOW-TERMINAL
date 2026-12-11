@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const ctx={Math,Number,Object,Array,Set,Map,String,Date,JSON};ctx.globalThis=ctx;vm.createContext(ctx);
 vm.runInContext(readFileSync(resolve(root,'flow-alerts.js'),'utf8'),ctx);
-const {FlowAlerts,clean}=ctx.ZafaFlowAlerts;let n=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);n++};
+const {FlowAlerts,clean}=ctx.ZafaFlowAlerts;let n=0;const plain=v=>v===undefined?v:JSON.parse(JSON.stringify(v)),eq=(a,b,m)=>{assert.deepEqual(plain(a),plain(b),m);n++};
 const T=(t,p,q,side='buy')=>({t,p,q,side});
 
 // big trade: one order sweeping several prints within 150 ms
@@ -39,4 +39,28 @@ const T=(t,p,q,side='buy')=>({t,p,q,side});
  eq(new FlowAlerts({}).iceberg({side:'buy',price:1,executed:99}),null,'off by default');}
 // settings are cleaned
 {const c=clean({big:{on:1,min:-5,side:'x'},delta:{secs:1},gapMs:'a'});eq([c.big.on,c.big.min,c.big.side,c.delta.secs,c.gapMs,c.delta.on],[true,1e-9,'both',5,150,false],'bad values fall back to safe ones');}
+// stop runs
+{const {stopRuns}=ctx.ZafaFlowAlerts,tr=[];
+ // 5 minutes of quiet two-sided trading between 100 and 102
+ for(let i=0;i<300;i++)tr.push(T(i*1000,100+(i%9)*.25,1,i%2?'buy':'sell'));
+ // buyers sweep from 101.75 through the 102 high to 103.5 in 0.6 s, 120 contracts
+ let t=300000;for(const p of [101.75,102,102.25,102.5,102.75,103,103.25,103.5])tr.push(T(t+=80,p,15));
+ tr.push(T(t+=2000,103,1,'sell'));
+ let r=stopRuns(tr,{tick:.25,minTicks:6,minQty:50});eq(r.length,1,'one stop run');
+ eq([r[0].side,r[0].from,r[0].to,r[0].level,r[0].ticks,r[0].qty,r[0].prints],['buy',101.75,103.5,102,7,120,8],'run details');
+ eq(stopRuns(tr,{tick:.25,minTicks:8,minQty:50}).length,0,'too few ticks');
+ eq(stopRuns(tr,{tick:.25,minTicks:6,minQty:200}).length,0,'too little volume');
+ eq(stopRuns(tr,{tick:.25,minTicks:6,minQty:50,gapMs:50}).length,0,'prints too far apart are not one burst');
+ eq(stopRuns(tr.slice(0,10).map((x,i)=>({...x,t:i})).concat(tr.slice(300)),{tick:.25,minTicks:6,minQty:50}).length,0,'no prior window yet: nothing marked');
+ // a small opposite print inside the burst does not break it; a big one does
+ const tr2=tr.slice(0,300);t=300000;for(const [p,q,s] of [[101.75,15],[102,15],[102.25,15],[102.25,2,'sell'],[102.5,15],[102.75,15],[103,15],[103.25,15],[103.5,15]])tr2.push(T(t+=80,p,q,s||'buy'));
+ eq(stopRuns(tr2,{tick:.25,minTicks:6,minQty:50})[0]?.qty,120,'small opposite print ignored');
+ const tr3=tr2.map(x=>x.side==='sell'&&x.t>300000?{...x,q:40}:x);eq(stopRuns(tr3,{tick:.25,minTicks:6,minQty:50}).length,0,'big opposite print splits the burst');
+ // sellers through the low
+ const tr4=tr.slice(0,300);t=300000;for(const p of [100.25,100,99.75,99.5,99.25,99,98.75])tr4.push(T(t+=50,p,20,'sell'));
+ r=stopRuns(tr4,{tick:.25,minTicks:5,minQty:50});eq([r.length,r[0].side,r[0].level,r[0].to],[1,'sell',100,98.75],'sell stop run under the low');
+ eq(stopRuns(tr4,{tick:.25,minTicks:5,minQty:50,from:400000}).length,0,'from filter');}
+// delta profile
+{const {deltaProfile}=ctx.ZafaFlowAlerts,d=deltaProfile([T(1,100,5),T(2,100.25,3,'sell'),T(3,100.5,4),T(4,100.75,10,'sell'),T(9,100,99)],0,5,.5);
+ eq(d.rows.map(r=>[r.p,r.buy,r.sell,r.delta]),[[100,5,3,2],[100.5,4,10,-6]],'rows of 2 ticks');eq([d.buy,d.sell,d.delta,d.maxAbs,d.maxVol],[9,13,-4,6,14],'totals');}
 console.log('ZAFA order-flow alerts: '+n+' tests passed');
