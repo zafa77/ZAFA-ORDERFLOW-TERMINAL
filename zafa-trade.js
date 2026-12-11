@@ -348,22 +348,6 @@ const ui={open:false,timer:null,askResolve:null,
  <label class="zt-row">${L('Account','Cont')} <select id="ztAccount"><option value="paper">${L('Paper · ZAFA simulator','Paper · Simulator ZAFA')}</option></select></label>
  <div class="zt-bal" id="ztBal"></div>
  <label class="zt-sw zt-confirm"><span>${L('Confirm orders','Confirmă ordinele')}</span><input type="checkbox" id="ztConfirm" role="switch"></label>
- <details class="zt-prop" id="ztProp"><summary id="ztPropSum"></summary><div class="zt-prop-body">
-  <div class="zt-prop-meters" id="ztPropMeters"></div>
-  <label class="zt-sw"><span>${L('Track and enforce these rules on this account','Urmărește și aplică regulile pe acest cont')}</span><input type="checkbox" id="ztPropOn" role="switch"></label>
-  <div class="zt-prop-grid">
-   <label>${L('Starting balance','Sold inițial')}<input id="ztPropStart" type="number" min="0" step="100"></label>
-   <label>${L('Max loss (drawdown)','Pierdere maximă (drawdown)')}<input id="ztPropMax" type="number" min="0" step="50"></label>
-   <label>${L('Drawdown type','Tip drawdown')}<select id="ztPropType"><option value="eod">${L('End of day trailing','Trailing la final de zi')}</option><option value="intraday">${L('Intraday trailing','Trailing intraday')}</option><option value="static">${L('Static','Fix')}</option></select></label>
-   <label>${L('Trailing stops at','Trailing se oprește la')}<input id="ztPropLock" type="number" min="0" step="100" placeholder="${L('= starting balance','= sold inițial')}"></label>
-   <label>${L('Daily loss limit','Limită pierdere zilnică')}<input id="ztPropDaily" type="number" min="0" step="50" placeholder="0 = ${L('none','fără')}"></label>
-   <label>${L('Profit target','Țintă profit')}<input id="ztPropTarget" type="number" min="0" step="100" placeholder="0 = ${L('none','fără')}"></label>
-   <label>${L('Consistency (best day max %)','Consistență (zi maximă %)')}<input id="ztPropCons" type="number" min="0" max="100" step="5" placeholder="0 = ${L('none','fără')}"></label>
-   <label>${L('Max contracts','Contracte maxime')}<input id="ztPropQty" type="number" min="0" step="1" placeholder="0 = ${L('none','fără')}"></label>
-  </div>
-  <small>${L('Copy the numbers from your prop firm dashboard: firms change their rules, ZAFA does not guess them. With tracking on, new orders that would break the drawdown, the daily limit or the contract cap are refused. Trading day starts 18:00 New York.','Copiază cifrele din dashboard-ul firmei prop: firmele își schimbă regulile, ZAFA nu le ghicește. Cu urmărirea pornită, ordinele noi care ar încălca drawdown-ul, limita zilnică sau numărul de contracte sunt refuzate. Ziua de tranzacționare începe la 18:00 New York.')}</small>
-  <button type="button" class="zt-link" id="ztPropReset">${L('Reset tracking (new account)','Resetează urmărirea (cont nou)')}</button>
- </div></details>
  <div class="zt-live" id="ztLiveBox" hidden><details class="zt-conn" id="ztConn"><summary id="ztConnSum"></summary><div class="zt-conn-body">
   <div class="zt-bridge" id="ztBridge"></div>
   <details class="zt-ct zt-rt" id="ztRtBox"><summary><span class="zt-ct-t"><b>Rithmic</b><small>${L('Futures: CME via Rithmic','Futures: CME prin Rithmic')}</small></span><em class="zt-ct-go" id="ztRtGo">${L('Connect','Conectează')}</em></summary>
@@ -396,6 +380,22 @@ const ui={open:false,timer:null,askResolve:null,
  <button type="button" id="ztSubmit" class="zt-submit buy">Buy</button>
  <div class="zt-ask" id="ztAsk2" hidden><span id="ztAskText"></span><button type="button" id="ztAskYes">${L('Send','Trimite')}</button><button type="button" id="ztAskNo">${L('Cancel','Anulează')}</button></div>
  <div class="zt-pos" id="ztPos" hidden></div>
+ <details class="zt-prop" id="ztProp"><summary id="ztPropSum"></summary><div class="zt-prop-body">
+  <div class="zt-prop-meters" id="ztPropMeters"></div>
+  <label class="zt-sw"><span>${L('Track and enforce these rules on this account','Urmărește și aplică regulile pe acest cont')}</span><input type="checkbox" id="ztPropOn" role="switch"></label>
+  <div class="zt-prop-grid">
+   <label>${L('Starting balance','Sold inițial')}<input id="ztPropStart" type="number" min="0" step="100"></label>
+   <label>${L('Max loss (drawdown)','Pierdere maximă (drawdown)')}<input id="ztPropMax" type="number" min="0" step="50"></label>
+   <label>${L('Drawdown type','Tip drawdown')}<select id="ztPropType"><option value="eod">${L('End of day trailing','Trailing la final de zi')}</option><option value="intraday">${L('Intraday trailing','Trailing intraday')}</option><option value="static">${L('Static','Fix')}</option></select></label>
+   <label>${L('Trailing stops at','Trailing se oprește la')}<input id="ztPropLock" type="number" min="0" step="100" placeholder="${L('= starting balance','= sold inițial')}"></label>
+   <label>${L('Daily loss limit','Limită pierdere zilnică')}<input id="ztPropDaily" type="number" min="0" step="50" placeholder="0 = ${L('none','fără')}"></label>
+   <label>${L('Profit target','Țintă profit')}<input id="ztPropTarget" type="number" min="0" step="100" placeholder="0 = ${L('none','fără')}"></label>
+   <label>${L('Consistency (best day max %)','Consistență (zi maximă %)')}<input id="ztPropCons" type="number" min="0" max="100" step="5" placeholder="0 = ${L('none','fără')}"></label>
+   <label>${L('Max contracts','Contracte maxime')}<input id="ztPropQty" type="number" min="0" step="1" placeholder="0 = ${L('none','fără')}"></label>
+  </div>
+  <small>${L('Copy the numbers from your prop firm dashboard: firms change their rules, ZAFA does not guess them. With tracking on, new orders that would break the drawdown, the daily limit or the contract cap are refused. Trading day starts 18:00 New York.','Copiază cifrele din dashboard-ul firmei prop: firmele își schimbă regulile, ZAFA nu le ghicește. Cu urmărirea pornită, ordinele noi care ar încălca drawdown-ul, limita zilnică sau numărul de contracte sunt refuzate. Ziua de tranzacționare începe la 18:00 New York.')}</small>
+  <button type="button" class="zt-link" id="ztPropReset">${L('Reset tracking (new account)','Resetează urmărirea (cont nou)')}</button>
+ </div></details>
  <details class="zt-more" id="ztMore"><summary>${L('Account, orders and risk','Cont, ordine și risc')}</summary><div class="zt-more-body">
  <div class="zt-metrics" id="ztMetrics"></div>
  <div class="zt-actions"><button type="button" id="ztFlat">Flatten</button><button type="button" id="ztRev">Reverse</button><button type="button" id="ztCxl">Cancel all</button></div>
