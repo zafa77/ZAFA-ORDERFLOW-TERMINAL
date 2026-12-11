@@ -35,6 +35,10 @@ export function parseArgs(argv){
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.json':'application/json','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8'};
 const DENY=/^(bridge|scripts|supabase|node_modules|dist|qa-results)(\/|$)|(^|\/)\./;
 
+export function cleanCopier(c){c=c&&typeof c==='object'?c:{};const n=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};const seen=new Set(),leader=typeof c.leader==='string'&&c.leader?c.leader.slice(0,64):null;
+  const followers=(Array.isArray(c.followers)?c.followers:[]).filter(f=>f&&typeof f.account==='string'&&f.account&&f.account!==leader&&!seen.has(f.account)&&seen.add(f.account)).slice(0,20).map(f=>{const mode=f.mode==='fixed'?'fixed':'ratio';return {account:f.account.slice(0,64),on:!!f.on,mode,value:mode==='fixed'?Math.round(n(f.value,1,100,1)):Math.round(n(f.value,.1,10,1)*100)/100,max:Math.round(n(f.max,1,100,5))}});
+  return {on:!!c.on&&!!leader&&followers.some(f=>f.on),leader,followers}}
+
 export function transformHtml(html,{port,token}){
   const origin=`ws://127.0.0.1:${port}`;
   let out=html.replace(/(<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*?connect-src\s)/i,`$1${origin} http://127.0.0.1:${port} `);
@@ -95,8 +99,11 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   // guard state per account (no secrets: rules, peak, lock)
   let stored={rules:null,accounts:{}};try{if(stateFile&&existsSync(stateFile))stored=JSON.parse(readFileSync(stateFile,'utf8'))||stored}catch{}
   const guards=new Map();
+  // Copier: orders placed through ZAFA on the leader account are repeated on the follower accounts (Rithmic only).
+  // Each copy goes through the follower's own guard (prop rules), so a locked or over-limit follower is skipped and reported.
+  let copier=cleanCopier(stored.copier);const links=new Map();// leader basket -> [{account,basket}]
   const guard=acct=>{if(!guards.has(acct))guards.set(acct,new LiveGuard({rules:stored.rules,state:stored.accounts?.[acct],now}));return guards.get(acct)};
-  const persist=()=>{if(!stateFile)return;try{mkdirSync(dirname(stateFile),{recursive:true});const accounts={};for(const [k,g] of guards)accounts[k]=g.s;stored={rules:[...guards.values()][0]?.rules||stored.rules,accounts:{...stored.accounts,...accounts}};writeFileSync(stateFile,JSON.stringify(stored,null,1))}catch(e){log('guard state not saved:',e.message)}};
+  const persist=()=>{if(!stateFile)return;try{mkdirSync(dirname(stateFile),{recursive:true});const accounts={};for(const [k,g] of guards)accounts[k]=g.s;stored={rules:[...guards.values()][0]?.rules||stored.rules,accounts:{...stored.accounts,...accounts},copier};writeFileSync(stateFile,JSON.stringify(stored,null,1))}catch(e){log('guard state not saved:',e.message)}};
   const broadcast=(ev,data)=>{for(const c of clients)if(c.open)c.send({ev,data})};
   // session log for Rithmic support / conformance: every request and response, with user and password redacted
   const MD=new Set(['LastTrade','BestBidOffer','OrderBook','DepthByOrder']),SECRET=new Set(['password','user','user_id','first_name','last_name','email_address','phone_number','address_street_1','address_street_2','city','state','postal_code','country_code']);
@@ -184,8 +191,31 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
   const workingQty=(account,symbol,side)=>{let n=0;for(const o of session.orders.values())if(o.working&&o.account===account&&o.symbol===symbol&&o.side===side)n+=Math.max(0,(o.qty||0)-(o.filled||0));return n};
   const guardView=a=>{const g=guard(a);return {account:a,rules:g.rules,lock:g.s.lock,threshold:Number.isFinite(g.threshold())?g.threshold():null,peak:g.s.peak}};
 
+  // checks one order against the account's guard now (throws if refused) and returns the function that sends it
+  function prepOrder(account,m){
+    const s=need(),symbol=String(m.symbol),exchange=String(m.exchange);
+    const o={symbol,side:m.side,type:m.type,qty:Number(m.qty),price:m.price!=null?Number(m.price):undefined,sl:m.sl!=null?Number(m.sl):undefined,tp:m.tp!=null?Number(m.tp):undefined};
+    if(o.type==='market')delete o.price;
+    const g=guard(account),err=g.check(o,{last:last.get(symbol),position:positionOf(account,symbol),working:workingQty(account,symbol,o.side),acct:s.pnl.get(account),test:/test/i.test(s.system||'')&&!/^(LucidTrading|Rithmic 01)$/i.test(s.system||'')});
+    if(err){log('blocked by guard ('+account+'):',err);throw Error(err)}
+    const ref=o.type==='market'?last.get(symbol).p:o.price;
+    return async()=>{
+      log('order',account,o.side,o.qty,symbol,o.type,o.price??'',o.sl?'SL '+o.sl:'',o.tp?'TP '+o.tp:'');
+      if(o.sl!=null||o.tp!=null){const st=o.sl!=null?Math.max(1,g.ticks(symbol,ref,o.sl)):0,tt=o.tp!=null?Math.max(1,g.ticks(symbol,ref,o.tp)):0;
+        const r=await s.bracketOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,stopTicks:st,targetTicks:tt,tag:'zafa'});
+        if(r?.basket){wanted.set(r.basket,{account,sl:o.sl??null,tp:o.tp??null,done:new Set()});for(const x of s.orders.values())if(x.parent===r.basket)snapBracket(s,x)}return r}
+      return await s.newOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:'zafa'})}}
+  const copyQty=(f,q)=>{const n=f.mode==='fixed'?f.value:Math.floor(q*f.value+1e-9);return Math.max(0,Math.min(f.max,n))};
+  const copyNote=(account,symbol,text)=>{log('copier skipped',account+':',text);broadcast('reject',{account,symbol:String(symbol||''),text:'Copier: '+text})};
+  const following=account=>copier.on&&copier.leader===account?copier.followers.filter(f=>f.on&&f.account!==account).map(f=>f.account):[];
+  // the follower orders that match a leader order: the copy itself, a bracket leg of the copy, or the follower's own SL/TP on that market
+  function counterparts(o){const s=session;if(!s||!o)return [];const out=[];
+    if(links.has(o.basket))return links.get(o.basket);
+    if(o.parent&&links.has(o.parent)){for(const c of links.get(o.parent))for(const x of s.orders.values())if(x.working&&x.account===c.account&&x.parent===c.basket&&x.type===o.type)out.push({account:c.account,basket:x.basket});return out}
+    if(attached.has(o.basket))for(const a of following(o.account))for(const x of s.orders.values())if(x.working&&x.account===a&&x.symbol===o.symbol&&x.side===o.side&&x.type===o.type&&attached.has(x.basket))out.push({account:a,basket:x.basket});
+    return out}
   const ops={
-    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),ctrader:{enabled:true,remembered:vault.has(),rememberSupported:!!vault.enabled,live:!!opts.ctraderLive,connected:!!ct?.connected,snapshot:ct?.connected?ct.snapshot():null},rithmic:!!schema,connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id))}:null}},
+    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),ctrader:{enabled:true,remembered:vault.has(),rememberSupported:!!vault.enabled,live:!!opts.ctraderLive,connected:!!ct?.connected,snapshot:ct?.connected?ct.snapshot():null},rithmic:!!schema,connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id)),copier}:null}},
     async systems(){if(!schema)return [];return await systems(schema,opts.gateway)},
     ...ctOps,
     async login(m){
@@ -215,24 +245,20 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     async unlock(m){const g=guard(String(m.account));const okk=g.unlock();persist();if(!okk)throw Error('Blocajul rămâne până la următoarea zi de tranzacționare (18:00 New York), iar cel de drawdown nu se ridică.');return guardView(String(m.account))},
     async order(m){
       if(isCt(m))return await ctOps.ctOrder(m);
-      const s=need(),account=String(m.account),symbol=String(m.symbol),exchange=String(m.exchange);
-      const o={symbol,side:m.side,type:m.type,qty:Number(m.qty),price:m.price!=null?Number(m.price):undefined,sl:m.sl!=null?Number(m.sl):undefined,tp:m.tp!=null?Number(m.tp):undefined};
-      if(o.type==='market')delete o.price;
-      const g=guard(account),err=g.check(o,{last:last.get(symbol),position:positionOf(account,symbol),working:workingQty(account,symbol,o.side),acct:s.pnl.get(account),test:/test/i.test(s.system||'')&&!/^(LucidTrading|Rithmic 01)$/i.test(s.system||'')});
-      if(err){log('blocked by guard:',err);throw Error(err)}
-      const ref=o.type==='market'?last.get(symbol).p:o.price;
-      log('order',o.side,o.qty,symbol,o.type,o.price??'',o.sl?'SL '+o.sl:'',o.tp?'TP '+o.tp:'');
-      if(o.sl!=null||o.tp!=null){const st=o.sl!=null?Math.max(1,g.ticks(symbol,ref,o.sl)):0,tt=o.tp!=null?Math.max(1,g.ticks(symbol,ref,o.tp)):0;
-        const r=await s.bracketOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,stopTicks:st,targetTicks:tt,tag:'zafa'});
-        if(r?.basket){wanted.set(r.basket,{account,sl:o.sl??null,tp:o.tp??null,done:new Set()});for(const x of s.orders.values())if(x.parent===r.basket)snapBracket(s,x)}return r}
-      return await s.newOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:'zafa'});
+      const account=String(m.account),lead=prepOrder(account,m);// throws when the leader's guard refuses: then nothing is copied
+      const fol=copier.on&&copier.leader===account&&!m.noCopy?copier.followers.filter(f=>f.on&&f.account!==account).map(f=>{const qty=copyQty(f,Number(m.qty));if(!qty){copyNote(f.account,m.symbol,'quantity rounds to 0 at ×'+f.value);return null}try{return {f,run:prepOrder(f.account,{...m,qty})}}catch(e){copyNote(f.account,m.symbol,e.message);return null}}).filter(Boolean):[];
+      const [r,...rs]=await Promise.allSettled([lead(),...fol.map(x=>x.run())]);
+      const copies=[];rs.forEach((x,i)=>{if(x.status==='fulfilled'&&x.value?.basket)copies.push({account:fol[i].f.account,basket:x.value.basket});else if(x.status==='rejected')copyNote(fol[i].f.account,m.symbol,x.reason?.message||String(x.reason))});
+      if(r.status==='rejected')throw r.reason;if(r.value?.basket&&copies.length){links.set(r.value.basket,copies);log('copier',copies.length,'cop'+(copies.length===1?'y':'ies'),'of',r.value.basket)}
+      return r.value;
     },
     async modify(m){if(isCt(m))return await ctOps.ctModify(m);const s=need(),account=String(m.account),o=s.orders.get(String(m.basket));if(!o)throw Error('Ordin necunoscut.');const price=Number(m.price),spec=FUTURES[rootOf(o.symbol)],l=last.get(o.symbol);
       if(!(price>0)||!spec||Math.abs(price/spec.tick-Math.round(price/spec.tick))>1e-6)throw Error('Preț invalid pentru tick-ul contractului.');
       if(!l||Math.abs(price-l.p)/l.p*100>guard(account).rules.maxDeviationPct)throw Error('Preț prea departe de piață.');
-      log('modify',o.basket,price);await s.modify({account,basket:o.basket,price});return true},
+      log('modify',o.basket,price);await s.modify({account,basket:o.basket,price});if(account===copier.leader&&copier.on)for(const c of counterparts(o)){log('copier modify',c.account,c.basket,price);s.modify({account:c.account,basket:c.basket,price}).catch(e=>copyNote(c.account,o.symbol,'could not move the copy: '+e.message))}return true},
     // add a SL or TP to an open position (no bracket): a closing stop/limit for the whole position
-    async attach(m){const kind=m.kind==='tp'?'tp':'sl',price=Number(m.price);if(!(price>0))throw Error('Invalid price.');
+    async attach(m){const kind=m.kind==='tp'?'tp':'sl',price=Number(m.price);if(!(price>0))throw Error('Invalid price.');if(!isCt(m)&&!m.noCopy&&String(m.account)===copier.leader&&copier.on){const r=await ops._attachOne(m);for(const a of following(String(m.account)))if(session&&positionOf(a,String(m.symbol)))ops._attachOne({...m,account:a}).catch(e=>copyNote(a,m.symbol,'could not add the '+kind.toUpperCase()+': '+e.message));return r}return await ops._attachOne(m)},
+    async _attachOne(m){const kind=m.kind==='tp'?'tp':'sl',price=Number(m.price);if(!(price>0))throw Error('Invalid price.');
       if(isCt(m)){const s=needCt(),account=String(m.account),name=String(m.symbol).replace(/^ct:/,''),sym=s.byName.get(name.toUpperCase());if(!sym)throw Error('Unknown cTrader symbol.');const raw=account.slice(3);
         const ps=[...s.positions.values()].filter(p=>p.raw===raw&&p.symbolId===sym.id);if(!ps.length)throw Error('No open position on '+name+'.');const q=s.spots.get(sym.id);
         for(const p of ps){if(q&&(kind==='sl'?(p.side==='buy'?price>=q.bid:price<=q.ask):(p.side==='buy'?price<=q.bid:price>=q.ask)))throw Error((kind==='sl'?'SL':'TP')+' is on the wrong side of the market.')}
@@ -245,15 +271,16 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       if(kind==='sl'?(side==='sell'?price>=l.p:price<=l.p):(side==='sell'?price<=l.p:price>=l.p))throw Error((kind==='sl'?'SL':'TP')+' is on the wrong side of the market.');
       if(Math.abs(price-l.p)/l.p*100>guard(account).rules.maxDeviationPct)throw Error('Preț prea departe de piață.');
       log('attach',kind.toUpperCase(),side,qty,symbol,'@',price);const r=await s.newOrder({account,symbol,exchange,side,type,qty,price,tag:'zafa-'+kind});if(r?.basket)attached.add(r.basket);return true},
-    async cancel(m){if(isCt(m))return await ctOps.ctCancel(m);log('cancel',m.basket);await need().cancel({account:String(m.account),basket:String(m.basket)});return true},
-    async cancelAll(m){if(isCt(m)){await needCt().cancelAll({account:String(m.account)});return true}log('cancel all');await need().cancelAll({account:String(m.account)});return true},
-    async flatten(m){if(isCt(m))return await ctOps.ctFlatten(m);const s=need(),account=String(m.account);if(m.symbol){log('flatten',m.symbol);await s.cancelAll({account}).catch(()=>{});await s.exitPosition({account,symbol:String(m.symbol),exchange:String(m.exchange)})}else await flattenAll(account,'manual');return true},
-    async kill(m){if(isCt(m))return await ctOps.ctKill(m);const account=String(m.account);const lk=guard(account).lock('kill','STOP TOTAL · reia la 18:00 New York');persist();await flattenAll(account,'STOP TOTAL');broadcast('lock',{account,lock:lk});return guardView(account)}
+    async cancel(m){if(isCt(m))return await ctOps.ctCancel(m);log('cancel',m.basket);const s=need(),account=String(m.account),o=s.orders.get(String(m.basket)),cs=account===copier.leader&&copier.on?counterparts(o):[];await s.cancel({account,basket:String(m.basket)});for(const c of cs)s.cancel({account:c.account,basket:c.basket}).catch(e=>copyNote(c.account,o?.symbol,'could not cancel the copy: '+e.message));return true},
+    async cancelAll(m){if(isCt(m)){await needCt().cancelAll({account:String(m.account)});return true}log('cancel all');const account=String(m.account);await need().cancelAll({account});for(const a of following(account))need().cancelAll({account:a}).catch(e=>copyNote(a,'','cancel all failed: '+e.message));return true},
+    async flatten(m){if(isCt(m))return await ctOps.ctFlatten(m);const s=need(),account=String(m.account);const one=async a=>{if(m.symbol){log('flatten',a,m.symbol);await s.cancelAll({account:a}).catch(()=>{});if(positionOf(a,String(m.symbol)))await s.exitPosition({account:a,symbol:String(m.symbol),exchange:String(m.exchange)})}else await flattenAll(a,'manual')};const fl=following(account);await one(account);for(const a of fl)one(a).catch(e=>copyNote(a,m.symbol,'flatten failed: '+e.message));return true},
+    async kill(m){if(isCt(m))return await ctOps.ctKill(m);const account=String(m.account);const lk=guard(account).lock('kill','STOP TOTAL · reia la 18:00 New York');persist();await flattenAll(account,'STOP TOTAL');for(const a of following(account))flattenAll(a,'STOP TOTAL on the copier leader').catch(()=>{});broadcast('lock',{account,lock:lk});return guardView(account)},
+    async copier(m){if(m&&m.set){const s=need(),ids=new Set(s.accounts.map(a=>a.id)),c=cleanCopier(m.set);if(c.leader&&!ids.has(c.leader))throw Error('Unknown leader account.');for(const f of c.followers)if(!ids.has(f.account))throw Error('Unknown account '+f.account+'.');if(m.set.on&&!c.leader)throw Error('Choose the leader account.');if(m.set.on&&!c.followers.some(f=>f.on))throw Error('Turn on at least one follower account.');copier=c;persist();log('copier',c.on?'ON':'off',c.leader||'',c.followers.filter(f=>f.on).map(f=>f.account+(f.mode==='fixed'?' '+f.value+' ct':' ×'+f.value)+' max '+f.max).join(', '));broadcast('copier',copier)}return copier}
   };
 
   async function handle(conn,text){
     let m;try{m=JSON.parse(text)}catch{return}
-    if(!m||typeof m!=='object'||typeof m.op!=='string'||!Object.hasOwn(ops,m.op)){conn.send({id:m?.id,ok:false,error:'unknown op'});return}
+    if(!m||typeof m!=='object'||typeof m.op!=='string'||m.op.startsWith('_')||!Object.hasOwn(ops,m.op)){conn.send({id:m?.id,ok:false,error:'unknown op'});return}
     try{const result=await ops[m.op](m,conn);conn.send({id:m.id,ok:true,result})}
     catch(e){conn.send({id:m.id,ok:false,error:String(e?.message||e).slice(0,300)})}
   }

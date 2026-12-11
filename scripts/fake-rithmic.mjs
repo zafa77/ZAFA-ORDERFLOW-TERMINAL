@@ -25,7 +25,7 @@ function synth(){
 }
 
 export const schema=synth();
-export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map(),noFront:false,denyLogin:false};
+export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map(),noFront:false,denyLogin:false,accounts:[['ACC1','Eval 50K']]};
 
 
 export class FakeWS{
@@ -38,9 +38,9 @@ export class FakeWS{
     switch(name){
       case 'RequestLogin':if(m.password!=='good-pass'||control.denyLogin){this.reply(R,{...u,rp_code:['13','permission denied']});break}this.infra=m.infra_type;done({heartbeat_interval:60,fcm_id:'FCM',ib_id:'IB'});break;
       case 'RequestLoginInfo':done({fcm_id:'FCM',ib_id:'IB',user_type:'USER_TYPE_TRADER'});break;
-      case 'RequestAccountList':this.reply(R,{...u,rq_handler_rp_code:['0'],account_id:'ACC1',account_name:'Eval 50K',fcm_id:'FCM',ib_id:'IB'});done();break;
+      case 'RequestAccountList':for(const [id,name] of control.accounts)this.reply(R,{...u,rq_handler_rp_code:['0'],account_id:id,account_name:name,fcm_id:'FCM',ib_id:'IB'});done();break;
       case 'RequestTradeRoutes':this.reply(R,{...u,rq_handler_rp_code:['0'],fcm_id:'FCM',ib_id:'IB',exchange:'CME',trade_route:'simulator',status:'UP',is_default:true});done();break;
-      case 'RequestPnLPositionSnapshot':done();this.reply('AccountPnLPositionUpdate',{account_id:'ACC1',account_balance:'50000',open_position_pnl:'0',day_pnl:'0'});break;
+      case 'RequestPnLPositionSnapshot':done();for(const [id] of control.accounts)this.reply('AccountPnLPositionUpdate',{account_id:id,account_balance:'50000',open_position_pnl:'0',day_pnl:'0'});break;
       case 'RequestFrontMonthContract':if(control.noFront){this.reply(R,{...u,rp_code:['7','no data']});break}done({symbol:m.symbol,trading_symbol:m.symbol+'Z6',trading_exchange:m.exchange});break;
       case 'RequestDepthByOrderSnapshot':if(control.noMbo){this.reply(R,{...u,rp_code:['13','permission denied']});break}
         this.reply(R,{...u,rq_handler_rp_code:['0'],symbol:m.symbol,exchange:m.exchange,depth_side:'SELL',depth_price:21000.25,depth_size_64:[5],depth_order_priority:[1],exchange_order_id:['ICE1']});done();break;

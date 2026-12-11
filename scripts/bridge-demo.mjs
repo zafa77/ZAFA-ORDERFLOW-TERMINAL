@@ -4,6 +4,8 @@ import {createBridge} from '../bridge/zafa-bridge.mjs';
 import {RithmicSession,TID} from '../bridge/rithmic.mjs';
 import {encode} from '../bridge/proto.mjs';
 import {schema,control,FakeWS} from './fake-rithmic.mjs';
+// DEMO_ACCOUNTS=3 gives the simulated user several accounts (copier testing)
+if(Number(process.env.DEMO_ACCOUNTS)>1)control.accounts=Array.from({length:Math.min(6,Number(process.env.DEMO_ACCOUNTS))},(_,i)=>['ACC'+(i+1),i?'Follow '+i:'Lead 50K']);
 const port=Number(process.argv[2]||8771);
 const b=createBridge({port,gateway:'wss://fake.demo',appName:'ZAFA Terminal (DEMO)',appVersion:'0',token:process.env.DEMO_TOKEN},{schema,stateFile:null,systems:async()=>['Rithmic Test (DEMO)'],Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
 await b.listen();

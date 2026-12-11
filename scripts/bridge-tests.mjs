@@ -227,6 +227,37 @@ await bridge.close();
  eq(await b5.autoCtLogin(),false,'unreadable vault: no crash, asks to log in again');ok(logs.some(l=>/Saved cTrader login did not work/.test(l)));
  await b.ops.ctLogin({env:'demo',clientId:'cid',clientSecret:'good-secret',accessToken:'tok',remember:false}).catch(()=>{});ok(!ex(file),'unticking Remember forgets it');await b.ops.ctLogout()}
 
+// ---------- copier: leader orders repeated on follower accounts, each through its own guard ----------
+{control.accounts=[['ACC1','Lead'],['ACC2','Follow A'],['ACC3','Follow B']];const lines=[];
+ const b=createBridge({port:18779,gateway:'wss://fake',appName:'T',appVersion:'1',token:'c0py'},{schema,stateFile:null,log:(...a)=>lines.push(a.join(' ')),systems:async()=>['Rithmic Test'],Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
+ await b.ops.login({user:'u',password:'good-pass',system:'Rithmic Test'});eq(b.session.accounts.map(a=>a.id),['ACC1','ACC2','ACC3'],'three accounts');
+ eq((await b.ops.copier()).on,false,'copier off by default');
+ await rejects(b.ops.copier({set:{on:true,leader:'ACC1',followers:[{account:'NOPE',on:true}]}}),/Unknown account/,'unknown follower refused');
+ await rejects(b.ops.copier({set:{on:true,leader:'ACC1',followers:[{account:'ACC2',on:false}]}}),/at least one/,'needs an active follower');
+ const c=await b.ops.copier({set:{on:true,leader:'ACC1',followers:[{account:'ACC2',on:true,mode:'ratio',value:2,max:3},{account:'ACC3',on:true,mode:'fixed',value:1,max:5},{account:'ACC1',on:true}]}});
+ eq([c.on,c.followers.length,c.followers[0].max],[true,2,3],'leader cannot follow itself; settings cleaned');
+ const px=21000;b.last.set('MNQZ6',{p:px,t:Date.now()});control.last=px;
+ const n0=sent.length;await rejects(b.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1}),/SL/,'leader guard refuses');eq(sent.length,n0,'refused leader: nothing copied');
+ const r=await b.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:2,sl:20990,tp:21020});await wait(30);
+ const brs=sent.slice(n0).filter(x=>x.name==='RequestBracketOrder').map(x=>[x.m.account_id,Number(x.m.quantity_64)]).sort();
+ eq(brs,[['ACC1',2],['ACC2',3],['ACC3',1]],'copies: ×2 capped at 3, fixed 1');
+ // moving the leader's SL moves the copies' SL
+ const leg=[...b.session.orders.values()].find(o=>o.parent===r.basket&&o.type==='stop'&&o.working);ok(leg,'leader SL leg');
+ const m0=sent.length;await b.ops.modify({account:'ACC1',basket:leg.basket,price:20985});await wait(20);
+ eq(sent.slice(m0).filter(x=>x.name==='RequestModifyOrder').map(x=>x.m.account_id).sort(),['ACC1','ACC2','ACC3'],'SL move mirrored on followers');
+ // a locked follower is skipped and reported; the leader and the other follower still trade
+ await b.ops.kill({account:'ACC3'});lines.length=0;const k0=sent.length;
+ await b.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'sell',type:'limit',qty:1,price:21010,sl:21030});await wait(20);
+ eq(sent.slice(k0).filter(x=>x.name==='RequestBracketOrder').map(x=>x.m.account_id).sort(),['ACC1','ACC2'],'locked follower skipped');ok(lines.some(l=>/copier skipped ACC3/.test(l)),'skip is reported');
+ // cancel all and flatten follow the leader
+ const f0=sent.length;await b.ops.cancelAll({account:'ACC1'});await wait(20);eq(sent.slice(f0).filter(x=>x.name==='RequestCancelAllOrders').map(x=>x.m.account_id).sort(),['ACC1','ACC2','ACC3'],'cancel all reaches every follower');
+ const e0=sent.length;await b.ops.flatten({account:'ACC1',symbol:'MNQZ6',exchange:'CME'});await wait(30);ok(sent.slice(e0).some(x=>x.name==='RequestExitPosition'&&x.m.account_id==='ACC2'),'flatten mirrored on the follower with a position');
+ // a follower's own order is never copied; noCopy and copier off stop copies
+ const o0=sent.length;await b.ops.order({account:'ACC2',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990});await wait(20);eq(sent.slice(o0).filter(x=>x.name==='RequestBracketOrder').map(x=>x.m.account_id),['ACC2'],'follower orders stay on the follower');
+ await b.ops.copier({set:{...c,on:false}});const p0=sent.length;await b.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990});await wait(20);
+ eq(sent.slice(p0).filter(x=>x.name==='RequestBracketOrder').map(x=>x.m.account_id),['ACC1'],'copier off: only the leader');
+ await b.ops.logout();control.accounts=[['ACC1','Eval 50K']];}
+
 // ---------- optional: real kit on this computer ----------
 if(process.env.ZAFA_RITHMIC_KIT){const real=loadProtoDir(process.env.ZAFA_RITHMIC_KIT);eq(checkSchema(real),true,'real kit has every template');const b=encode(real,'RequestNewOrder',{template_id:312,symbol:'MNQZ6',quantity_64:1,price_type:'MARKET'});eq(decode(real,'RequestNewOrder',b).price_type,'MARKET','real kit roundtrip')}
 console.log('ZAFA Bridge: '+n+' assertions passed (fake gateway, no credentials, no network).');
