@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html'];
-const scripts=['terminal.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js'];
+const scripts=['terminal.js','academy-app.js','privacy.js','home.js','calendar.js','community.js','chart-link.js','market-data.js','advanced-flow.js','flow-alerts.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js'];
 const styles=['zafa-trade.css','zen.css','site.css','holo.css'];
 const assets=[...pages,...scripts,...styles,'_headers'];
 const secretPatterns=[
@@ -24,5 +24,6 @@ const bridgeTests=spawnSync(process.execPath,[resolve(root,'scripts/bridge-tests
 const exec=spawnSync(process.execPath,[resolve(root,'scripts/exec-tests.mjs')],{cwd:root,encoding:'utf8'});if(exec.status!==0)fail('Execution core tests failed: '+exec.stderr);console.log(exec.stdout.trim());
 const prop=spawnSync(process.execPath,[resolve(root,'scripts/prop-tests.mjs')],{cwd:root,encoding:'utf8'});if(prop.status!==0)fail('Prop rules tests failed: '+prop.stderr);console.log(prop.stdout.trim());
 const iceT=spawnSync(process.execPath,[resolve(root,'scripts/iceberg-tests.mjs')],{cwd:root,encoding:'utf8'});if(iceT.status!==0)fail('Iceberg tests failed: '+iceT.stderr);console.log(iceT.stdout.trim());
+const faT=spawnSync(process.execPath,[resolve(root,'scripts/flow-alerts-tests.mjs')],{cwd:root,encoding:'utf8'});if(faT.status!==0)fail('Order-flow alert tests failed: '+faT.stderr);console.log(faT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
 console.log('ZAFA: verified '+assets.length+' public assets. Deployment output: dist/. No server code, secrets or SQL copied.');
