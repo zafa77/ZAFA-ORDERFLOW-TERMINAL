@@ -156,7 +156,8 @@ class Excursions{
     const ks=Object.keys(this.done);if(ks.length>3000)for(const x of ks.slice(0,ks.length-3000))delete this.done[x]}
   // feed every fill once, in time order (fills may be re-read from storage: the ones already seen are skipped)
   sync(fills){for(const f of fills){const sig=f.t+'|'+f.acct+'|'+f.sym+'|'+f.side+'|'+f.qty+'|'+f.price;if(f.t<this.lastT||(f.t===this.lastT&&this.seen.includes(sig)))continue;if(f.t>this.lastT){this.lastT=f.t;this.seen=[]}this.seen.push(sig);this.fill(f)}}
-  price(sym,p,acct){if(!pos(p))return false;const r=xRoot(sym);let hit=false;for(const k in this.open){const [a,s]=k.split('|');if(s!==r||(acct&&a!==acct))continue;const o=this.open[k];o.hi=Math.max(o.hi,p);o.lo=Math.min(o.lo,p);hit=true}return hit}
+  // acct: only that account; '!acct': every account but that one and its sub-accounts (acct:…)
+  price(sym,p,acct){if(!pos(p))return false;const r=xRoot(sym),not=acct&&acct[0]==='!'?acct.slice(1):null;let hit=false;for(const k in this.open){const [a,s]=k.split('|');if(s!==r||(not?a===not||a.startsWith(not+':'):acct&&a!==acct))continue;const o=this.open[k];o.hi=Math.max(o.hi,p);o.lo=Math.min(o.lo,p);hit=true}return hit}
   of(trip){return this.done[Excursions.key(trip.acct,trip.sym,trip.t0)]||null}
   toJSON(){return {open:this.open,done:this.done,lastT:this.lastT,seen:this.seen}}}
 // MAE / MFE of one round trip, in price points (always >= 0): the worst move against it and the best move for it

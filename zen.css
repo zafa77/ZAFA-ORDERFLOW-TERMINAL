@@ -138,6 +138,8 @@ body.zen .zt-chip[aria-pressed=true]{border-color:var(--z-accent)}
 body.zen .ztj-stats div,body.zen #ztjCurve{border-color:var(--z-line);background:#0E1220}
 /* indicator chips under the price */
 #zenChips{position:fixed;left:16px;top:70px;z-index:44;display:flex;flex-wrap:wrap;gap:6px;max-width:min(720px,calc(100vw - 400px));pointer-events:none}
+/* the replay bar sits at the top of the chart: the indicator chips move below it */
+@media(min-width:761px){body:has(#replayBar:not([hidden])) #zenChips{top:118px}}
 body.zen-tools #zenChips{left:72px}
 .zen-chip{pointer-events:auto;display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 11px;border-radius:999px;background:var(--z-panel);border:1px solid var(--z-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font:700 11.5px Manrope,"Segoe UI",sans-serif;color:var(--z-text);animation:zen-pop .35s var(--z-ease) both}
 .zen-chip .zc-name{margin-right:4px;white-space:nowrap}
