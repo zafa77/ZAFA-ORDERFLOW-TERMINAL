@@ -7,7 +7,7 @@ import {schema,control,FakeWS} from './fake-rithmic.mjs';
 // DEMO_ACCOUNTS=3 gives the simulated user several accounts (copier testing)
 if(Number(process.env.DEMO_ACCOUNTS)>1)control.accounts=Array.from({length:Math.min(6,Number(process.env.DEMO_ACCOUNTS))},(_,i)=>['ACC'+(i+1),i?'Follow '+i:'Lead 50K']);
 const port=Number(process.argv[2]||8771);
-const b=createBridge({port,gateway:'wss://fake.demo',appName:'ZAFA Terminal (DEMO)',appVersion:'0',token:process.env.DEMO_TOKEN},{schema,stateFile:null,systems:async()=>['Rithmic Test (DEMO)'],Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
+const b=createBridge({port,gateway:'wss://fake.demo',appName:'ZAFA Terminal (DEMO)',appVersion:'0',token:process.env.DEMO_TOKEN},{schema,stateFile:null,systems:async()=>['Rithmic Test'],Session:class extends RithmicSession{constructor(o){super({...o,WS:FakeWS})}}});
 await b.listen();
 const push=(ws,name,obj)=>{const x=encode(schema,name,{template_id:TID[name],...obj});ws.onmessage?.({data:x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength)})};
 let px=21000,prevB=[],prevA=[];const lvl=new Map();// price*4 → resting size; sizes drift slowly so the heatmap shows bands, with a few sticky walls
