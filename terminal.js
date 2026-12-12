@@ -448,8 +448,10 @@ function fpUnit(){return fp.input==='volume'?baseUnit():fp.input==='count'?(isHL
 function fpGroup(rowHeight){
 const px=Math.max(.00001,rowHeight),base=Math.max(18,fp.font+6),minimum=fp.readable?Math.ceil(base/px*500):1;
 // The readability floor is the starting point, not a clamp on the auto factor.
-const desiredPixels=fp.readable?base*(1+(fp.factor-5)/70):Math.max(12,fp.font+2)*fp.factor/70;
-const raw=Math.max(1,Math.ceil(desiredPixels/px*500)),nice=10**Math.floor(Math.log10(raw)),step=(raw/nice<=1?1:raw/nice<=2?2:raw/nice<=5?5:10)*nice;
+// factor 5 = the readable minimum, 70 (default) = rows twice as tall, 200 = four times; fine steps (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^n)
+// so every few points of factor change the grouping (the old 1/2/5 steps made factors 20-70 identical)
+const desiredPixels=fp.readable?base*(1+(fp.factor-5)/65):Math.max(12,fp.font+2)*fp.factor/70;
+const raw=Math.max(1,Math.ceil(desiredPixels/px*500)),nice=10**Math.floor(Math.log10(raw)),step=Math.max(1,Math.round(([1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(v=>v*nice>=raw-1e-9)||10)*nice));
 if(isRT()){const c=rtCents(),need=n=>Math.max(1,Math.ceil(n/c)),pick=n=>[1,2,3,4,5,8,10,15,20,25,40,50,100,200,500,1000].find(v=>v>=n)||1000;if(fp.grouping==='manual')return c*Math.max(fp.ticks,fp.readable?need(minimum):1);return c*pick(Math.max(need(raw),fp.readable?need(minimum):1))}
 const requested=fp.grouping==='manual'?fp.ticks:Math.max(step,instrumentProfile().fpFloor);
 return Math.max(1,Math.min(1000000,Math.max(minimum,requested)))}
