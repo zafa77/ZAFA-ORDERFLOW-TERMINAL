@@ -190,3 +190,6 @@ body.zen.zen-ready>main{animation:zen-veil-in .5s cubic-bezier(.16,1,.3,1) both}
    Multi-chart panes are inverted back (the chart has its own white colours, each pane applies the theme itself) */
 html.zen-light{filter:invert(1) hue-rotate(180deg);background:#000}
 html.zen-light #chart,html.zen-light img,html.zen-light video,html.zen-light iframe,html.zen-light #zenTheme .zen-sw,html.zen-light #zenTheme .zen-bgsw,html.zen-light #zenTheme [data-pair]{filter:invert(1) hue-rotate(180deg)}
+/* the data status row under the chart (trades buffered, history, Load older...) is hidden unless switched on in Chart Appearance;
+   it still appears by itself when loading candles failed and Retry is offered. Older candles load when the chart is dragged to its start. */
+body.zen:not(.show-status) .mainchart .replay:not(:has(#historyRetry:not([hidden]))){display:none!important}
