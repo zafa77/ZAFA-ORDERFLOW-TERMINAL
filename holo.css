@@ -86,3 +86,11 @@ html body.zen .zt-body input:not([type=checkbox]):focus,html body.zen .zt-body s
 body.zsite main p a,body.zsite main td a,body.zsite main li a{text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:rgba(255,107,90,.35);transition:text-decoration-color .3s,color .3s}
 body.zsite main p a:hover,body.zsite main td a:hover,body.zsite main li a:hover{text-decoration-color:currentColor;color:#FFB4A6}
 html body .zfoot{border-top:0!important;background:linear-gradient(90deg,transparent,rgba(232,201,135,.35),rgba(180,140,255,.25),rgba(79,209,197,.3),transparent) top/100% 1px no-repeat}
+
+/* ---- platform windows: iridescent border that follows the pointer (works on scrolling dialogs) ---- */
+html body.zen .holo-rim{border:1px solid transparent!important;transition:--hp .6s cubic-bezier(.16,1,.3,1),--hx .18s linear,--hy .18s linear;
+  background:linear-gradient(var(--z-solid,#141929),var(--z-solid,#141929)) padding-box,radial-gradient(280px circle at var(--hx) var(--hy),rgba(255,255,255,calc(var(--hp)*.8)),transparent 70%) border-box,conic-gradient(from 200deg,rgba(232,201,135,.6),rgba(255,107,90,.55),rgba(180,140,255,.55),rgba(79,209,197,.55),rgba(168,236,255,.55),rgba(232,201,135,.6)) border-box!important}
+html body.zen .holo-rim:hover{box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 60px -22px rgba(232,201,135,.3)!important}
+/* small boxes in the trade ticket keep their own colours; only the rim and a faint sheen are added */
+html body.zen .zt-body .holo-lite{border-color:transparent!important}
+html body.zen .zt-ct>summary.holo{overflow:hidden}
