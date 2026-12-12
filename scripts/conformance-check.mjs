@@ -1,9 +1,12 @@
 // Reads a bridge session log (--log conformance.jsonl) and says which steps of bridge/CONFORMANCE.md it shows.
-// Usage: node scripts/conformance-check.mjs [conformance.jsonl] [--since 2026-12-10]
+// Usage: node scripts/conformance-check.mjs [log.jsonl] [--since 2026-12-10]   (default: %APPDATA%\ZAFA\logs\conformance.jsonl, written by the launcher)
 // Reads only the local file; prints no user names, accounts or order ids.
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
 const args=process.argv.slice(2),si=args.indexOf('--since'),since=si>=0?args[si+1]:null;
-const file=args.find((a,i)=>!a.startsWith('--')&&args[i-1]!=='--since')||'conformance.jsonl';
+// default: the log of the ZAFA launcher (%APPDATA%\ZAFA\logs), else conformance.jsonl in this folder
+const launcherLog=process.env.APPDATA?join(process.env.APPDATA,'ZAFA','logs','conformance.jsonl'):null;
+const file=args.find((a,i)=>!a.startsWith('--')&&args[i-1]!=='--since')||(launcherLog&&existsSync(launcherLog)?launcherLog:'conformance.jsonl');
 const rows=readFileSync(file,'utf8').split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch{return null}}).filter(r=>r&&(!since||r.t>=since));
 const ok=r=>!r.rp_code||r.rp_code[0]==='0';
 const has=(msg,f=()=>true)=>rows.some(r=>r.msg===msg&&f(r));
