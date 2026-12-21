@@ -268,3 +268,4 @@ body.zen .indicator-window input[type=file]::file-selector-button:hover{backgrou
 #zenEmpty[hidden]{display:none}
 #zenEmpty b{font-size:15px;color:var(--z-text)}#zenEmpty span{font-size:12px;color:var(--z-muted)}#zenEmpty .zen-btn{margin-top:6px;padding:8px 16px}
 body.zen.zen-empty #chart{background-image:repeating-linear-gradient(0deg,transparent 0 63px,rgba(120,135,170,.07) 63px 64px),repeating-linear-gradient(90deg,transparent 0 95px,rgba(120,135,170,.05) 95px 96px)}
+body.zen .ws-tech{border-top:1px solid var(--z-line);padding-top:8px}body.zen .ws-tech summary{cursor:pointer;color:var(--z-muted);font:600 12px Manrope,sans-serif;list-style:none}body.zen .ws-tech summary::-webkit-details-marker{display:none}body.zen .ws-tech summary::after{content:' ▸'}body.zen .ws-tech[open] summary::after{content:' ▾'}body.zen .ws-tech>button{margin-top:8px}
