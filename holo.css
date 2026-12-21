@@ -98,3 +98,7 @@ html body.zen .zt-body .holo-lite{border-color:transparent!important}
 html body.zen .zt-ct>summary.holo{overflow:hidden}
 /* scrolling windows already carry the iridescent rim; the absolute sheen layer would scroll with the content and show as a stray frame */
 html body .holo-rim.holo::before,html body .holo-rim.holo::after{display:none!important}
+/* hover feedback that the site and the platform share */
+.lang-switch button{transition:background .12s,color .12s}
+.lang-switch button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.07)!important;color:#E8ECF6!important}
+.zfoot a{transition:color .12s}.zfoot a:hover{color:#E8ECF6!important;text-decoration:underline;text-underline-offset:3px}

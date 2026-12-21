@@ -54,6 +54,10 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 #zenTop .tf-group{display:flex;gap:2px}#zenTop .chart-kind select,#zenTop .chart-kind input{background:transparent;border:0;color:var(--z-muted);font:600 12px Manrope,sans-serif;padding:6px 6px;border-radius:9px}#zenTop .chart-kind select option{background:#141929;color:var(--z-text)}#zenTop .chart-kind input{width:62px;background:#262C42;color:var(--z-text)}#zenTop .chart-kind span{color:var(--z-muted);font:600 11px Manrope,sans-serif}
 #zenTop .tf-group button{background:none!important;border:0!important;border-radius:9px!important;color:var(--z-muted)!important;padding:6px 10px!important;font:600 12px Manrope,sans-serif!important;cursor:pointer}
 #zenTop .tf-group button[aria-pressed=true],#zenTop .tf-group button.active{background:#262C42!important;color:var(--z-text)!important}
+/* shared hover for ghost buttons in the header */
+#zenTop .tf-group button,#zenTop .zen-zoom,#zenTop .zen-more,#zenTop #marketSelect,#zenTop .chart-kind select{transition:background var(--t-fast,120ms),color var(--t-fast,120ms)}
+#zenTop .tf-group button:not([aria-pressed=true]):not(.active):hover,#zenTop .zen-zoom:hover,#zenTop .zen-more:hover,#zenTop #marketSelect:hover,#zenTop .chart-kind select:hover{background:color-mix(in srgb,var(--z-text) 8%,transparent)!important;color:var(--z-text)!important}
+#zenTop .zen-brand{border-radius:10px;padding:4px 6px;margin:-4px -6px;transition:background var(--t-fast,120ms)}#zenTop .zen-brand:hover{background:color-mix(in srgb,var(--z-text) 8%,transparent)}
 #zenTop #marketSelect{background:transparent;border:0;color:var(--z-text);font:700 12px Manrope,sans-serif;padding:6px 8px;border-radius:9px;cursor:pointer;max-width:200px}
 #zenTop #marketSelect option,#zenTop #marketSelect optgroup{background:#141929;color:var(--z-text)}
 #zenTop .zen-sep{width:1px;height:22px;background:var(--z-line);margin:0 4px}
@@ -76,7 +80,7 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 
 /* dock */
 #zenDock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;gap:3px;border-radius:22px;padding:7px;animation:zen-up .6s var(--z-ease) .15s both;max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
-#zenDock button,#zenDock a{position:relative;width:64px;height:56px;border:0;border-radius:15px;background:transparent;color:var(--z-text);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 10px Manrope,sans-serif;text-decoration:none;flex:none;transition:transform .2s var(--z-ease),background .2s,color .2s}
+#zenDock button,#zenDock a{position:relative;width:64px;height:56px;border:0;border-radius:15px;background:transparent;color:var(--z-text);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 11px Manrope,sans-serif;text-decoration:none;flex:none;transition:transform .2s var(--z-ease),background .2s,color .2s}
 #zenDock button:hover,#zenDock a:hover{transform:translateY(-4px);background:#1D2338}
 #zenDock [aria-pressed=true]{background:var(--z-accent)!important;color:var(--z-on-accent)!important}
 #zenDock .zen-dsep{width:1px;margin:10px 3px;background:var(--z-line);flex:none}
