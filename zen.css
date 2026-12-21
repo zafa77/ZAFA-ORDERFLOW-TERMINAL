@@ -57,8 +57,20 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 #zenTop #marketSelect{background:transparent;border:0;color:var(--z-text);font:700 12px Manrope,sans-serif;padding:6px 8px;border-radius:9px;cursor:pointer;max-width:200px}
 #zenTop #marketSelect option,#zenTop #marketSelect optgroup{background:#141929;color:var(--z-text)}
 #zenTop .zen-sep{width:1px;height:22px;background:var(--z-line);margin:0 4px}
-#zenTop .zen-right{display:flex;align-items:center;gap:8px}
+#zenTop .zen-right{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+#zenTop .zen-brand,#zenTop .zen-sym{flex:none}
+#zenTop .zen-pill{flex:0 1 auto;min-width:0;position:relative}
+#zenTop .tf-group{min-width:0;overflow-x:auto;scrollbar-width:none}#zenTop .tf-group::-webkit-scrollbar{display:none}
+#zenTop .zen-zoomset{display:flex;align-items:center;gap:2px;flex:none}
+#zenTop .zen-more{display:none;background:none;border:0;color:var(--z-muted);font:800 16px/1 Manrope,sans-serif;padding:5px 9px;border-radius:9px;cursor:pointer;flex:none}
+#zenTop .zen-more[aria-expanded=true]{background:#262C42;color:var(--z-text)}
+#zenTheme .zen-lang small{margin-bottom:6px}
 #zenTop #connection{border-radius:999px;padding:8px 13px;font:600 11px Manrope,sans-serif;background:var(--z-panel);border:1px solid var(--z-line);white-space:nowrap}
+#zenTop #zenTrade{flex:none}
+/* below 1600 px the connection badge becomes a coloured dot; the full text is its tooltip */
+@media (max-width:1599px){#zenTop #connection{font-size:0;letter-spacing:0;width:30px;height:30px;padding:0;display:grid;place-items:center;cursor:help}#zenTop #connection::before{content:'';width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}}
+/* below 1366 px zoom, fit, live and clean fold into the ... menu */
+@media (max-width:1365px){#zenTop .zen-more{display:block}#zenTop .zen-zoomset{display:none;position:absolute;top:calc(100% + 8px);right:0;padding:5px;border-radius:12px;background:var(--z-solid,#141929);border:1px solid var(--z-line);box-shadow:0 14px 40px rgba(0,0,0,.45);z-index:5}#zenTop .zen-pill.zen-more-open .zen-zoomset{display:flex}#zenTop #marketSelect{max-width:150px}}
 #zenTrade{border:0;border-radius:999px;padding:9px 18px;font:800 13px Manrope,sans-serif;cursor:pointer;background:#262C42;color:var(--z-text);transition:background .2s,color .2s,transform .2s}
 #zenTrade:hover{transform:translateY(-1px)}#zenTrade[aria-pressed=true]{background:var(--z-accent);color:var(--z-on-accent)}
 
