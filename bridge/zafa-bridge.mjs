@@ -22,7 +22,7 @@ const TEST_GATEWAY='wss://rituz00100.rithmic.com:443';
 export const TEST_SYSTEMS=/^Rithmic (Test|Paper Trading)$/i;
 
 export function parseArgs(argv){
-  const o={port:8770,gateway:TEST_GATEWAY,appName:'ZAFA Terminal',appVersion:'0.1.0',kit:process.env.ZAFA_RITHMIC_KIT||null,approved:false,log:null,logMd:false,ctrader:false,ctraderLive:false};
+  const o={port:8770,gateway:TEST_GATEWAY,appName:'anza:ZAFA Terminal',appVersion:'0.1.0',kit:process.env.ZAFA_RITHMIC_KIT||null,approved:false,log:null,logMd:false,ctrader:false,ctraderLive:false};
   for(let i=0;i<argv.length;i++){const k=argv[i],v=argv[i+1];
     if(k==='--kit'){o.kit=v;i++}else if(k==='--port'){o.port=Number(v);i++}else if(k==='--gateway'){o.gateway=v;i++}
     else if(k==='--app-name'){o.appName=v;i++}else if(k==='--app-version'){o.appVersion=v;i++}else if(k==='--log'){o.log=v;i++}else if(k==='--log-md')o.logMd=true;else if(k==='--approved')o.approved=true;else if(k==='--ctrader')o.ctrader=true;else if(k==='--ctrader-live'){o.ctrader=true;o.ctraderLive=true}else if(k==='--help'||k==='-h')o.help=true}
