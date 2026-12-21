@@ -251,3 +251,15 @@ html.zen-light #chart,html.zen-light img,html.zen-light video,html.zen-light ifr
 /* the data status row under the chart (trades buffered, history, Load older...) is hidden unless switched on in Chart Appearance;
    it still appears by itself when loading candles failed and Retry is offered. Older candles load when the chart is dragged to its start. */
 body.zen:not(.show-status) .mainchart .replay:not(:has(#historyRetry:not([hidden]))){display:none!important}
+/* one input style in windows: dark field, theme-accent focus, clear disabled state, styled file picker */
+body.zen .indicator-window input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),body.zen .indicator-window select{background:#0E1220!important;border:1px solid var(--z-line)!important;border-radius:8px!important;color:var(--z-text)!important;padding:7px 9px;font:500 12px Manrope,sans-serif;outline:none;transition:border-color var(--t-fast,120ms),box-shadow var(--t-fast,120ms)}
+body.zen .indicator-window input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):focus,body.zen .indicator-window select:focus{border-color:var(--z-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--z-accent) 22%,transparent)}
+body.zen .indicator-window input::placeholder{color:var(--z-muted);opacity:.7}
+body.zen .indicator-window input[readonly]{cursor:default}
+body.zen .indicator-window button{transition:background var(--t-fast,120ms),border-color var(--t-fast,120ms)}
+body.zen .indicator-window button:not(:disabled):hover{background:#232A42}
+body.zen .indicator-window button:disabled{opacity:.45;cursor:not-allowed}
+body.zen .indicator-window input[type=checkbox]{accent-color:var(--z-accent)}
+body.zen .indicator-window input[type=file]{color:var(--z-muted);font:500 12px Manrope,sans-serif}
+body.zen .indicator-window input[type=file]::file-selector-button{background:#1A2034;border:1px solid var(--z-line);color:var(--z-text);border-radius:9px;padding:7px 12px;margin-right:10px;font:600 12px Manrope,sans-serif;cursor:pointer;transition:background var(--t-fast,120ms)}
+body.zen .indicator-window input[type=file]::file-selector-button:hover{background:#232A42}
