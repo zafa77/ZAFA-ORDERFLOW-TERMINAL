@@ -102,3 +102,5 @@ html body .holo-rim.holo::before,html body .holo-rim.holo::after{display:none!im
 .lang-switch button{transition:background .12s,color .12s}
 .lang-switch button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.07)!important;color:#E8ECF6!important}
 .zfoot a{transition:color .12s}.zfoot a:hover{color:#E8ECF6!important;text-decoration:underline;text-underline-offset:3px}
+/* scrolled nav: a page-coloured band fills the gap above and beside it, so headings never show around the floating bar */
+html body .znav.solid{box-shadow:0 -20px 0 12px rgba(11,14,26,.96),0 20px 50px -30px rgba(0,0,0,.9)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
