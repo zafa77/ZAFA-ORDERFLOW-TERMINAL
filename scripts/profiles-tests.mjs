@@ -40,4 +40,10 @@ ok(P.tpo([],{start:0,row:1}).rows.size===0,'no candles -> empty TPO');
 // LVN between two humps that are far apart, with a smaller second hump
 {const m=new Map();for(let p=0;p<=60;p++)m.set(p,1);const hump=(c,h,w)=>{for(let i=-w;i<=w;i++)m.set(c+i,(m.get(c+i)||0)+h*(1-Math.abs(i)/(w+1)))};hump(12,100,6);hump(48,30,5);
  const z=P.lowVolumeNodes(m,{row:1,look:16,minPeak:.12,smooth:1,edgeRows:2});ok(z.length>=1&&z[0].price>20&&z[0].price<42,'LVN found between a big and a smaller hump');}
+// London, NY and Asia cash sessions
+{const l=P.session(Date.UTC(2026,11,21,12,0),'london');ok(l.start===Date.UTC(2026,11,21,8,0)&&l.end===Date.UTC(2026,11,21,16,30)&&l.kind==='London','London winter 08:00-16:30 GMT');
+ const ls=P.session(Date.UTC(2026,6,21,12,0),'london');ok(ls.start===Date.UTC(2026,6,21,7,0),'London summer starts 07:00 UTC');
+ const a=P.session(Date.UTC(2026,11,21,3,0),'asia');ok(a.start===Date.UTC(2026,11,21,0,0)&&a.end===Date.UTC(2026,11,21,6,0),'Tokyo 09:00-15:00');
+ const ny=P.session(Date.UTC(2026,11,21,18,0),'ny');ok(ny.start===Date.UTC(2026,11,21,14,30)&&ny.kind==='NY','NY 09:30');
+ const w=P.sessions(Date.UTC(2026,11,14),Date.UTC(2026,11,21,12),'london',4);ok(w.length===4&&w.every(x=>{const d=new Date(x.start).getUTCDay();return d>=1&&d<=5}),'no London weekend sessions');}
 console.log('ZAFA session profiles: '+n+' tests passed');

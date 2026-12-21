@@ -107,6 +107,7 @@ function session(t,mode='day'){
   if(mode==='utc'){const s=Math.floor(t/86400000)*86400000;return {start:s,end:s+86400000}}
   if(mode==='day'){const p=parts(t,'Europe/Bucharest'),[y,m,d]=[+p.year,+p.month,+p.day],s=wall(y,m,d,0,0,'Europe/Bucharest'),n=addDays(y,m,d,1);return {start:s,end:wall(n[0],n[1],n[2],0,0,'Europe/Bucharest')}}
   const z='America/New_York',p=parts(t,z),y=+p.year,m=+p.month,d=+p.day,hm=+p.hour*60+ +p.minute;
+  if(WINDOWS[mode]){const [z,h0,m0,h1,m1,kind]=WINDOWS[mode],q=parts(t,z),y0=+q.year,mo=+q.month,d0=+q.day,st=wall(y0,mo,d0,h0,m0,z);if(t<st){const b=addDays(y0,mo,d0,-1);return {start:wall(b[0],b[1],b[2],h0,m0,z),end:wall(b[0],b[1],b[2],h1,m1,z),kind,zone:z,closed:true}}const en=wall(y0,mo,d0,h1,m1,z);return {start:st,end:en,kind,zone:z,closed:t>=en}}
   if(mode==='rth'){const s=wall(y,m,d,9,30,z),e=wall(y,m,d,16,0,z);if(t<s){const q=addDays(y,m,d,-1);return {start:wall(q[0],q[1],q[2],9,30,z),end:wall(q[0],q[1],q[2],16,0,z),closed:true}}return {start:s,end:e,closed:t>=e}}
   // eth: the CME day that starts 18:00 New York the evening before and ends 17:00
   // on: only the overnight (Globex) part of it, 18:00 the evening before to 09:30
@@ -114,10 +115,12 @@ function session(t,mode='day'){
   if(mode==='on')return {start:wall(prev[0],prev[1],prev[2],18,0,z),end:wall(base[0],base[1],base[2],9,30,z),kind:'ETH'};
   return {start:wall(prev[0],prev[1],prev[2],18,0,z),end:wall(base[0],base[1],base[2],17,0,z)};
 }
+// Cash-session windows in their own city's time (summer time handled by the time zone)
+const WINDOWS={asia:['Asia/Tokyo',9,0,15,0,'Asia'],london:['Europe/London',8,0,16,30,'London'],ny:['America/New_York',9,30,16,0,'NY']};
 // New York weekday (0 Sunday) of a session start
 function nyDay(t){const p=parts(t,'America/New_York');return new Date(Date.UTC(+p.year,+p.month-1,+p.day)).getUTCDay()}
 // CME index futures do not trade from Friday 17:00 to Sunday 18:00 New York
-function tradingSession(s,mode){if(mode==='day'||mode==='utc')return true;const d=nyDay(s.start);return mode==='rth'?d>=1&&d<=5:d>=0&&d<=4}
+function tradingSession(s,mode){if(mode==='day'||mode==='utc')return true;if(WINDOWS[mode]){const q=parts(s.start,WINDOWS[mode][0]),wd=new Date(Date.UTC(+q.year,+q.month-1,+q.day)).getUTCDay();return wd>=1&&wd<=5}const d=nyDay(s.start);return mode==='rth'?d>=1&&d<=5:d>=0&&d<=4}
 // The last `count` sessions that overlap [from,to], oldest first.
 function sessions(from,to,mode='day',count=3){
   // split: RTH and overnight ETH as separate profiles; `count` is then the number of trading days

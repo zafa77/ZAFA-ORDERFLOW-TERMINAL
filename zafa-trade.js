@@ -264,7 +264,7 @@ const COL={buy:'#3d8bfd',sell:'#ff5267',pos:'#e5bc77',tp:'#2fbf8f',sl:'#ff5267',
 // gap left free at the right edge of the plot: the terminal's "+ alert" button lives there
 const EDGE=64;
 // an idle +SL/+TP chip waits a fixed distance on screen from its reference price, so it is always next to the price whatever the market or zoom
-const NEAR_PX=64;
+const NEAR_PX=34;
 function nearPx(g,base,dir,fallbackTicks){const t=tickOf(),fb=rt(base+dir*fallbackTicks*t);if(!g||typeof g.Y!=='function'||!T()?.priceAtY)return fb;const y0=g.Y(base);if(!Number.isFinite(y0))return fb;
   const y=Math.max(g.top+12,Math.min(g.bottom-12,y0-dir*NEAR_PX)),pr=T().priceAtY(y);if(!pos(pr))return fb;let p=rt(pr);if(dir*(p-base)<t)p=rt(base+dir*t);return p}
 // clean chart: idle +SL/+TP chips wait hidden until the pointer comes within 140 px of the price they hang from
