@@ -40,6 +40,12 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### UI audit fixes (2026-12-21, branch `claude/project-thread-ly8axn`)
+- Header fits from 1100 px: connection badge is a coloured dot below 1600 px (text in tooltip), EN/RO moved into the Theme panel, zoom/fit/live/clean fold into a `⋯` menu below 1366 px.
+- Phone: two-row header, instrument names without venue, dock = Home, Indicators, Trade, Journal, More (sheet with the rest).
+- Panels: drawers on the right (Trade, Watchlist), centred windows below the header (Indicators, Journal, Alerts, Replay, Layouts), bottom sheets on phones. Motion tokens `--t-fast/--t-panel/--t-modal` in `zen.css`.
+- `holospin` runs only on hover/focus (paused otherwise). Ghost buttons in the header have a shared hover.
+
 ### Open items, in the owner's order of interest
 1. SL/TP of pending orders on real accounts (Rithmic, cTrader) are not drawn on the chart yet; only Paper has them.
 2. Not verified by eye: the +SL/+TP chips' new distance; the NY lunch shading; the + button for alerts.

@@ -22,7 +22,7 @@ body.zen .panel button:hover,body.zen .indicator-window button:hover{background:
 /* Trade drawer: the terminal's widget rail, floating on the right */
 body.zen #widgetrail{position:fixed!important;left:auto!important;right:14px!important;top:72px!important;bottom:92px!important;width:340px!important;height:auto!important;max-height:none!important;transform:none!important;z-index:40;background:var(--z-panel)!important;border:1px solid var(--z-line)!important;border-radius:22px!important;padding:10px!important;backdrop-filter:blur(18px);box-shadow:0 24px 70px rgba(0,0,0,.45)!important;overflow:hidden;display:flex!important;flex-direction:column}
 body.zen #widgetrail[hidden]{display:none!important}
-body.zen #widgetrail:not([hidden]){animation:zen-side .45s var(--z-ease) both}
+body.zen #widgetrail:not([hidden]){animation:zen-side var(--t-panel) var(--t-ease) both}
 body.zen #widgetrail .mobile-drawer-head,body.zen #widgetrail .rail-tabs{display:none!important}
 body.zen #widget-trade{background:none;border:0;box-shadow:none}
 body.zen #widget-trade .head{padding:4px 6px 8px;border:0;background:none}
@@ -54,20 +54,37 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 #zenTop .tf-group{display:flex;gap:2px}#zenTop .chart-kind select,#zenTop .chart-kind input{background:transparent;border:0;color:var(--z-muted);font:600 12px Manrope,sans-serif;padding:6px 6px;border-radius:9px}#zenTop .chart-kind select option{background:#141929;color:var(--z-text)}#zenTop .chart-kind input{width:62px;background:#262C42;color:var(--z-text)}#zenTop .chart-kind span{color:var(--z-muted);font:600 11px Manrope,sans-serif}
 #zenTop .tf-group button{background:none!important;border:0!important;border-radius:9px!important;color:var(--z-muted)!important;padding:6px 10px!important;font:600 12px Manrope,sans-serif!important;cursor:pointer}
 #zenTop .tf-group button[aria-pressed=true],#zenTop .tf-group button.active{background:#262C42!important;color:var(--z-text)!important}
+/* shared hover for ghost buttons in the header */
+#zenTop .tf-group button,#zenTop .zen-zoom,#zenTop .zen-more,#zenTop #marketSelect,#zenTop .chart-kind select{transition:background var(--t-fast,120ms),color var(--t-fast,120ms)}
+#zenTop .tf-group button:not([aria-pressed=true]):not(.active):hover,#zenTop .zen-zoom:hover,#zenTop .zen-more:hover,#zenTop #marketSelect:hover,#zenTop .chart-kind select:hover{background:color-mix(in srgb,var(--z-text) 8%,transparent)!important;color:var(--z-text)!important}
+#zenTop .zen-brand{border-radius:10px;padding:4px 6px;margin:-4px -6px;transition:background var(--t-fast,120ms)}#zenTop .zen-brand:hover{background:color-mix(in srgb,var(--z-text) 8%,transparent)}
 #zenTop #marketSelect{background:transparent;border:0;color:var(--z-text);font:700 12px Manrope,sans-serif;padding:6px 8px;border-radius:9px;cursor:pointer;max-width:200px}
 #zenTop #marketSelect option,#zenTop #marketSelect optgroup{background:#141929;color:var(--z-text)}
 #zenTop .zen-sep{width:1px;height:22px;background:var(--z-line);margin:0 4px}
-#zenTop .zen-right{display:flex;align-items:center;gap:8px}
+#zenTop .zen-right{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+#zenTop .zen-brand,#zenTop .zen-sym{flex:none}
+#zenTop .zen-pill{flex:0 1 auto;min-width:0;position:relative}
+#zenTop .tf-group{min-width:0;overflow-x:auto;scrollbar-width:none}#zenTop .tf-group::-webkit-scrollbar{display:none}
+#zenTop .zen-zoomset{display:flex;align-items:center;gap:2px;flex:none}
+#zenTop .zen-more{display:none;background:none;border:0;color:var(--z-muted);font:800 16px/1 Manrope,sans-serif;padding:5px 9px;border-radius:9px;cursor:pointer;flex:none}
+#zenTop .zen-more[aria-expanded=true]{background:#262C42;color:var(--z-text)}
+#zenTheme .zen-lang small{margin-bottom:6px}
 #zenTop #connection{border-radius:999px;padding:8px 13px;font:600 11px Manrope,sans-serif;background:var(--z-panel);border:1px solid var(--z-line);white-space:nowrap}
+#zenTop #zenTrade{flex:none}
+/* below 1600 px the connection badge becomes a coloured dot; the full text is its tooltip */
+@media (max-width:1599px){#zenTop #connection{font-size:0;letter-spacing:0;width:30px;height:30px;padding:0;display:grid;place-items:center;cursor:help}#zenTop #connection::before{content:'';width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}}
+/* below 1366 px zoom, fit, live and clean fold into the ... menu */
+@media (max-width:1365px){#zenTop .zen-more{display:block}#zenTop .zen-zoomset{display:none;position:absolute;top:calc(100% + 8px);right:0;padding:5px;border-radius:12px;background:var(--z-solid,#141929);border:1px solid var(--z-line);box-shadow:0 14px 40px rgba(0,0,0,.45);z-index:5}#zenTop .zen-pill.zen-more-open .zen-zoomset{display:flex}#zenTop #marketSelect{max-width:150px}}
 #zenTrade{border:0;border-radius:999px;padding:9px 18px;font:800 13px Manrope,sans-serif;cursor:pointer;background:#262C42;color:var(--z-text);transition:background .2s,color .2s,transform .2s}
 #zenTrade:hover{transform:translateY(-1px)}#zenTrade[aria-pressed=true]{background:var(--z-accent);color:var(--z-on-accent)}
 
 /* dock */
 #zenDock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;gap:3px;border-radius:22px;padding:7px;animation:zen-up .6s var(--z-ease) .15s both;max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
-#zenDock button,#zenDock a{position:relative;width:64px;height:56px;border:0;border-radius:15px;background:transparent;color:var(--z-text);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 10px Manrope,sans-serif;text-decoration:none;flex:none;transition:transform .2s var(--z-ease),background .2s,color .2s}
+#zenDock button,#zenDock a{position:relative;width:64px;height:56px;border:0;border-radius:15px;background:transparent;color:var(--z-text);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 11px Manrope,sans-serif;text-decoration:none;flex:none;transition:transform .2s var(--z-ease),background .2s,color .2s}
 #zenDock button:hover,#zenDock a:hover{transform:translateY(-4px);background:#1D2338}
 #zenDock [aria-pressed=true]{background:var(--z-accent)!important;color:var(--z-on-accent)!important}
 #zenDock .zen-dsep{width:1px;margin:10px 3px;background:var(--z-line);flex:none}
+#zenDock #zenDockMore,#zenSheet{display:none}
 
 /* drawing rail */
 #zenTools{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:45;display:flex;flex-direction:column;gap:3px;border-radius:17px;padding:6px;animation:zen-pop .5s var(--z-ease) both}
@@ -78,7 +95,7 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 #zenTools hr{border:0;height:1px;background:var(--z-line);margin:3px 4px}
 
 /* theme panel */
-#zenTheme{position:fixed;right:14px;bottom:92px;width:300px;z-index:70;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px;animation:zen-up .4s var(--z-ease) both}
+#zenTheme{position:fixed;right:14px;bottom:92px;width:300px;z-index:70;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px;animation:zen-up var(--t-panel,220ms) var(--z-ease) both}
 #zenTheme[hidden]{display:none}
 #zenTheme h2{margin:0;font-size:17px}
 #zenTheme small{display:block;color:var(--z-muted);font-size:11px;margin-bottom:8px}
@@ -98,7 +115,17 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 
 /* dialogs and windows in the Zen palette */
 body.zen .indicator-window{background:var(--z-solid)!important;border:1px solid var(--z-line)!important;border-radius:18px!important;box-shadow:0 30px 80px rgba(0,0,0,.55)!important;color:var(--z-text)}
-body.zen .indicator-window[open]{animation:zen-up .35s var(--z-ease) both}
+/* one panel system: right drawers for continuous work (Trade, Watchlist), centred windows for choices
+   (Indicators, Alerts, Replay, Layouts, Journal), anchored popover for Theme. All start below the header and end above the dock. */
+body.zen{--t-fast:120ms;--t-panel:220ms;--t-modal:280ms;--t-ease:cubic-bezier(.16,1,.3,1)}
+body.zen .indicator-window{max-height:calc(100dvh - 172px)!important}
+body.zen .indicator-window[open]{animation:zen-modal var(--t-modal) var(--t-ease) both}
+body.zen .zt-journal[open]{position:fixed;inset:76px auto auto 50%;translate:-50% 0;margin:0;max-height:calc(100dvh - 172px)!important}
+body.zen .zt-journal .window-body{max-height:calc(100dvh - 232px)}
+body.zen .zt-watch{left:auto;right:14px;top:72px;width:340px;max-height:calc(100dvh - 164px);border-radius:18px;background:var(--z-solid,#141929);border-color:var(--z-line)}
+body.zen.zen-rail .zt-watch{right:368px}
+body.zen .zt-watch:not([hidden]){animation:zen-side var(--t-panel) var(--t-ease) both}
+@keyframes zen-modal{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
 body.zen .window-head,body.zen .fp-dialog-head{background:#161B2C!important;border-bottom:1px solid var(--z-line)!important;color:var(--z-text)!important;font-family:Manrope,sans-serif}
 body.zen .window-body input:not([type=checkbox]),body.zen .window-body select{background:#0E1220!important;border-color:var(--z-line)!important;border-radius:8px!important}
 body.zen .indicator-row{border-color:var(--z-line)!important}
@@ -111,7 +138,7 @@ body.zen #widget-heat,body.zen #correlationOpen,body.zen #correlationDialog,body
 
 @keyframes zen-pop{from{opacity:0;transform:translateY(-10px)}to{opacity:1}}
 @keyframes zen-up{from{opacity:0;transform:translate(var(--zx,0),16px)}to{opacity:1}}
-@keyframes zen-side{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes zen-side{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 #zenDock{--zx:-50%}#zenOffline{--zx:-50%}
 @keyframes zen-flash-up{0%{background:rgba(79,209,197,.28)}100%{background:transparent}}
 @keyframes zen-flash-down{0%{background:rgba(255,107,90,.28)}100%{background:transparent}}
@@ -119,14 +146,24 @@ body.zen #widget-heat,body.zen #correlationOpen,body.zen #correlationDialog,body
 #zenTop .zen-sym{border-radius:10px}
 
 @media (max-width:760px){
-  body.zen main{padding:112px 6px 84px!important}
+  body.zen main{padding:96px 6px 84px!important}
   body.zen.zen-rail main,body.zen.zen-tools main{padding-left:6px!important;padding-right:6px!important}
   #zenTop{left:6px;right:6px;top:6px;gap:6px}
   #zenTop{flex-wrap:wrap;height:auto;row-gap:6px}#zenTop .zen-brand span,#zenTop .zen-zoom,#zenTop .zen-pill .zen-sep{display:none}
-  #zenTop .zen-pill{order:5;width:100%;margin:0;overflow-x:auto;scrollbar-width:none}#zenTop #marketSelect{max-width:120px}#zenTop .zen-right{margin-left:auto}#zenTop #connection{display:none}
+  #zenTop .zen-pill{order:5;width:100%;margin:0}#zenTop #marketSelect{max-width:96px;flex:none}
+  #zenTop .tf-group{flex:1 1 auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}
+  #zenTop .zen-zoomset{right:-4px}
+  #zenDock .zen-dx,#zenDock .zen-dsep{display:none}#zenDock .zen-dmore,#zenDock #zenDockMore{display:flex}
+  #zenSheet{position:fixed;left:8px;right:8px;bottom:92px;z-index:61;border-radius:20px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;animation:zen-up .25s var(--z-ease) both}
+  #zenSheet[hidden]{display:none}
+  #zenSheet button,#zenSheet a{height:64px;border:0;border-radius:14px;background:transparent;color:var(--z-text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:600 11px Manrope,sans-serif;text-decoration:none;cursor:pointer}
+  #zenSheet button:active,#zenSheet a:active{background:#1D2338}#zenTop .zen-right{margin-left:auto}#zenTop #connection{display:none}
   #zenTools{top:auto;bottom:88px;transform:none;flex-direction:row;left:6px}
-  body.zen #widgetrail{left:6px!important;right:6px!important;width:auto!important;top:60px!important}
-  #zenDock button,#zenDock a{width:54px}
+  body.zen #widgetrail{left:6px!important;right:6px!important;width:auto!important;top:auto!important;bottom:84px!important;height:min(72dvh,640px)!important;z-index:55;border-radius:20px!important}
+  body.zen .indicator-window[open],body.zen .zt-journal[open]{position:fixed!important;left:6px!important;right:6px!important;top:auto!important;bottom:84px!important;inset:auto 6px 84px 6px;translate:none;width:auto!important;max-height:min(78dvh,720px)!important;border-radius:20px!important;z-index:55}
+  body.zen .zt-watch,body.zen.zen-rail .zt-watch{left:6px;right:6px;top:auto;bottom:84px;width:auto;max-height:60dvh;z-index:55}
+  body.zen .indicator-window[open]::before,body.zen .zt-watch::before,body.zen #widgetrail::before{content:'';display:block;width:38px;height:4px;border-radius:2px;background:var(--z-line);margin:6px auto 2px}
+  #zenDock{left:8px;right:8px;transform:none;--zx:0;max-width:none;justify-content:space-around}#zenDock button,#zenDock a{width:auto;flex:1 1 0;min-width:0;font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){body.zen *{animation:none!important;transition:none!important}}
 body.zen.zen-rail #zenTheme{right:370px}
