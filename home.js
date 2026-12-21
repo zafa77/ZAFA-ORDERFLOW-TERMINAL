@@ -123,8 +123,9 @@ function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-
   drawBalance(cx,cy,L,t);drawBeast(bull,t);drawBeast(bear,t);
   // floating price labels tied to mesh nodes
   if(!reduce&&(fx.labelT-=d)<=0&&!(narrow&&fx.labels.length>=2)){fx.labelT=.35+Math.random()*.5;const a=Math.random()<.5+force*.3?bull:bear;label(a,Math.random()<.5?(price+(Math.random()-.5)*8).toFixed(2):(a===bull?'▲ ':'▼ ')+(Math.random()*2).toFixed(2)+'%',false)}
-  ctx.font='600 10px "JetBrains Mono",ui-monospace,monospace';
+  ctx.font='600 10px "JetBrains Mono",ui-monospace,monospace';const placed=[];
   for(let i=fx.labels.length-1;i>=0;i--){const l=fx.labels[i];l.life-=d/(l.big?1.6:2.6);if(l.life<=0){fx.labels.splice(i,1);continue}const x0=l.a.S[l.i*2],y0=l.a.S[l.i*2+1],x1=x0+l.ox,y1=y0+l.oy-(1-l.life)*14,al=Math.min(1,l.life*2.5)*(l.big?1:.75);
+    {const lw=(l.big?8:6.2)*l.text.length+6,lx=l.ox>0?x1:x1-lw,ly=y1-(l.big?18:14);if(placed.some(r=>lx<r[0]+r[2]&&lx+lw>r[0]&&ly<r[1]+18&&ly+18>r[1]))continue;placed.push([lx,ly,lw])}
     ctx.globalAlpha=al*.5;ctx.strokeStyle=l.a.color;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(x1+(l.ox>0?24:-24),y1);ctx.stroke();ctx.globalAlpha=al;ctx.fillStyle=l.big?'#ffffff':l.a.tint;ctx.font=(l.big?'700 13px ':'600 10px ')+'"JetBrains Mono",ui-monospace,monospace';ctx.textAlign=l.ox>0?'left':'right';ctx.fillText(l.text,x1+(l.ox>0?2:-2),y1-4)}
   ctx.textAlign='start';ctx.globalCompositeOperation='lighter';
   for(let i=fx.rings.length-1;i>=0;i--){const r=fx.rings[i];r.r+=dt*(r.arc?.22:.32);r.life-=dt/700;if(r.life<=0){fx.rings.splice(i,1);continue}ctx.globalAlpha=r.life*.85;ctx.strokeStyle=r.c;ctx.lineWidth=2.4*r.life+.5;ctx.beginPath();if(r.arc)ctx.arc(r.x,r.y,r.r,Math.PI*.72,Math.PI*1.28);else ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke()}
