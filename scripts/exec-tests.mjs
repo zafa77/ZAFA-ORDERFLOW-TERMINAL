@@ -117,4 +117,9 @@ q(b,26459,26460,26460);eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty
  r=R({risk:50,entry:1.08,sl:1.079,tick:.00001,pv:100000,min:.01,step:.01});eq(r.qty,0.5,'cTrader EURUSD: 100 pips = 100 $ per lot, 50 $ -> 0.5 lots');
  r=R({risk:7,entry:1.08,sl:1.079,tick:.00001,pv:100000,min:.01,step:.01});eq(r.qty,0.07,'lot step without float noise');
  eq(R({risk:100,entry:21000,sl:21000,tick:.25,pv:2}).why,'sl');eq(R({risk:0,entry:21000,sl:20990,tick:.25,pv:2}).why,'risk');eq(R({risk:100,entry:null,sl:20990,tick:.25,pv:2}).why,'data');}
+// SL/TP attached to a pending entry: set, validated, follow the entry when it moves, removable, armed on fill
+{const b=mk();b.quote('xyz:XYZ100',{bid:26480,ask:26480.25,last:26480,t:now()});const r=b.place({sym:'xyz:XYZ100',side:'sell',type:'stop',qty:1,price:26470,sl:26480,tp:26450});eq(r.ok,true,'sell stop with SL/TP');const id=r.order.id;
+eq(b.setExit(id,'sl',26460).ok,false,'SL below a sell entry rejected');eq(b.setExit(id,'tp',26475).ok,false,'TP above a sell entry rejected');eq(b.setExit(id,'sl',26485).ok,true,'SL moved before fill');eq(b.working('xyz:XYZ100')[0].sl,26485);
+eq(b.modify(id,26465).ok,true,'entry moved');eq(b.working('xyz:XYZ100')[0].sl,26480,'SL follows the entry');eq(b.working('xyz:XYZ100')[0].tp,26445,'TP follows the entry');
+eq(b.setExit(id,'tp',null).ok,true,'TP removed');eq(b.working('xyz:XYZ100')[0].tp,undefined);}
 console.log('ZAFA Execution Core: '+n+' assertions passed (simulated only, no network).');

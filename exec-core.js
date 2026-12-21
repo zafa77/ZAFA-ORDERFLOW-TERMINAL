@@ -109,7 +109,13 @@ class SimBroker{
  modify(id,price){const o=this.s.orders.find(x=>x.id===id&&x.status==='working');if(!o)return {ok:false,error:'Ordinul nu mai e activ.'};const m=MARKETS[o.sym],mk=this.market[o.sym];const px=roundTick(Number(price),m.tick);if(!pos(px))return {ok:false,error:'Preț invalid.'};
   if(this.s.lock&&!o.reduce)return {ok:false,error:'Tranzacționare blocată.'};
   if(mk&&pos(mk.last)){if(o.type==='stop'&&(o.side==='buy'?px<=mk.last:px>=mk.last))return {ok:false,error:'Stop-ul ar fi deja atins.'};if(o.type==='limit'&&(o.side==='buy'?px>=(mk.ask||mk.last):px<=(mk.bid||mk.last)))return {ok:false,error:'Limita ar fi executată imediat; folosește market.'}}
+  if(!o.reduce&&pos(o.price)){const d=px-o.price;for(const k of ['sl','tp'])if(pos(o[k]))o[k]=roundTick(o[k]+d,m.tick)}
   o.price=px;this.emit('order',o);return {ok:true,order:o}}
+ // SL or TP attached to a pending entry order (they become real orders when it fills); price null removes it
+ setExit(id,kind,price){const o=this.s.orders.find(x=>x.id===id&&x.status==='working'&&!x.reduce);if(!o)return {ok:false,error:'Ordinul nu mai e activ.'};if(kind!=='sl'&&kind!=='tp')return {ok:false,error:'Tip necunoscut.'};
+  if(price==null){delete o[kind];this.emit('order',o);return {ok:true,order:o}}const m=MARKETS[o.sym],px=roundTick(Number(price),m.tick);if(!pos(px))return {ok:false,error:'Preț invalid.'};
+  if(pos(o.price)){const s=o.side==='buy'?1:-1,d=s*(px-o.price);if(kind==='sl'&&d>=0)return {ok:false,error:'SL trebuie să fie în pierdere față de intrare.'};if(kind==='tp'&&d<=0)return {ok:false,error:'TP trebuie să fie în profit față de intrare.'}}
+  o[kind]=px;this.emit('order',o);return {ok:true,order:o}}
  flatten(sym,reason='flatten'){const syms=sym?[sym]:Object.keys(this.s.positions);for(const k of syms){this.cancelAll(k);const p=this.s.positions[k],mk=this.market[k];if(!p||!p.qty||!mk||!pos(mk.last))continue;const side=p.qty>0?'sell':'buy',px=side==='sell'?(mk.bid||mk.last):(mk.ask||mk.last);const o=this.add({sym:k,side,type:'market',qty:Math.abs(p.qty),spec:p.spec,reason});this.fill(o,roundTick(px,MARKETS[k].tick),mk.t)}}
  kill(reason='Buton de oprire'){this.flatten(null,'kill');this.cancelAll();this.s.lock={kind:'daily',reason:reason+' · până la următoarea zi de tranzacționare (18:00 New York)',t:this.now()};this.emit('lock',this.s.lock)}
  unlock(){if(this.s.lock?.kind==='drawdown')return false;this.s.lock=null;this.emit('lock',null);return true}
