@@ -80,6 +80,7 @@ body.zen .zt-sw input:checked{background:var(--z-accent)}
 #zenDock button:hover,#zenDock a:hover{transform:translateY(-4px);background:#1D2338}
 #zenDock [aria-pressed=true]{background:var(--z-accent)!important;color:var(--z-on-accent)!important}
 #zenDock .zen-dsep{width:1px;margin:10px 3px;background:var(--z-line);flex:none}
+#zenDock #zenDockMore,#zenSheet{display:none}
 
 /* drawing rail */
 #zenTools{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:45;display:flex;flex-direction:column;gap:3px;border-radius:17px;padding:6px;animation:zen-pop .5s var(--z-ease) both}
@@ -131,14 +132,21 @@ body.zen #widget-heat,body.zen #correlationOpen,body.zen #correlationDialog,body
 #zenTop .zen-sym{border-radius:10px}
 
 @media (max-width:760px){
-  body.zen main{padding:112px 6px 84px!important}
+  body.zen main{padding:96px 6px 84px!important}
   body.zen.zen-rail main,body.zen.zen-tools main{padding-left:6px!important;padding-right:6px!important}
   #zenTop{left:6px;right:6px;top:6px;gap:6px}
   #zenTop{flex-wrap:wrap;height:auto;row-gap:6px}#zenTop .zen-brand span,#zenTop .zen-zoom,#zenTop .zen-pill .zen-sep{display:none}
-  #zenTop .zen-pill{order:5;width:100%;margin:0;overflow-x:auto;scrollbar-width:none}#zenTop #marketSelect{max-width:120px}#zenTop .zen-right{margin-left:auto}#zenTop #connection{display:none}
+  #zenTop .zen-pill{order:5;width:100%;margin:0}#zenTop #marketSelect{max-width:96px;flex:none}
+  #zenTop .tf-group{flex:1 1 auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}
+  #zenTop .zen-zoomset{right:-4px}
+  #zenDock .zen-dx,#zenDock .zen-dsep{display:none}#zenDock .zen-dmore,#zenDock #zenDockMore{display:flex}
+  #zenSheet{position:fixed;left:8px;right:8px;bottom:92px;z-index:61;border-radius:20px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;animation:zen-up .25s var(--z-ease) both}
+  #zenSheet[hidden]{display:none}
+  #zenSheet button,#zenSheet a{height:64px;border:0;border-radius:14px;background:transparent;color:var(--z-text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:600 11px Manrope,sans-serif;text-decoration:none;cursor:pointer}
+  #zenSheet button:active,#zenSheet a:active{background:#1D2338}#zenTop .zen-right{margin-left:auto}#zenTop #connection{display:none}
   #zenTools{top:auto;bottom:88px;transform:none;flex-direction:row;left:6px}
   body.zen #widgetrail{left:6px!important;right:6px!important;width:auto!important;top:60px!important}
-  #zenDock button,#zenDock a{width:54px}
+  #zenDock{left:8px;right:8px;transform:none;--zx:0;max-width:none;justify-content:space-around}#zenDock button,#zenDock a{width:auto;flex:1 1 0;min-width:0;font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){body.zen *{animation:none!important;transition:none!important}}
 body.zen.zen-rail #zenTheme{right:370px}
