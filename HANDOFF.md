@@ -40,6 +40,13 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### UI audit fixes, batch 2 (2026-12-21)
+- Trade panel: Sell/Buy hide the dashes while there is no valid quote (`.zt-noq`), short contract names (full label as tooltip), no holo rim on "Account, orders and risk".
+- Header price pill: neutral background, 250 ms flash only on a direction change, at most every 1.5 s.
+- Windows: one input style with accent focus, disabled state, styled file picker (`zen.css`, end of file).
+- Site nav: page-coloured band around the scrolled bar (`holo.css`).
+- Hero (`home.js`): stops off screen, 30 fps while the pointer is idle, edge glow without shadowBlur; headless CPU 99% -> 60% desktop, 54% -> 23% phone.
+
 ### UI audit fixes (2026-12-21, branch `claude/project-thread-ly8axn`)
 - Header fits from 1100 px: connection badge is a coloured dot below 1600 px (text in tooltip), EN/RO moved into the Theme panel, zoom/fit/live/clean fold into a `⋯` menu below 1366 px.
 - Phone: two-row header, instrument names without venue, dock = Home, Indicators, Trade, Journal, More (sheet with the rest).
