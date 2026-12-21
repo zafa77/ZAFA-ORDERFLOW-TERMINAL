@@ -94,3 +94,5 @@ html body.zen .holo-rim:hover{box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 60px -2
 /* small boxes in the trade ticket keep their own colours; only the rim and a faint sheen are added */
 html body.zen .zt-body .holo-lite{border-color:transparent!important}
 html body.zen .zt-ct>summary.holo{overflow:hidden}
+/* scrolling windows already carry the iridescent rim; the absolute sheen layer would scroll with the content and show as a stray frame */
+html body .holo-rim.holo::before,html body .holo-rim.holo::after{display:none!important}
