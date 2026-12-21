@@ -32,4 +32,12 @@ ok(P.tpo([],{start:0,row:1}).rows.size===0,'no candles -> empty TPO');
  const s=P.session(Date.UTC(2026,6,15,15,0),'rth');ok(s.start===Date.UTC(2026,6,15,13,30),'NY RTH in summer (DST)');
  const e=P.session(Date.UTC(2026,11,21,23,30),'eth');ok(e.start===Date.UTC(2026,11,21,23,0)&&e.end===Date.UTC(2026,11,22,22,0),'CME day starts 18:00 NY');
  const list=P.sessions(Date.UTC(2026,11,18),Date.UTC(2026,11,21,12),'day',3);ok(list.length===3&&list[2].start===d.start&&list[0].end===list[1].start,'last 3 Romania days, contiguous');}
+// RTH and overnight ETH as separate sessions, no weekend sessions
+{const on=P.session(Date.UTC(2026,11,22,12,0),'on');ok(on.start===Date.UTC(2026,11,21,23,0)&&on.end===Date.UTC(2026,11,22,14,30)&&on.kind==='ETH','overnight 18:00-09:30 NY');
+ const sp=P.sessions(Date.UTC(2026,11,21,0),Date.UTC(2026,11,22,18,0),'split',2);ok(sp.every(x=>x.kind==='RTH'||x.kind==='ETH'),'split sessions are labelled');
+ for(let i=1;i<sp.length;i++)ok(sp[i].start>=sp[i-1].end,'split sessions do not overlap');ok(sp.filter(x=>x.kind==='RTH').length===2&&sp.filter(x=>x.kind==='ETH').length===2,'2 RTH + 2 ETH');
+ const wk=P.sessions(Date.UTC(2026,11,14),Date.UTC(2026,11,21,12),'rth',3);ok(wk.every(x=>{const d=new Date(x.start).getUTCDay();return d>=1&&d<=5}),'no RTH on Saturday or Sunday');ok(wk.length===3,'3 weekday RTH sessions');}
+// LVN between two humps that are far apart, with a smaller second hump
+{const m=new Map();for(let p=0;p<=60;p++)m.set(p,1);const hump=(c,h,w)=>{for(let i=-w;i<=w;i++)m.set(c+i,(m.get(c+i)||0)+h*(1-Math.abs(i)/(w+1)))};hump(12,100,6);hump(48,30,5);
+ const z=P.lowVolumeNodes(m,{row:1,look:16,minPeak:.12,smooth:1,edgeRows:2});ok(z.length>=1&&z[0].price>20&&z[0].price<42,'LVN found between a big and a smaller hump');}
 console.log('ZAFA session profiles: '+n+' tests passed');

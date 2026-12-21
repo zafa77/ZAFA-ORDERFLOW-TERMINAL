@@ -109,13 +109,21 @@ function session(t,mode='day'){
   const z='America/New_York',p=parts(t,z),y=+p.year,m=+p.month,d=+p.day,hm=+p.hour*60+ +p.minute;
   if(mode==='rth'){const s=wall(y,m,d,9,30,z),e=wall(y,m,d,16,0,z);if(t<s){const q=addDays(y,m,d,-1);return {start:wall(q[0],q[1],q[2],9,30,z),end:wall(q[0],q[1],q[2],16,0,z),closed:true}}return {start:s,end:e,closed:t>=e}}
   // eth: the CME day that starts 18:00 New York the evening before and ends 17:00
+  // on: only the overnight (Globex) part of it, 18:00 the evening before to 09:30
   let base=[y,m,d];if(hm>=18*60)base=addDays(y,m,d,1);const prev=addDays(base[0],base[1],base[2],-1);
+  if(mode==='on')return {start:wall(prev[0],prev[1],prev[2],18,0,z),end:wall(base[0],base[1],base[2],9,30,z),kind:'ETH'};
   return {start:wall(prev[0],prev[1],prev[2],18,0,z),end:wall(base[0],base[1],base[2],17,0,z)};
 }
+// New York weekday (0 Sunday) of a session start
+function nyDay(t){const p=parts(t,'America/New_York');return new Date(Date.UTC(+p.year,+p.month-1,+p.day)).getUTCDay()}
+// CME index futures do not trade from Friday 17:00 to Sunday 18:00 New York
+function tradingSession(s,mode){if(mode==='day'||mode==='utc')return true;const d=nyDay(s.start);return mode==='rth'?d>=1&&d<=5:d>=0&&d<=4}
 // The last `count` sessions that overlap [from,to], oldest first.
 function sessions(from,to,mode='day',count=3){
+  // split: RTH and overnight ETH as separate profiles; `count` is then the number of trading days
+  if(mode==='split'){const r=sessions(from,to,'rth',count).map(x=>({...x,kind:'RTH'})),o=sessions(from,to,'on',count);return [...r,...o].sort((a,b)=>a.start-b.start)}
   const out=[];let s=session(to,mode),guard=0;
-  while(s&&s.end>from&&out.length<count&&guard++<400){out.unshift(s);s=session(s.start-60000,mode);if(mode==='rth'&&s.start===out[0].start)s=session(s.start-86400000,mode)}
+  while(s&&s.end>from&&out.length<count&&guard++<400){if(tradingSession(s,mode)&&!out.some(x=>x.start===s.start))out.unshift(mode==='rth'?{...s,kind:'RTH'}:s);const next=session(s.start-60000,mode);s=next.start===s.start?session(s.start-86400000,mode):next}
   return out;
 }
 
