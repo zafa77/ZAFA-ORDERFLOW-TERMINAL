@@ -52,6 +52,21 @@ function scale(points){
   return {lo:lo-pad,hi:hi+pad};
 }
 
+// Manual view on top of the automatic range: zoom 1 = automatic, shift moves the centre by a share of the automatic span.
+const AUTO=Object.freeze({zoom:1,shift:0});
+function applyView(range,view){
+  if(!range||!view)return range;
+  const span=range.hi-range.lo,mid=(range.lo+range.hi)/2+view.shift*span,half=span/view.zoom/2;
+  return {lo:mid-half,hi:mid+half};
+}
+// `at` = position in the plot that must stay in place, 0 top .. 1 bottom.
+function zoomView(view,factor,at=.5){
+  const zoom=Math.max(.2,Math.min(25,view.zoom*factor)),u=.5-at;
+  return {zoom,shift:moveLimit(view.shift+u/view.zoom-u/zoom)};
+}
+function panView(view,share){return {zoom:view.zoom,shift:moveLimit(view.shift+share/view.zoom)}}
+function moveLimit(v){return Math.max(-1,Math.min(1,v))}
+
 function ticks(lo,hi,count){
   const step=niceStep(hi-lo,count),out=[];
   for(let i=Math.ceil(lo/step-1e-9);i*step<=hi+step*1e-9&&out.length<50;i++)out.push(i===0?0:Number((i*step).toPrecision(12)));
@@ -71,9 +86,9 @@ function format(v,step){
 }
 const signed=v=>(v>0?'+':'')+format(v);
 
-function paneHeight(height,wanted,compact){return Math.round(Math.min(wanted,Math.max(0,height*(compact?.26:.4))))}
+function paneHeight(height,wanted,compact){return Math.round(Math.min(wanted,Math.max(0,height*(compact?.26:.6))))}
 
-/* g: {ctx,x:index=>px,cw,y0,y1,width,right,begin,end,points,last,theme,up,down,line,style,unit,note,showGrid,hover:{i,y}|null,compact} */
+/* g: {ctx,x:index=>px,cw,y0,y1,width,right,begin,end,points,last,view,grip,theme,up,down,line,style,unit,note,showGrid,hover:{i,y}|null,compact} */
 function paint(g){
   const {ctx,x,cw,y0,y1,width,right,points,theme,up,down}=g,font='ui-monospace,monospace',px=n=>Math.round(n)+.5;
   const text=(s,tx,ty,color,align,bold,size)=>{ctx.font=(bold?'700 ':'500 ')+size+'px '+font;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(s,tx,ty)};
@@ -85,7 +100,7 @@ function paint(g){
 
   const visible=[];
   for(let i=g.begin;i<=g.end;i++){const c=x(i);if(points[i]&&c>=-cw&&c<=right+cw)visible.push(i)}
-  const range=scale(visible.map(i=>points[i]));
+  const range=applyView(scale(visible.map(i=>points[i])),g.view);
   const hovered=g.hover&&points[g.hover.i]?points[g.hover.i]:null,shown=hovered||g.last;
 
   if(range){
@@ -125,7 +140,7 @@ function paint(g){
       }
     }
     const pointerInside=g.hover&&finite(g.hover.y)&&g.hover.y>=plotTop&&g.hover.y<=plotBottom;
-    if(g.last){ctx.globalAlpha=.8;line(0,px(tag),right,px(tag),g.last.close>=0?up:down,1,[1,3]);ctx.globalAlpha=1}
+    if(g.last&&g.last.close>=range.lo&&g.last.close<=range.hi){ctx.globalAlpha=.8;line(0,px(tag),right,px(tag),g.last.close>=0?up:down,1,[1,3]);ctx.globalAlpha=1}
     if(pointerInside)line(0,px(g.hover.y),right,px(g.hover.y),theme.text,1,[3,3]);
     ctx.restore();
 
@@ -150,10 +165,14 @@ function paint(g){
     put('\u0394 '+signed(shown.delta),shown.delta>=0?up:down,false,14);
   }
   if(g.note&&!g.compact)put(g.note,theme.text,false,0);
+  // Handle on the top edge: drag it to resize the pane.
+  ctx.globalAlpha=g.grip?1:.55;ctx.fillStyle=theme.text;ctx.fillRect(Math.round(right/2)-18,y0-(g.grip?2:1),36,g.grip?4:3);
+  if(g.grip)ctx.fillRect(0,y0,width,1);
+  ctx.globalAlpha=1;
   ctx.restore();
 }
 
-const api={intrabar,series,scale,niceStep,ticks,format,signed,paneHeight,paint};
+const api={AUTO,intrabar,series,scale,applyView,zoomView,panView,niceStep,ticks,format,signed,paneHeight,paint};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.ZafaCvd=api;
 })(typeof window!=='undefined'?window:globalThis);
