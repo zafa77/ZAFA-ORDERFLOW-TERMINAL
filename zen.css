@@ -263,3 +263,8 @@ body.zen .indicator-window input[type=checkbox]{accent-color:var(--z-accent)}
 body.zen .indicator-window input[type=file]{color:var(--z-muted);font:500 12px Manrope,sans-serif}
 body.zen .indicator-window input[type=file]::file-selector-button{background:#1A2034;border:1px solid var(--z-line);color:var(--z-text);border-radius:9px;padding:7px 12px;margin-right:10px;font:600 12px Manrope,sans-serif;cursor:pointer;transition:background var(--t-fast,120ms)}
 body.zen .indicator-window input[type=file]::file-selector-button:hover{background:#232A42}
+/* feed down and nothing to draw: skeleton grid behind a short status card */
+#zenEmpty{position:fixed;left:50%;top:46%;translate:-50% -50%;z-index:34;display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 26px;border-radius:18px;text-align:center;min-width:280px}
+#zenEmpty[hidden]{display:none}
+#zenEmpty b{font-size:15px;color:var(--z-text)}#zenEmpty span{font-size:12px;color:var(--z-muted)}#zenEmpty .zen-btn{margin-top:6px;padding:8px 16px}
+body.zen.zen-empty #chart{background-image:repeating-linear-gradient(0deg,transparent 0 63px,rgba(120,135,170,.07) 63px 64px),repeating-linear-gradient(90deg,transparent 0 95px,rgba(120,135,170,.05) 95px 96px)}
