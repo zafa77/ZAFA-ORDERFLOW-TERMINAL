@@ -46,4 +46,9 @@ ok(P.tpo([],{start:0,row:1}).rows.size===0,'no candles -> empty TPO');
  const a=P.session(Date.UTC(2026,11,21,3,0),'asia');ok(a.start===Date.UTC(2026,11,21,0,0)&&a.end===Date.UTC(2026,11,21,6,0),'Tokyo 09:00-15:00');
  const ny=P.session(Date.UTC(2026,11,21,18,0),'ny');ok(ny.start===Date.UTC(2026,11,21,14,30)&&ny.kind==='NY','NY 09:30');
  const w=P.sessions(Date.UTC(2026,11,14),Date.UTC(2026,11,21,12),'london',4);ok(w.length===4&&w.every(x=>{const d=new Date(x.start).getUTCDay();return d>=1&&d<=5}),'no London weekend sessions');}
+// CME week: Sunday 18:00 to Friday 17:00 New York
+{const w=P.session(Date.UTC(2026,11,23,15,0),'week');ok(w.start===Date.UTC(2026,11,20,23,0)&&w.end===Date.UTC(2026,11,25,22,0),'week Sun 18:00 - Fri 17:00 NY');
+ const sat=P.session(Date.UTC(2026,11,26,15,0),'week');ok(sat.start===w.start,'Saturday belongs to the week just closed');
+ const sun=P.session(Date.UTC(2026,11,27,23,30),'week');ok(sun.start===Date.UTC(2026,11,27,23,0),'Sunday 18:30 NY starts the next week');
+ const ws=P.sessions(Date.UTC(2026,11,1),Date.UTC(2026,11,23),'week',3);ok(ws.length===3&&ws[2].start===w.start,'3 weeks back');}
 console.log('ZAFA session profiles: '+n+' tests passed');
