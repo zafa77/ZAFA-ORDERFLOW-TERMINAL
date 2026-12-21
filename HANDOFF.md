@@ -17,7 +17,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 9 "passed" suites before any push.
+- `node scripts/build.mjs` must print 10 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -61,6 +61,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 
 ## Where things live
 - Chart, indicators, footprint, heatmap, replay: `terminal.html`, `terminal.js`
+- CVD pane: `cvd.js` (series, scale, painter; tests in `scripts/cvd-tests.mjs`), fed by `cvdPoints()` / `drawCvdPane()` in `terminal.js`. Drawn inside the main chart canvas; history uses exchange taker-buy volume, unknown bars are gaps
 - Profiles math: `profiles.js`
 - Trade panel, accounts, journal, broker login: `zafa-trade.js`, `zafa-trade.css`, `exec-core.js`, `prop-rules.js`
 - Theme, toolbar, indicator catalog: `zen.js`, `zen.css`, `holo.js`, `holo.css`
