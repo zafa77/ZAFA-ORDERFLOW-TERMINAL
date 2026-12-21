@@ -25,3 +25,6 @@ RProtocolAPI*/
 
 # Rithmic session logs (bridge --log)
 *.jsonl
+
+# UI audit output (scripts/ui-audit.mjs)
+ui-audit-results/
