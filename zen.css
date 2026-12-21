@@ -107,7 +107,7 @@ body.zen #chartContextMenu{background:var(--z-solid)!important;border:1px solid 
 body.zen .pro-toast{background:var(--z-solid)!important;border-color:var(--z-accent)!important;color:var(--z-text)!important;border-radius:14px!important}
 
 /* things that are gone from the futures-only platform */
-body.zen [data-indicator="heat"],body.zen #widget-heat,body.zen #correlationOpen,body.zen #correlationDialog,body.zen [data-widget="paper"],body.zen #widget-paper{display:none!important}
+body.zen #widget-heat,body.zen #correlationOpen,body.zen #correlationDialog,body.zen [data-widget="paper"],body.zen #widget-paper{display:none!important}
 
 @keyframes zen-pop{from{opacity:0;transform:translateY(-10px)}to{opacity:1}}
 @keyframes zen-up{from{opacity:0;transform:translate(var(--zx,0),16px)}to{opacity:1}}
