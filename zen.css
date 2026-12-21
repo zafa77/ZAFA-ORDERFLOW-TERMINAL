@@ -140,9 +140,10 @@ body.zen #widget-heat,body.zen #correlationOpen,body.zen #correlationDialog,body
 @keyframes zen-up{from{opacity:0;transform:translate(var(--zx,0),16px)}to{opacity:1}}
 @keyframes zen-side{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 #zenDock{--zx:-50%}#zenOffline{--zx:-50%}
-@keyframes zen-flash-up{0%{background:rgba(79,209,197,.28)}100%{background:transparent}}
-@keyframes zen-flash-down{0%{background:rgba(255,107,90,.28)}100%{background:transparent}}
-#zenTop .zen-sym.flash-up{animation:zen-flash-up .6s ease-out}#zenTop .zen-sym.flash-down{animation:zen-flash-down .6s ease-out}
+@keyframes zen-flash-up{0%{background:rgba(79,209,197,.18)}100%{background:transparent}}
+@keyframes zen-flash-down{0%{background:rgba(255,107,90,.18)}100%{background:transparent}}
+/* the price pill keeps a neutral background; it flashes briefly only when the direction changes */
+#zenTop .zen-sym.flash-up{animation:zen-flash-up .25s ease-out}#zenTop .zen-sym.flash-down{animation:zen-flash-down .25s ease-out}
 #zenTop .zen-sym{border-radius:10px}
 
 @media (max-width:760px){
