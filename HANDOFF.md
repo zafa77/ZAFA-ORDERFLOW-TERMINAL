@@ -1,0 +1,56 @@
+# ZAFA Terminal: handoff for cloud sessions
+
+Written 2026-12-21, when work moved from the owner's PC to cloud sessions (project "Zafa Terminal" on claude.ai/code) for a few weeks. Read `CLAUDE.md` first; it holds the binding rules.
+
+## What runs where
+
+| Piece | Where | Works from the cloud? |
+|---|---|---|
+| Platform front end (`terminal.html`, `terminal.js`, trade panel, indicators) | This repo, published by GitHub Pages: https://zafa77.github.io/ZAFA-ORDERFLOW-TERMINAL/terminal.html | Yes: edit, run `node scripts/build.mjs`, push `main` |
+| Local bridge (`bridge/`) to Rithmic and cTrader | Owner's PC only, http://127.0.0.1:8770 | No. Code can be edited and its tests run, but nothing can connect to Rithmic or cTrader |
+| FIN Dashboard (separate site) | Repo `zafa77/FIN-DASHBOARD`, https://zafa77.github.io/FIN-DASHBOARD/ | Yes; it has its own `HANDOFF.md` |
+
+Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that is the place to check chart and indicator changes from the cloud.
+
+## Working rules in the cloud
+
+- Talk to the owner in Romanian, short and plain.
+- The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
+- Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
+- `node scripts/build.mjs` must print 9 "passed" suites before any push.
+- Bump `?v=` in every HTML page that loads a changed JS/CSS file.
+- `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
+
+## State on 2026-12-21
+
+### Rithmic and Lucid
+- Rithmic conformance PASSED for app name `anza:ZAFA Terminal` (version 0.1.0). The bridge sends that name.
+- The owner's bridge was last run in approved mode against the Chicago gateway (`--approved --gateway wss://rprotocol.rithmic.com:443`). It stops when the PC is off.
+- The owner has no live Rithmic login yet. Lucid says: buy an evaluation, choose Rithmic as platform, then sign the Rithmic agreements and read the user name and password in the Lucid dashboard. No white-listing mentioned, no monthly platform fee. Buying is the owner's decision.
+- A friend using the platform with their own Rithmic account: the owner was given a draft email to Rithmic asking whether that is allowed under the current approval. No answer known yet.
+- Claude never places real orders and never handles broker passwords.
+
+### Recently built (all published)
+- Session Volume Profile, TPO Profile, LVN Spotter (`profiles.js`, tests in `scripts/profiles-tests.mjs`): sessions day/RTH/ETH/split/week/Asia/London/NY, colour templates, right-edge placement against the price scale, POC/VAH/VAL price tags, TPO POC line.
+- Trade-history cache in IndexedDB (about 26 h) so the footprint and bubbles appear quickly on reopen.
+- FVG Identifier in ticks/pips with filled-gap options; Key Levels with Asia, London, London open, week open, PWH/PWL.
+- Indicator catalog by category with icons; footprint cell styling for black themes.
+- SL/TP on pending Paper orders, draggable; ✕ on order previews.
+- Performance: session profile updates incrementally; Big Trades clusters only the visible range, at most once a second.
+- Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
+- Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
+
+### Open items, in the owner's order of interest
+1. SL/TP of pending orders on real accounts (Rithmic, cTrader) are not drawn on the chart yet; only Paper has them.
+2. Not verified by eye: the +SL/+TP chips' new distance; the NY lunch shading; the + button for alerts.
+3. Indicator icons sit left of the names; the owner once said "in the right"; offer to move them.
+4. FIN Dashboard: optional secrets the owner may add later (BarentsWatch for Norway ships, `SEC_USER_AGENT` for SEC data).
+
+## Where things live
+- Chart, indicators, footprint, heatmap, replay: `terminal.html`, `terminal.js`
+- Profiles math: `profiles.js`
+- Trade panel, accounts, journal, broker login: `zafa-trade.js`, `zafa-trade.css`, `exec-core.js`, `prop-rules.js`
+- Theme, toolbar, indicator catalog: `zen.js`, `zen.css`, `holo.js`, `holo.css`
+- Bridge: `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs`
+- Tests and tools: `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`
+- Subagents and saved workflows: `.claude/agents/`, `.claude/workflows/`
