@@ -13,8 +13,6 @@ body.zen .mainchart{flex:1;display:flex;flex-direction:column;min-height:0;backg
 body.zen .mainplot{flex:1;height:auto!important;min-height:240px;border-radius:18px;background:var(--z-bg)!important}
 body.zen .mainchart .replay{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 6px 0;font-size:11px;color:var(--z-muted);background:none;border:0}
 body.zen .mainchart .replay button{font-size:11px;padding:3px 9px;border-radius:999px}
-body.zen #widget-cvd{background:var(--z-panel);border:1px solid var(--z-line);border-radius:16px;backdrop-filter:blur(14px)}
-body.zen #widget-cvd .head{background:none;border:0}
 body.zen button,body.zen select,body.zen input{font-family:inherit}
 body.zen .panel button,body.zen .indicator-window button,body.zen .chart-appearance button{background:#1A2034;border:1px solid var(--z-line);color:var(--z-text);border-radius:9px}
 body.zen .panel button:hover,body.zen .indicator-window button:hover{background:#232A42}
@@ -216,8 +214,8 @@ body.zen .zen-gallery .indicator-row button{min-height:28px;padding:0 9px;font-s
 body.zen .zen-gallery .indicator-row button:disabled{display:none}
 @media (max-width:640px){body.zen .zen-gallery #indicatorList{grid-template-columns:1fr}}
 @media (max-width:760px){
-  #zenChips{top:auto;bottom:144px;left:8px;right:8px;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  body.zen-tools #zenChips{left:8px;bottom:196px}
+  #zenChips{top:auto;bottom:calc(144px + var(--z-panes,0px));left:8px;right:8px;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  body.zen-tools #zenChips{left:8px;bottom:calc(196px + var(--z-panes,0px))}
   body.zen .zen-gallery #indicatorList{grid-template-columns:1fr}
   body.zen .indicator-window{inset:auto 0 0 0!important;width:100vw!important;max-height:82dvh!important;border-radius:20px 20px 0 0!important}
   body.zen .zen-chip button{width:30px;height:30px}
@@ -240,7 +238,7 @@ body.zen.zen-ready>main{animation:zen-veil-in .5s cubic-bezier(.16,1,.3,1) both}
 
 /* one chart of the multi-chart grid (multi.html): chart only, compact header, no dock or Trade panel */
 .zafa-pane #zenDock,.zafa-pane #zenTrade,.zafa-pane .zen-brand,.zafa-pane #zenRight .lang-switch,.zafa-pane #widget-trade,.zafa-pane #widgetrail,.zafa-pane #zenOffline{display:none!important}
-.zafa-pane #workspace{grid-template-columns:minmax(0,1fr)!important}.zafa-pane #widget-cvd{flex:0 0 auto!important;max-height:76px;overflow:hidden;border-radius:10px}.zafa-pane #widget-cvd .cvdplot{height:44px!important}.zafa-pane #widget-cvd .head{padding:2px 8px!important;min-height:0}
+.zafa-pane #workspace{grid-template-columns:minmax(0,1fr)!important}
 .zafa-pane #zenTop{top:4px;left:6px;right:6px;height:38px;gap:8px}.zafa-pane #zenChips{top:46px;left:8px;max-width:calc(100vw - 90px)}
 .zafa-pane body.zen main,html.zafa-pane body.zen main{padding:46px 4px 4px!important}.zafa-pane .replay{min-height:0!important;padding:0 4px!important;font-size:11px;gap:6px}.zafa-pane .replay button{padding:1px 6px!important;font-size:11px}.zafa-pane #chartstack,.zafa-pane .chartstack{gap:4px!important}
 @media(max-width:760px){html.zafa-pane body.zen main{padding:84px 2px 2px!important}}

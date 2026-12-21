@@ -19,7 +19,7 @@ Static order-flow trading terminal (GitHub Pages, Paper only) plus a local Node 
 
 ## Commands (run from this folder)
 
-- Build and all tests: `node scripts/build.mjs` — must print 9 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Build and all tests: `node scripts/build.mjs` — must print 10 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
 - Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
 - Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
 - Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.
