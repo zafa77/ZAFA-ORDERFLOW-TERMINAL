@@ -40,6 +40,13 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### UI audit fixes, batch 3 and footprint (2026-12-21, PR #5, #6)
+- Footprint Profile / Profile + numbers: bars only, no cell boxes (cell frame only in Numbers mode).
+- Flow-chart time axis with seconds, no repeats; last-price tag with instrument decimals.
+- Empty chart card while the feed is down (`#zenEmpty` in zen.js; `ZafaTerminal.reconnect()`, `barCount`, `retries`).
+- Multi-chart buttons >= 28 px; Layouts diagnostics under "Technical details"; 11 px text floor in the Zen/trade CSS; shared motion tokens.
+- Owner wants the ZAFA chart watermark kept as is. Still open: colour/font token pass (audit 1.6), axis text at native DPR (4.3).
+
 ### UI audit fixes, batch 2 (2026-12-21)
 - Trade panel: Sell/Buy hide the dashes while there is no valid quote (`.zt-noq`), short contract names (full label as tooltip), no holo rim on "Account, orders and risk".
 - Header price pill: neutral background, 250 ms flash only on a direction change, at most every 1.5 s.
