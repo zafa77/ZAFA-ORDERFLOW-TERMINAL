@@ -45,7 +45,8 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - The owner's own Paper key (PK...; live AK keys are refused) stays in sessionStorage, or localStorage if "Remember" is ticked; never in the repo or the privacy export. Never ask for it or read it.
 - Free plan = one live connection: a second tab or multi-chart pane shows candles refreshed every minute.
 - Time charts of `us:*` skip closed hours: bars are placed by index (`barIndexed()`, `usT2i`, `usI2t`), no filler bars.
-- Tested with a mocked Alpaca; the real host answers the browser (connect + CORS), but a login with a real key is still to be confirmed by the owner.
+- Tested with a mocked Alpaca; the real host answers the browser (connect + CORS), and the owner's real key connected on 2026-12-22 (screenshot: LIVE · ALPACA · IEX).
+- Candle gaps (2026-12-22): IEX misses many minutes, so candles older than 16 minutes now come from the full-market (SIP) history the free plan allows; only the newest minutes are IEX, marked by a dotted line on charts up to 15m. Candles are refreshed every minute, so IEX minutes are replaced as they age. If SIP is refused (HTTP 400/403/422) everything falls back to IEX. Footprint, CVD and trades stay IEX only. SIP with the owner's key is still to be confirmed.
 
 ### QQQ (2026-12-22)
 - New instrument `QQQUSDT` (Binance USD-M perpetual that tracks the QQQ ETF): it is the perp's own order flow, not Nasdaq's tape for the ETF.
