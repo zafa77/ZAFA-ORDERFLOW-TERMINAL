@@ -212,3 +212,4 @@ dialog.zt-conn::backdrop{background:rgba(3,8,15,.62)}
 .zt-copy-row select,.zt-copy-row input[type=number]{font-size:11px;padding:2px 4px}.zt-copy-row .cMax{font-size:11px;color:var(--muted,#9baec8)}.zt-copy-row .cMaxV{width:44px}
 .zt-btn-sm{align-self:flex-start;font:inherit;font-size:11px;font-weight:700;padding:5px 12px;border-radius:6px;border:1px solid #2b4a6b;background:#163052;color:#cfe3ff;cursor:pointer}.zt-btn-sm:hover{background:#1d3d66}
 .zt-copy .zt-copy-row>label:first-child,.zt-copy .zt-copy-row label.cMax{flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left}.zt-copy .zt-copy-row>label:first-child input{margin:0}
+.ztj-link{color:var(--z-text,#EEF1F8);font:700 12px Manrope,sans-serif;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.35);padding:8px 4px;white-space:nowrap}.ztj-link:hover{text-decoration-color:currentColor}@media (max-width:760px){.ztj-link{display:none}}

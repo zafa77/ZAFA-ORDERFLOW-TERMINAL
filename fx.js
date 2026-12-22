@@ -48,5 +48,19 @@ function program(g,vs,fs){const p=g.createProgram();for(const [ty,src] of [[g.VE
 function shader(body,vals){return s=>{const g=gl(s.el);if(!g)return null;const P=program(g,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}',HEAD+body);
   g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);g.useProgram(P.p);
   return (st,dt)=>{const v=vals(st,dt);g.viewport(0,0,st.el.width,st.el.height);g.uniform2f(P.u('R'),st.el.width,st.el.height);g.uniform2f(P.u('M'),st.x,1-st.y);g.uniform1f(P.u('t'),st.clock);g.uniform1f(P.u('k'),v.k||0);g.uniform1f(P.u('m'),v.m||0);g.drawArrays(g.TRIANGLES,0,3);return v.busy}}}
-window.ZafaFx={reduce,cl,mix,ap,stage,gl,program,shader,NOISE};
+// ---- 2D helpers shared by the site's canvases
+const T=[79,209,197],C=[255,107,90],V=[180,140,255],G=[232,201,135],I=[238,241,248],M=[169,177,199];
+const ro=()=>!!window.ZafaI18n&&ZafaI18n.lang==='ro',tr=(en,r)=>ro()?r:en;
+const num=(n,d=0)=>n.toLocaleString(ro()?'ro-RO':'en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+// money with its sign: +$1,200 in English, +1.200 $ in Romanian
+const usd=(n,sign=true)=>{const v=Math.round(n),a=num(Math.abs(v)),s=v<0?'\u2212':sign&&v>0?'+':'';return s+(ro()?a+' $':'$'+a)};
+const rgba=(c,a=1)=>`rgba(${c},${a})`,font=(px,w=700)=>`${w} ${px}px Manrope,"Segoe UI",system-ui,sans-serif`;
+const seed=s=>()=>(s=s*16807%2147483647)/2147483647;
+function text(g,t,x,y,c,f,al='left'){g.font=f;g.fillStyle=c;g.textAlign=al;g.textBaseline='middle';g.fillText(t,x,y)}
+// a 2D stage: draw(g,s,dt)=>busy in CSS pixels
+function flat(el,draw,o){return stage(el,s=>{const g=el.getContext('2d');return (st,dt)=>{g.setTransform(s.r,0,0,s.r,0,0);g.clearRect(0,0,s.W,s.H);return draw(g,s,dt)}},o)}
+// made-up candles: never market data
+function candles(n,sd=7,vol=()=>1){const r=seed(sd),out=[];let p=50,v=0;for(let i=0;i<n;i++){const k=vol(i);v=v*.7+(r()-.5)*2.4*k;const o=p,c=p+v+(r()-.5)*2*k;out.push({o,c,h:Math.max(o,c)+r()*1.2*k,l:Math.min(o,c)-r()*1.2*k});p=c}return out}
+function candle(g,d,x,w,Y,up,down,a=1){g.globalAlpha=a;g.fillStyle=g.strokeStyle=d.c>=d.o?up:down;g.lineWidth=1;g.beginPath();g.moveTo(x,Y(d.h));g.lineTo(x,Y(d.l));g.stroke();const y=Y(Math.max(d.o,d.c));g.fillRect(x-w/2,y,w,Math.max(1.5,Y(Math.min(d.o,d.c))-y));g.globalAlpha=1}
+window.ZafaFx={reduce,cl,mix,ap,stage,gl,program,shader,NOISE,draw:{T,C,V,G,I,M,tr,num,usd,rgba,font,seed,text,flat,candles,candle}};
 })();
