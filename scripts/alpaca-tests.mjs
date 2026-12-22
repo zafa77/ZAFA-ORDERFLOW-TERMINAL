@@ -17,6 +17,12 @@ const T=h=>'2026-12-22T'+h+':00Z',b=(t,o,h,l,c,v)=>({t:T(t),o,h,l,c,v,n:1});
 ok(A.bucketBars([b('05:00',1,1,1,1,1)],1440)[0].t===Date.UTC(2026,11,22),'daily bar lands on its date');
 ok(A.bucketBars([{t:T('16:00'),o:0,h:1,l:1,c:1,v:1},{t:'x',o:1,h:1,l:1,c:1,v:1}],1).length===0,'invalid bars dropped');
 ok(A.frame(5)[0]==='5Min'&&A.frame(240)[1]===4&&A.frame(1440)[0]==='1Day','timeframes');
+{const now=Date.UTC(2026,11,22,15,7,30),M=60000,x=A.plan(1,1500,now,now),y=A.plan(15,100,now,now),z=A.plan(1440,100,now,now),h=A.plan(5,100,now-864e5,now);
+ ok(x.sipEnd===Date.UTC(2026,11,22,14,51)&&x.parts.length===2&&x.parts[0].end===x.sipEnd-1&&x.parts[1].feed==='iex'&&x.parts[1].start===x.sipEnd,'1m: full market until 16 minutes ago, then IEX, no overlap');
+ ok(y.parts.length===3&&y.parts[0].end===Date.UTC(2026,11,22,14,45)-1&&y.parts[1].timeframe==='1Min'&&y.parts[1].start===Date.UTC(2026,11,22,14,45),'15m: only complete bars, the rest from minutes');
+ ok(z.parts[1].start===Date.UTC(2026,11,22,8)&&z.parts[0].end===Date.UTC(2026,11,22)-1,'1D: today is joined from minutes');
+ ok(h.parts.every(p=>p.feed==='sip')&&h.parts.every(p=>p.end<=now-864e5),'older pages are full market only');
+ ok([x,y,z,h].every(p=>p.parts.filter(q=>q.feed==='sip').every(q=>q.end<=now-15*M)),'never asks for full-market data newer than 15 minutes');}
 ok(A.isOpen(Date.UTC(2026,11,22,15))&&!A.isOpen(Date.UTC(2026,11,22,14,29))&&!A.isOpen(Date.UTC(2026,11,26,16)),'regular session');
 // stream: login, subscribe, quote-based side, errors
 {const sent=[],ev=[];globalThis.sessionStorage={v:{},getItem(k){return this.v[k]??null},setItem(k,x){this.v[k]=x},removeItem(k){delete this.v[k]}};

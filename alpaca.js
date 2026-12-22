@@ -1,4 +1,5 @@
-/* ZAFA · real US ETF data (QQQ) from Alpaca's free plan: IEX exchange only, a few percent of US volume, best bid/offer, no depth.
+/* ZAFA · real US ETF data (QQQ) from Alpaca's free plan. Candles: all US exchanges (SIP) once 15 minutes old, IEX for the newest ones.
+ * Trades and best bid/offer: IEX only, a few percent of US volume, no depth.
  * The user's own Paper key stays in this browser (this tab, or this device if asked) and is sent only to Alpaca. Market data only: no order endpoint is used.
  * IEX does not publish who was the aggressor, so buy/sell is estimated from the last quote, then from the last price change. */
 (function(root){
@@ -22,10 +23,21 @@ function bucketBars(rows,minutes){const step=minutes*60000,m=new Map();for(const
 const frame=p=>p>=1440?['1Day',1]:p===240?['1Hour',4]:p===60?['1Hour',1]:[p+'Min',1];
 async function rest(path,params,key){const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(REST+path+'?'+new URLSearchParams({feed:'iex',...params}),{headers:{'APCA-API-KEY-ID':key.id,'APCA-API-SECRET-KEY':key.secret},signal:ctl.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
   if(!r.ok){const e=Error(r.status===401||r.status===403?tr('Alpaca refused the key','Alpaca a refuzat cheia'):r.status===429?tr('Alpaca limit reached, wait a minute','Limita Alpaca atinsă, așteaptă un minut'):'HTTP '+r.status);e.status=r.status;throw e}return await r.json()}finally{clearTimeout(timer)}}
-async function bars(sym,period,count,end=Date.now()){const key=loadKey();if(!key)throw Error(tr('No key','Fără cheie'));const [timeframe,mult]=frame(period),limit=Math.min(10000,count*mult);
-  // about 390 trading minutes a day; the margin covers weekends and holidays
-  const days=period>=1440?count*1.6+10:count*period/390*1.6+6,d=await rest(sym+'/bars',{timeframe,start:new Date(end-days*864e5).toISOString(),end:new Date(end).toISOString(),limit:String(limit),sort:'desc',adjustment:'split'},key);
-  return bucketBars(Array.isArray(d?.bars)?d.bars:[],period)}
+// The free plan also serves full-market (SIP) history once it is 15 minutes old. So candles come from all US exchanges up to
+// `sipEnd`, and only the newest minutes from IEX. Whole bars are asked for only where they are complete; the rest is joined from 1m bars.
+const MIN=60000,SIP_DELAY=16*MIN;
+function plan(period,count,end,now=Date.now()){const [timeframe,mult]=frame(period),base=period>=1440?1440*MIN:period===240?60*MIN:period*MIN,sipEnd=Math.min(end+1,Math.floor((now-SIP_DELAY)/MIN)*MIN),whole=Math.floor(sipEnd/base)*base;
+  // at least 390 trading minutes a day; the margin covers weekends and holidays
+  const days=period>=1440?count*1.6+10:count*period/390*1.6+6,out=[{feed:'sip',timeframe,start:whole-days*864e5,end:whole-1,limit:Math.min(10000,count*mult)}];
+  // a US day starts at 04:00 New York: the first hours of a UTC day still belong to the evening before
+  const from=period>=1440?whole+8*60*MIN:whole;if(from<sipEnd)out.push({feed:'sip',timeframe:'1Min',start:from,end:sipEnd-1,limit:2000});
+  if(end>=sipEnd)out.push({feed:'iex',timeframe:'1Min',start:sipEnd,end,limit:200});return {parts:out,sipEnd}}
+async function bars(sym,period,count,end=Date.now()){const key=loadKey();if(!key)throw Error(tr('No key','Fără cheie'));const get=async p=>{const d=await rest(sym+'/bars',{feed:p.feed,timeframe:p.timeframe,start:new Date(p.start).toISOString(),end:new Date(p.end).toISOString(),limit:String(p.limit),sort:'desc',adjustment:'split'},key);return Array.isArray(d?.bars)?d.bars:[]};
+  const {parts,sipEnd}=plan(period,count,end);
+  try{return {rows:bucketBars((await Promise.all(parts.map(get))).flat(),period),sipEnd}}
+  catch(e){if(![400,403,422].includes(e.status))throw e;
+    // no full-market history on this account: IEX for everything, as a visible fallback
+    return {rows:bucketBars(await get({...parts[0],feed:'iex',end}),period),sipEnd:0}}}
 async function trades(sym,hours=8,limit=10000){const key=loadKey();if(!key)return [];const now=Date.now(),d=await rest(sym+'/trades',{start:new Date(now-hours*36e5).toISOString(),end:new Date(now).toISOString(),limit:String(limit),sort:'desc'},key);let prev=null;
   return (Array.isArray(d?.trades)?d.trades:[]).map(x=>({t:ms(x.t),p:+x.p,q:+x.s})).filter(x=>pos(x.t)&&pos(x.p)&&pos(x.q)).sort((a,b)=>a.t-b.t).map(x=>{x.side=sideOf(x.p,null,prev);return prev=x})}
 // one live stream; returns the socket so the terminal can close it like its other feeds
@@ -48,7 +60,7 @@ function openDialog(onChange){if(!dlg){dlg=document.createElement('dialog');dlg.
    +tr('Free: create an Alpaca account, open Paper Trading and generate an API key. Only Paper keys (PK…) work here.','Gratuit: fă un cont Alpaca, intră la Paper Trading și generează o cheie API. Aici merg doar cheile Paper (PK…).')+' <a href="https://app.alpaca.markets/signup" target="_blank" rel="noopener noreferrer">alpaca.markets</a></p>'
    +'<label>Key ID<input data-id style="width:min(270px,58vw);max-width:none" type="text" autocomplete="off" spellcheck="false" placeholder="PK…"></label><label>Secret<input data-secret style="width:min(270px,58vw);max-width:none" type="password" autocomplete="off" spellcheck="false"></label>'
    +'<label>'+tr('Remember on this device','Ține minte pe acest dispozitiv')+'<input data-remember type="checkbox"></label><p class="note" data-msg role="status"></p><div style="display:flex;gap:8px"><button type="button" data-save>'+tr('Connect','Conectează')+'</button><button type="button" data-del>'+tr('Delete key','Șterge cheia')+'</button></div><p class="note">'
-   +tr('The key stays in this browser and goes only to Alpaca. Data is from the IEX exchange: a small part of the volume, with buy/sell estimated.','Cheia rămâne în acest browser și ajunge doar la Alpaca. Datele sunt de pe bursa IEX: o mică parte din volum, cu buy/sell estimat.')+'</p></div>';
+   +tr('The key stays in this browser and goes only to Alpaca. Candles older than 15 minutes cover all US exchanges. The newest minutes, footprint and CVD come from IEX only: a small part of the volume, buy/sell estimated.','Cheia rămâne în acest browser și ajunge doar la Alpaca. Lumânările mai vechi de 15 minute includ toate bursele din SUA. Ultimele minute, footprint și CVD sunt doar de pe IEX: o mică parte din volum, cu buy/sell estimat.')+'</p></div>';
   document.body.append(dlg);const q=s=>dlg.querySelector(s),msg=s=>{q('[data-msg]').textContent=s};
   q('[data-x]').onclick=()=>dlg.close();dlg.addEventListener('close',()=>{q('[data-secret]').value=''});
   q('[data-save]').onclick=()=>{const k=checkKey(q('[data-id]').value,q('[data-secret]').value);if(k.error){msg(k.error==='live'?tr('This is a live-money key. Use a Paper key (PK…).','Asta e o cheie de cont real. Folosește una Paper (PK…).'):k.error==='id'?tr('The Key ID must start with PK.','Key ID trebuie să înceapă cu PK.'):tr('The Secret looks incomplete.','Secretul pare incomplet.'));return}
@@ -56,6 +68,6 @@ function openDialog(onChange){if(!dlg){dlg=document.createElement('dialog');dlg.
   q('[data-del]').onclick=()=>{clearKey();msg(tr('Key deleted.','Cheie ștearsă.'));dlg._cb?.()}}
  dlg._cb=onChange;if(!dlg.open)dlg.querySelector('[data-msg]').textContent=loadKey()?tr('A key is saved in this browser.','O cheie este salvată în acest browser.'):'';
  if(!dlg.open)dlg.show();const r=dlg.getBoundingClientRect();dlg.style.left=Math.max(4,(innerWidth-r.width)/2)+'px';dlg.style.top=Math.max(72,(innerHeight-r.height)/3)+'px';dlg.style.zIndex='400'}
-const api={KEY,checkKey,loadKey,saveKey,clearKey,ms,sideOf,bucketBars,frame,bars,trades,stream,isOpen,openDialog};
+const api={KEY,checkKey,loadKey,saveKey,clearKey,ms,sideOf,bucketBars,frame,plan,bars,trades,stream,isOpen,openDialog};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.ZafaAlpaca=api;
 })(typeof window!=='undefined'?window:globalThis);
