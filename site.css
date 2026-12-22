@@ -26,9 +26,7 @@ body.zsite a.primary,body.zsite .primary{background:var(--coral)!important;color
 body.zsite a.secondary,body.zsite .secondary{border-radius:999px!important;border-color:var(--line)!important}
 body.zsite section,body.zsite article,body.zsite .panel,body.zsite .page-pane{border-color:var(--line)}
 body.zsite button,body.zsite select,body.zsite input,body.zsite textarea{border-radius:10px;border-color:var(--line)}
-body.zsite .zreveal{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}body.zsite .zreveal.in{opacity:1;transform:none}
 @media (max-width:900px){.znav .zlinks{display:none}.znav{gap:10px}}
-@media (prefers-reduced-motion:reduce){body.zsite .zreveal{opacity:1;transform:none;transition:none}}
 body.zsite h1,body.zsite h2,body.zsite h3{font-family:Manrope,"Segoe UI",system-ui,sans-serif!important}
 body.zsite :is(b,strong,span,p,a,button,summary,small,label,th,td,time,div){font-family:Manrope,"Segoe UI",system-ui,sans-serif}
 body.zsite .module,body.zsite .lesson,body.zsite .challenge,body.zsite .lab-side,body.zsite .page-panel,body.zsite .benefit{background:linear-gradient(160deg,#171C2E,#121729)!important;border-color:var(--line)!important}

@@ -60,6 +60,13 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Multi-chart buttons >= 28 px; Layouts diagnostics under "Technical details"; 11 px text floor in the Zen/trade CSS; shared motion tokens.
 - Owner wants the ZAFA chart watermark kept as is. Still open: colour/font token pass (audit 1.6), axis text at native DPR (4.3).
 
+### Site effects (2026-12-22)
+- Owner's rule: no scroll-driven animation anywhere on the site. Effects answer to hover and click only; at rest they do not draw. Scroll reveals (`site.js`, `home.js`) and the scroll light (`holo.js`) were removed.
+- `fx.js`: stage runner (lazy start, stops at rest, lowers resolution on slow graphics cards, reduced motion) and WebGL helpers. Used by `home-fx.js` and `globe.js`.
+- `home-fx.js`: page background that follows Buy/Sell, glass candle, liquidity landscape (click adds a wall), terminal in layers, bull/bear/candles/mark particles, liquid metal mark. Without WebGL the 2D candle chart stays and the 3D sections hide.
+- `story.js`: "What's inside a candle?" is stepped by clicks; hovering the footprint shows a row's delta.
+- `globe.js` (Calendar): exchange sessions. Usual hours; Christmas and New Year are marked by hand in `CITY`, other holidays are not covered.
+
 ### UI audit fixes, batch 2 (2026-12-21)
 - Trade panel: Sell/Buy hide the dashes while there is no valid quote (`.zt-noq`), short contract names (full label as tooltip), no holo rim on "Account, orders and risk".
 - Header price pill: neutral background, 250 ms flash only on a direction change, at most every 1.5 s.

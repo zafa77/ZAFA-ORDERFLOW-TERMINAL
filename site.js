@@ -12,7 +12,4 @@ function foot(){const f=document.createElement('footer');f.className='zfoot';
 document.body.classList.add('zsite');
 document.body.prepend(nav());document.body.append(foot());
 const n=document.getElementById('znav'),onScroll=()=>n.classList.toggle('solid',scrollY>40);addEventListener('scroll',onScroll,{passive:true});onScroll();
-// gentle reveal for page sections
-const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08}):null;
-if(page!=='index.html'&&page!=='')document.querySelectorAll('main section,main article').forEach(el=>{if(el.closest('.hero'))return;el.classList.add('zreveal');io?io.observe(el):el.classList.add('in')});
 })();
