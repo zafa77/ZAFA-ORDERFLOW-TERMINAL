@@ -135,6 +135,8 @@ function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.restore();
   if(!reduce)requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+// read by home-fx.js: the background follows this market, and the point cloud reuses these silhouettes
+window.ZafaHome={force:()=>force,seen:()=>heroVis,BULL,BEAR};
 // Buy / Sell under the balance: the visitor's push moves the simulated market and sends that side's beast to strike
 document.querySelectorAll('[data-push]').forEach(b=>b.addEventListener('click',()=>{const dir=+b.dataset.push,a=dir>0?bull:bear;bias=Math.max(-1.6,Math.min(1.6,bias+dir*.45));moved=performance.now();
   if(reduce){market(0);bal.ang=-force*.15;requestAnimationFrame(frame);return}
@@ -154,8 +156,6 @@ const mc=$('miniChart');if(mc){const m=mc.getContext('2d'),data=[];let p=100;for
   mc.style.cursor='grab';addEventListener('resize',draw);draw();
   if(!reduce)setInterval(()=>{const l=data.at(-1),o=l.c,c=o+(Math.random()-.5)*2;data.push({o,c,h:Math.max(o,c)+Math.random(),l:Math.min(o,c)-Math.random()});draw()},900)}
 
-// ---- page polish: solid nav after scroll, reveals, card spotlight
-const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15}):null;
-document.querySelectorAll('.reveal').forEach(el=>io?io.observe(el):el.classList.add('in'));
+// ---- card spotlight
 document.querySelectorAll('.card').forEach(c=>c.addEventListener('pointermove',e=>{const b=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-b.left)+'px');c.style.setProperty('--my',(e.clientY-b.top)+'px')}));
 })();

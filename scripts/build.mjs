@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html','multi.html'];
-const scripts=['terminal.js','academy-app.js','privacy.js','home.js','story.js','calendar.js','community.js','chart-link.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','strategy.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js','profiles.js','cvd.js','alpaca.js'];
+const scripts=['terminal.js','academy-app.js','privacy.js','home.js','fx.js','story.js','home-fx.js','globe.js','calendar.js','community.js','chart-link.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','strategy.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js','profiles.js','cvd.js','alpaca.js'];
 const styles=['zafa-trade.css','zen.css','site.css','holo.css'];
 const assets=[...pages,...scripts,...styles,'_headers'];
 const secretPatterns=[
