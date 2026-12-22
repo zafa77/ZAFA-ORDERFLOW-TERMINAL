@@ -10,7 +10,8 @@ const fin=Number.isFinite,pos=x=>fin(x)&&x>0;
 // but prices come from the named venue, not from CME.
 const MARKETS={
  'BTCUSDT':{name:'BTCUSDT',venue:'Binance Futures',tick:.1,specs:{MBT:{label:'MBT-style · 0,1 BTC / contract',pointValue:.1},BTC:{label:'1 BTC / contract',pointValue:1}}},
- 'QQQUSDT':{name:'QQQ',venue:'Binance Futures',tick:.01,specs:{QQQ10:{label:'10 QQQ / contract',pointValue:10},QQQ:{label:'1 QQQ / contract',pointValue:1},QQQ100:{label:'100 QQQ / contract',pointValue:100}}},
+ 'us:QQQ':{name:'QQQ',venue:'IEX via Alpaca',tick:.01,specs:{QQQ10:{label:'10 QQQ / contract',pointValue:10},QQQ:{label:'1 QQQ / contract',pointValue:1},QQQ100:{label:'100 QQQ / contract',pointValue:100}}},
+ 'QQQUSDT':{name:'QQQUSDT',venue:'Binance Futures',tick:.01,specs:{QQQ10:{label:'10 QQQ / contract',pointValue:10},QQQ:{label:'1 QQQ / contract',pointValue:1},QQQ100:{label:'100 QQQ / contract',pointValue:100}}},
  'ETH':{name:'ETH',venue:'Hyperliquid',tick:.1,specs:{ETH:{label:'1 ETH / contract',pointValue:1},MET:{label:'0,1 ETH / contract',pointValue:.1}}},
  'SOL':{name:'SOL',venue:'Hyperliquid',tick:.01,specs:{SOL:{label:'10 SOL / contract',pointValue:10},MSOL:{label:'1 SOL / contract',pointValue:1}}},
  'xyz:XYZ100':{name:'XYZ100 (proxy Nasdaq-100)',venue:'Hyperliquid HIP-3',tick:1,specs:{MNQ:{label:'MNQ-style · 2 $/punct',pointValue:2},NQ:{label:'NQ-style · 20 $/punct',pointValue:20}}},
