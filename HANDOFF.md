@@ -40,6 +40,11 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### QQQ (2026-12-22)
+- New instrument `QQQUSDT` (Binance USD-M perpetual that tracks the QQQ ETF): it is the perp's own order flow, not Nasdaq's tape for the ETF.
+- `terminal.js`: `BN_BASE` lists the Binance symbols; `isBN()` picks the data source, `isBTC()` guards the old BTC-only paper widget, BTC storage keys and 5 USDT depth bins. Trades are cached in one IndexedDB per symbol; QQQ depth uses 0.10 bins and the shared `zafa-hip-depth-v1` archive.
+- Tested with a mocked Binance feed only: Binance refuses the cloud container's location (HTTP 451). Still to confirm on a live connection.
+
 ### UI audit fixes, batch 3 and footprint (2026-12-21, PR #5, #6)
 - Footprint Profile / Profile + numbers: bars only, no cell boxes (cell frame only in Numbers mode).
 - Flow-chart time axis with seconds, no repeats; last-price tag with instrument decimals.
