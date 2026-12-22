@@ -1,0 +1,21 @@
+/* ZAFA quick command (Ctrl+K), on the site and in the platform */
+#zafaPalette{position:fixed;inset:14vh auto auto 50%;translate:-50% 0;margin:0;width:min(600px,calc(100vw - 24px));max-height:min(620px,76vh);padding:0;border:1px solid #46507A;border-radius:20px;background:#151B2E;color:#EEF1F8;box-shadow:0 40px 100px rgba(0,0,0,.65);overflow:hidden;font-family:Manrope,"Segoe UI",system-ui,sans-serif}
+#zafaPalette[open]{display:flex;flex-direction:column;animation:zp-in .18s cubic-bezier(.16,1,.3,1)}
+#zafaPalette::backdrop{background:rgba(7,9,18,.62)}
+@keyframes zp-in{from{opacity:0;transform:translateY(-10px) scale(.98)}}
+#zafaPalette .zp-in{display:flex;align-items:center;gap:12px;padding:0 12px 0 20px;border-bottom:1px solid #2A3252;flex:none}#zafaPalette .zp-in svg{color:#4FD1C5;flex:none}
+#zafaPalette input{flex:1;min-width:0;height:62px;border:0!important;outline:0!important;box-shadow:none!important;background:none!important;color:#EEF1F8!important;font:700 18px Manrope,"Segoe UI",system-ui,sans-serif!important;padding:0}#zafaPalette input::placeholder{color:#97A1BF;opacity:1}
+#zafaPalette .zp-x{border:0!important;border-radius:8px!important;background:#262E4A!important;color:#C3CADB!important;font:700 12px Manrope,"Segoe UI",sans-serif!important;min-width:44px;min-height:32px;padding:0 10px!important;cursor:pointer}
+#zpList{overflow-y:auto;padding:8px;overscroll-behavior:contain}
+#zafaPalette #zpList button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:46px;padding:0 14px;border:0;border-radius:12px;background:none;color:#EEF1F8;text-align:left;cursor:pointer;font:600 16px Manrope,"Segoe UI",system-ui,sans-serif}
+#zpList button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#zpList button small{flex:none;color:#A9B1C7;font:600 13px Manrope,"Segoe UI",system-ui,sans-serif}
+#zafaPalette #zpList button[aria-selected=true]{background:linear-gradient(90deg,rgba(79,209,197,.24),rgba(180,140,255,.2) 55%,rgba(255,107,90,.18))}
+#zpList p{margin:0;padding:16px 14px;color:#C3CADB;font-size:15px}
+/* the button in the site's navigation */
+body.zsite .zfind{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:rgba(20,25,41,.6);color:var(--muted);font:700 12px Manrope,"Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;transition:color .2s,border-color .2s}body.zsite .zfind:hover{color:var(--ink);border-color:#46507A}
+@media (max-width:1140px){.zfind span{display:none}body.zsite .zfind{width:38px;padding:0;justify-content:center}.znav .zlinks a{padding:8px 9px}}
+@media (max-width:980px){.znav .zlinks{display:none}body.zsite .zfind{margin-left:auto}.znav .lang-switch{margin-left:0!important}}
+@media (max-width:760px){#zafaPalette{inset:10px auto auto 50%;max-height:calc(100dvh - 20px)}}
+@media (max-width:480px){.znav{gap:6px!important}.znav .zbtn{padding:8px 9px!important}.znav .zbrand{letter-spacing:.1em!important}}
+@media (max-width:379px){.znav .zbrand{font-size:0!important;gap:0!important}.znav .zbtn{font-size:11px!important}}
+@media (prefers-reduced-motion:reduce){#zafaPalette[open]{animation:none}}

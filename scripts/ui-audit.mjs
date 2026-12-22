@@ -23,7 +23,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, 
 const live = process.env.ZAFA_TEST_LIVE === '1' || args.live === '1';
 const out = resolve(args.out || 'ui-audit-results');
 const shots = resolve(out, 'shots');
-const PAGES = (args.pages || 'index.html,terminal.html,multi.html,academy.html,community.html,calendar.html,privacy.html,terms.html').split(',');
+const PAGES = (args.pages || 'index.html,terminal.html,multi.html,academy.html,evaluation.html,community.html,calendar.html,privacy.html,terms.html').split(',');
 const VIEWPORTS = [
   {name: 'desktop', width: 1440, height: 900},
   {name: 'laptop', width: 1280, height: 720},

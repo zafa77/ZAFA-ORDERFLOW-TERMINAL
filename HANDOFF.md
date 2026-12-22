@@ -60,6 +60,15 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Multi-chart buttons >= 28 px; Layouts diagnostics under "Technical details"; 11 px text floor in the Zen/trade CSS; shared motion tokens.
 - Owner wants the ZAFA chart watermark kept as is. Still open: colour/font token pass (audit 1.6), axis text at native DPR (4.3).
 
+### PRO features (2026-12-22)
+- `evaluation.html`: 3,000 simulated accounts with the visitor's win rate, reward, risk and trades per day; editable example rules (never named after a firm); risk sweep; settings travel in the link (`#w=50&k=300`). `#journal` fills them from the journal (10+ finished trades, live first, then Paper).
+- `play.js` (home): 20-second game (random price; best score in `zafa-game-best-v1`) and the colour workshop. The workshop writes `zafa-zen-theme-v1` only when "Open the platform with this theme" is pressed, and removes `zafa-zen-init-v1` so `zen.js` also applies the theme to the chart once.
+- `dial.js` (Calendar): sessions on a 24-hour clock in the reader's time zone, made-up candles.
+- `card.js` (Community): trader card from the last 90 days of the journal, in % and R, never dollars; marked EXAMPLE under 5 trades. Saved as PNG in the browser.
+- `palette.js`: Ctrl+K. Commands only move around, change the chart or open windows; never add one that places, changes or closes an order. Site links open the platform with `terminal.html#go=<market>,<minutes>`.
+- Journal, theme and card are per origin: the local platform (127.0.0.1:8770) and the public site do not share them. Open `community.html` and `evaluation.html` from the journal window of the local platform to use the live journal.
+- Academy lessons are still unpublished ("To be continued"), so Ctrl+K does not list them.
+
 ### Site effects (2026-12-22)
 - Owner's rule: no scroll-driven animation anywhere on the site. Effects answer to hover and click only; at rest they do not draw. Scroll reveals (`site.js`, `home.js`) and the scroll light (`holo.js`) were removed.
 - `fx.js`: stage runner (lazy start, stops at rest, lowers resolution on slow graphics cards, reduced motion) and WebGL helpers. Used by `home-fx.js` and `globe.js`.

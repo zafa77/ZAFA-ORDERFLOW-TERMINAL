@@ -19,6 +19,7 @@ o+=(m>0.?T:C)*k*.5*exp(-3.*length(vec2((u.x-.5)*R.x/R.y,u.y-.02)));o+=(h(gl_Frag
   (s,dt)=>{push*=Math.pow(.72,dt);if(Math.abs(push)<.01)push=0;const to=cl(home.force()*.55+push,-1,1);mood=ap(mood,to,3,dt);flash=ap(flash,0,1.6,dt);return {k:flash,m:mood,busy:Math.abs(to-mood)>.004||flash>.004||push!==0}}),
   {hit:document.documentElement,px:460,fps:30,move:1.2,always:home.seen,gl:true,clock:14});
 function lean(d,f=.8){push=cl(push+d,-1.2,1.2);flash=f;aura.poke()}
+home.lean=lean;
 document.querySelectorAll('[data-push],[data-side]').forEach(b=>b.addEventListener('click',()=>lean((b.dataset.push==='1'||b.dataset.side==='buy')?.7:-.7)));
 
 // ---- glass candle: turns under the pointer; a click spins it open and story.js shows the footprint inside
