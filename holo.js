@@ -7,7 +7,7 @@ const site=document.body.classList.contains('zsite');
 const SITE='.card,.stat,.step,.learn a,.module,.lesson,.lab,.tbc-card,.page-panel,.controls,.notice,.feedback-notice';
 const APP='.zen-glass,.zen-chip,#indicatorCatalog.zen-gallery,#zenTrade';
 // more platform boxes: only where the box has no ::before/::after of its own
-const APP_MORE='.zt-live,.zt-prop,.zt-confirm,.zt-quotes,.zt-info,.zt-ct>summary,.zt-more,.zt-pos,.panel.widget:not(#widget-trade)';
+const APP_MORE='.zt-live,.zt-prop,.zt-confirm,.zt-quotes,.zt-info,.zt-ct>summary,.zt-pos,.panel.widget:not(#widget-trade)';
 // scrolling windows get the rim as a border (a pseudo-element would scroll away with the content)
 const APP_RIM='dialog.indicator-window:not(.zen-gallery),dialog.zt-conn';
 const free=el=>getComputedStyle(el,'::before').content==='none'&&getComputedStyle(el,'::after').content==='none';

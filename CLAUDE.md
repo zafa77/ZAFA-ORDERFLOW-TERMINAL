@@ -1,0 +1,46 @@
+# ZAFA Orderflow Terminal
+
+Static order-flow trading terminal (GitHub Pages, Paper only) plus a local Node bridge that connects it to Rithmic (R | Protocol API) and cTrader.
+
+- Talk to the user in Romanian, short and plain.
+- For any browser work use Claude in Chrome (`mcp__claude-in-chrome__*`), never the built-in browser.
+- In a cloud session the owner's PC is off: read `HANDOFF.md` first, work on the public Pages site, never try the local bridge.
+
+## Layout
+
+| Area | Files |
+|---|---|
+| Chart, indicators, footprint, heatmap, replay | `terminal.html`, `terminal.js` (one long minified line per block) |
+| Trade panel, accounts, journal, broker login | `zafa-trade.js`, `zafa-trade.css`, `exec-core.js`, `prop-rules.js` |
+| Theme, toolbar, holo effect | `zen.js`, `zen.css`, `holo.js`, `holo.css` |
+| Other modules | `advanced-flow.js`, `flow-alerts.js`, `strategy.js`, `market-data.js`, `chart-link.js`, `multi.js` |
+| Local bridge | `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs` |
+| Tests and tools | `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`, `scripts/conformance-check.mjs` |
+
+## Commands (run from this folder)
+
+- Build and all tests: `node scripts/build.mjs` — must print 10 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
+- Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
+- Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.
+
+## Code rules
+
+- `terminal.js` and the trade files are minified one-liners: never add `//` comments inside them; edit with small Python `io.open(..., newline='')` replacements that assert the match count.
+- Internal chart price is `p = real / TICK`.
+- After changing a JS/CSS file, bump its `?v=` number in every HTML page that loads it.
+- Branch `redesign-zen`; after each change fast-forward `main` and push both. No force-push.
+
+## Safety (binding)
+
+- Never commit secrets or the Rithmic kit (`*.proto`, `RProtocolAPI*/`) or session logs (`*.jsonl`).
+- Never read or type the user's broker passwords, cTrader secret or tokens.
+- Claude never places real orders; the user places every order. Production Rithmic systems stay blocked unless the bridge runs with `--approved`.
+- No paid services, domains or new heavy dependencies without the user's approval. Install nothing on the user's PC.
+- Don't copy other platforms' code, graphics or trademarks.
+
+## Subagents and workflows
+
+- Subagents in `.claude/agents/`: `zafa-scout` (find code, return short snippets), `zafa-verifier` (build, tests, conformance), `zafa-reviewer` (review a diff), `zafa-ui-checker` (check a page in Chrome on the demo bridge).
+- Saved workflows in `.claude/workflows/`: `zafa-understand`, `zafa-review`, `zafa-verify`. Run them only when the user asks for a workflow.
+- Delegate wide reading of the minified files to `zafa-scout` so the main conversation keeps only conclusions.

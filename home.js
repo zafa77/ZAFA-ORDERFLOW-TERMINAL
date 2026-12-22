@@ -49,9 +49,10 @@ const cv=$('scene'),ctx=cv.getContext('2d');let W=0,H=0,VH=0,dpr=1;
 function resize(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;VH=Math.min(H,innerHeight);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize();
 let mx=0,my=0,MX=-9999,MY=-9999,heroVis=true;
-addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+let moved=0,drawn=0;
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;moved=performance.now()},{passive:true});
 cv.addEventListener('pointermove',e=>{const b=cv.getBoundingClientRect();MX=e.clientX-b.left;MY=e.clientY-b.top},{passive:true});cv.addEventListener('pointerleave',()=>{MX=MY=-9999});
-if('IntersectionObserver' in window)new IntersectionObserver(es=>{heroVis=es[0].isIntersecting}).observe(cv);
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{const v=es[0].isIntersecting;if(v&&!heroVis&&!reduce){last=performance.now();requestAnimationFrame(frame)}heroVis=v}).observe(cv);
 const sprite=(col)=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,col);r.addColorStop(.3,col+'88');r.addColorStop(1,col+'00');g.fillStyle=r;g.fillRect(0,0,32,32);return c};
 const WHITE=sprite('#ffffff');
 function beast(def,color,tint){const m=buildMesh(def,11,25);return {def,...m,color,tint,glow:sprite(color),S:new Float32Array(m.V.length*2),ang:{},lunge:0,rot:0,phase:'idle',pt:0,cool:1.5+Math.random()*2,strength:.5,k:1,bx:0,by:0,beam:0,born:performance.now()}}
@@ -93,7 +94,7 @@ function updateBeast(a,t){const kS=reduce?1:Math.min(.16,.02+(performance.now()-
 function drawBeast(a,t){const S=a.S,glow=.3+.7*a.strength,[cx,cy]=at(a,a.def.w*.5,a.def.h*.5,null),R=a.def.w*a.k*.8;
   ctx.globalCompositeOperation='lighter';const au=ctx.createRadialGradient(cx,cy,0,cx,cy,R);au.addColorStop(0,a.color+Math.round((.06+.12*glow)*255).toString(16).padStart(2,'0'));au.addColorStop(1,a.color+'00');ctx.fillStyle=au;ctx.globalAlpha=1;ctx.fillRect(cx-R,cy-R,2*R,2*R);
   ctx.fillStyle=a.color;for(const tri of a.T){const [p,q,r]=tri.v;const ly=(S[p*2+1]+S[q*2+1]+S[r*2+1])/3;ctx.globalAlpha=(.04+.16*tri.shade+.1*Math.max(0,Math.sin(t*.9+tri.shade*9)))*glow*(ly<cy?1.25:.85);ctx.beginPath();ctx.moveTo(S[p*2],S[p*2+1]);ctx.lineTo(S[q*2],S[q*2+1]);ctx.lineTo(S[r*2],S[r*2+1]);ctx.fill()}
-  ctx.strokeStyle=a.color;ctx.lineWidth=1;ctx.globalAlpha=.42+.4*glow;ctx.shadowColor=a.color;ctx.shadowBlur=7;ctx.beginPath();for(const [u,w] of a.E){ctx.moveTo(S[u*2],S[u*2+1]);ctx.lineTo(S[w*2],S[w*2+1])}ctx.stroke();ctx.shadowBlur=0;
+  ctx.strokeStyle=a.color;ctx.beginPath();for(const [u,w] of a.E){ctx.moveTo(S[u*2],S[u*2+1]);ctx.lineTo(S[w*2],S[w*2+1])}ctx.lineWidth=4;ctx.globalAlpha=(.42+.4*glow)*.18;ctx.stroke();ctx.lineWidth=1;ctx.globalAlpha=.42+.4*glow;ctx.stroke();
   ctx.fillStyle=a.tint;for(let i=0;i<a.V.length;i++){const v=a.V[i];if(!v.used)continue;const tw=.5+.5*Math.sin(t*2.6+v.ph*3);ctx.globalAlpha=(.45+.55*tw)*glow;const z=1.4+tw*1.4;ctx.fillRect(S[i*2]-z/2,S[i*2+1]-z/2,z,z);
     if(v.th<.1){ctx.globalAlpha=.55*tw*glow;ctx.drawImage(a.glow,S[i*2]-11,S[i*2+1]-11,22,22)}}
   if(a.def.eye){const [ex,ey]=at(a,a.def.eye[0],a.def.eye[1],'head'),hot=a.phase==='hit'||a.phase==='wind'?1:.65+.35*Math.sin(t*3);ctx.globalAlpha=hot;ctx.drawImage(a.glow,ex-16,ey-16,32,32);ctx.drawImage(WHITE,ex-6,ey-6,12,12)}
@@ -108,7 +109,7 @@ function drawBalance(cx,cy,L,t){const hw=Math.min(W*.36,560),hb=VH-cy-24,mxp=Mat
   ctx.fillStyle='#EEF1F8';ctx.beginPath();ctx.arc(cx,cy,6,0,6.283);ctx.fill();ctx.fillStyle=force>0?TEAL:CORAL;ctx.beginPath();ctx.arc(cx,cy,3,0,6.283);ctx.fill();
   // price tag on the pivot
   ctx.font='600 12px "JetBrains Mono",ui-monospace,monospace';ctx.textAlign='center';ctx.fillStyle='rgba(238,241,248,.9)';ctx.fillText(price.toFixed(2),cx,cy-16);ctx.font='700 10px Manrope,sans-serif';ctx.fillStyle=force>0?TEAL:CORAL;ctx.fillText((force>0?'▲ ':'▼ ')+Math.round(Math.abs(force)*100)+'%',cx,cy-31);ctx.textAlign='start'}
-function frame(now){const dt=Math.min(64,now-last);last=now;const t=now/1000,d=dt/1000;if(!heroVis&&!reduce){requestAnimationFrame(frame);return}
+function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-drawn<30){requestAnimationFrame(frame);return}drawn=now;const dt=Math.min(64,now-last);last=now;const t=now/1000,d=dt/1000;
   market(d);ctx.clearRect(-30,-30,W+60,H+60);ctx.save();if(fx.shake>.3){ctx.translate((Math.random()-.5)*fx.shake,(Math.random()-.5)*fx.shake);fx.shake*=.86}
   const narrow=W<760,cy=VH*(narrow?.86:.88),L=narrow?W*.94:Math.min(W*.88,1420),k=narrow?W/1180:Math.max(.42,Math.min(.85,Math.min(W/2100,VH/900)));
   // glow of the winning side and a faint grid
@@ -121,9 +122,10 @@ function frame(now){const dt=Math.min(64,now-last);last=now;const t=now/1000,d=d
   act(bull,d,t);act(bear,d,t);updateBeast(bull,t);updateBeast(bear,t);
   drawBalance(cx,cy,L,t);drawBeast(bull,t);drawBeast(bear,t);
   // floating price labels tied to mesh nodes
-  if(!reduce&&(fx.labelT-=d)<=0){fx.labelT=.35+Math.random()*.5;const a=Math.random()<.5+force*.3?bull:bear;label(a,Math.random()<.5?(price+(Math.random()-.5)*8).toFixed(2):(a===bull?'▲ ':'▼ ')+(Math.random()*2).toFixed(2)+'%',false)}
-  ctx.font='600 10px "JetBrains Mono",ui-monospace,monospace';
+  if(!reduce&&(fx.labelT-=d)<=0&&!(narrow&&fx.labels.length>=2)){fx.labelT=.35+Math.random()*.5;const a=Math.random()<.5+force*.3?bull:bear;label(a,Math.random()<.5?(price+(Math.random()-.5)*8).toFixed(2):(a===bull?'▲ ':'▼ ')+(Math.random()*2).toFixed(2)+'%',false)}
+  ctx.font='600 10px "JetBrains Mono",ui-monospace,monospace';const placed=[];
   for(let i=fx.labels.length-1;i>=0;i--){const l=fx.labels[i];l.life-=d/(l.big?1.6:2.6);if(l.life<=0){fx.labels.splice(i,1);continue}const x0=l.a.S[l.i*2],y0=l.a.S[l.i*2+1],x1=x0+l.ox,y1=y0+l.oy-(1-l.life)*14,al=Math.min(1,l.life*2.5)*(l.big?1:.75);
+    {const lw=(l.big?8:6.2)*l.text.length+6,lx=l.ox>0?x1:x1-lw,ly=y1-(l.big?18:14);if(placed.some(r=>lx<r[0]+r[2]&&lx+lw>r[0]&&ly<r[1]+18&&ly+18>r[1]))continue;placed.push([lx,ly,lw])}
     ctx.globalAlpha=al*.5;ctx.strokeStyle=l.a.color;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(x1+(l.ox>0?24:-24),y1);ctx.stroke();ctx.globalAlpha=al;ctx.fillStyle=l.big?'#ffffff':l.a.tint;ctx.font=(l.big?'700 13px ':'600 10px ')+'"JetBrains Mono",ui-monospace,monospace';ctx.textAlign=l.ox>0?'left':'right';ctx.fillText(l.text,x1+(l.ox>0?2:-2),y1-4)}
   ctx.textAlign='start';ctx.globalCompositeOperation='lighter';
   for(let i=fx.rings.length-1;i>=0;i--){const r=fx.rings[i];r.r+=dt*(r.arc?.22:.32);r.life-=dt/700;if(r.life<=0){fx.rings.splice(i,1);continue}ctx.globalAlpha=r.life*.85;ctx.strokeStyle=r.c;ctx.lineWidth=2.4*r.life+.5;ctx.beginPath();if(r.arc)ctx.arc(r.x,r.y,r.r,Math.PI*.72,Math.PI*1.28);else ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke()}
