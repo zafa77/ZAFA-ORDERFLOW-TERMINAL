@@ -1,0 +1,39 @@
+name: ZAFA UI Audit
+on:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Audit the deployed site with real market feeds (otherwise offline with a synthetic feed)
+        type: boolean
+        default: false
+      pages:
+        description: Comma-separated pages (empty = all)
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.65.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run UI audit probe
+        env:
+          ZAFA_TEST_LIVE: ${{ inputs.live && '1' || '0' }}
+          PAGES: ${{ inputs.pages }}
+        run: node scripts/ui-audit.mjs ${PAGES:+--pages=$PAGES}
+      - run: cat ui-audit-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zafa-ui-audit
+          path: ui-audit-results/
+          retention-days: 7
+          if-no-files-found: ignore
