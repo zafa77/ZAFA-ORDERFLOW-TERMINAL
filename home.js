@@ -90,7 +90,7 @@ function updateBeast(a,t){const kS=reduce?1:Math.min(.16,.02+(performance.now()-
     project(a,v.x+Math.sin(t*1.4+v.ph)*.6,v.y+(v.y-ay)*br+Math.cos(t*1.2+v.ph)*.6,v.part,v.w,tmp,0);
     const j=i*2;if(!v.sx){v.sx=reduce?tmp[0]:W*(a===bull?.2:.8)+(Math.random()-.5)*W*.5;v.sy=reduce?tmp[1]:Math.random()*VH;v.vx=0;v.vy=0}
     v.vx=(v.vx+(tmp[0]-v.sx)*kS)*.74;v.vy=(v.vy+(tmp[1]-v.sy)*kS)*.74;const mdx=v.sx-MX,mdy=v.sy-MY,d2=mdx*mdx+mdy*mdy;if(d2<10000){const f=(1-d2/10000)*2.4/Math.sqrt(d2+1);v.vx+=mdx*f;v.vy+=mdy*f}
-    v.sx+=v.vx;v.sy+=v.vy;a.S[j]=v.sx;a.S[j+1]=v.sy}}
+    if(reduce){v.sx=tmp[0];v.sy=tmp[1]}else{v.sx+=v.vx;v.sy+=v.vy}a.S[j]=v.sx;a.S[j+1]=v.sy}}
 function drawBeast(a,t){const S=a.S,glow=.3+.7*a.strength,[cx,cy]=at(a,a.def.w*.5,a.def.h*.5,null),R=a.def.w*a.k*.8;
   ctx.globalCompositeOperation='lighter';const au=ctx.createRadialGradient(cx,cy,0,cx,cy,R);au.addColorStop(0,a.color+Math.round((.06+.12*glow)*255).toString(16).padStart(2,'0'));au.addColorStop(1,a.color+'00');ctx.fillStyle=au;ctx.globalAlpha=1;ctx.fillRect(cx-R,cy-R,2*R,2*R);
   ctx.fillStyle=a.color;for(const tri of a.T){const [p,q,r]=tri.v;const ly=(S[p*2+1]+S[q*2+1]+S[r*2+1])/3;ctx.globalAlpha=(.04+.16*tri.shade+.1*Math.max(0,Math.sin(t*.9+tri.shade*9)))*glow*(ly<cy?1.25:.85);ctx.beginPath();ctx.moveTo(S[p*2],S[p*2+1]);ctx.lineTo(S[q*2],S[q*2+1]);ctx.lineTo(S[r*2],S[r*2+1]);ctx.fill()}
@@ -115,7 +115,7 @@ function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-
   // glow of the winning side and a faint grid
   const gx=W*(.5-force*.3),gg=ctx.createRadialGradient(gx,cy,0,gx,cy,W*.55);gg.addColorStop(0,force>0?'rgba(79,209,197,.09)':'rgba(255,107,90,.09)');gg.addColorStop(1,'rgba(14,18,32,0)');ctx.fillStyle=gg;ctx.fillRect(0,0,W,H);
   ctx.strokeStyle='rgba(38,44,66,.4)';ctx.lineWidth=1;ctx.beginPath();for(let y=VH*.12;y<VH;y+=VH/9){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
-  bal.vel+=((-force*.15)-bal.ang)*.018;bal.vel*=.93;bal.ang+=bal.vel;
+  bal.vel+=((-force*.15)-bal.ang)*.018;bal.vel*=.93;bal.ang=Math.max(-.17,Math.min(.17,bal.ang+bal.vel));
   const cx=W/2-mx*16,c=Math.cos(bal.ang),s=Math.sin(bal.ang),off=L*(narrow?.3:.4);
   bull.k=bear.k=k;bull.beam=bear.beam=bal.ang;bull.bx=cx-off*c;bull.by=cy-off*s-3.5;bear.bx=cx+off*c;bear.by=cy+off*s-3.5;
   bull.strength=Math.max(0,Math.min(1,.5+force*.8));bear.strength=Math.max(0,Math.min(1,.5-force*.8));
@@ -135,6 +135,10 @@ function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.restore();
   if(!reduce)requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+// Buy / Sell under the balance: the visitor's push moves the simulated market and sends that side's beast to strike
+document.querySelectorAll('[data-push]').forEach(b=>b.addEventListener('click',()=>{const dir=+b.dataset.push,a=dir>0?bull:bear;bias=Math.max(-1.6,Math.min(1.6,bias+dir*.45));moved=performance.now();
+  if(reduce){market(0);bal.ang=-force*.15;requestAnimationFrame(frame);return}
+  if(a.phase==='idle'||a.phase==='recover'){a.phase='wind';a.pt=0}}));
 
 // ---- small interactive chart in the "Grafic fluid" card: drag to pan, wheel to zoom
 const mc=$('miniChart');if(mc){const m=mc.getContext('2d'),data=[];let p=100;for(let k=0;k<400;k++){const o=p;p+=Math.sin(k/17)*.6+(Math.random()-.5)*2.2;data.push({o,c:p,h:Math.max(o,p)+Math.random()*1.2,l:Math.min(o,p)-Math.random()*1.2})}
