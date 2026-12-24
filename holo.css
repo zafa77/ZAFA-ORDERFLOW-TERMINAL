@@ -34,12 +34,7 @@ html body .holo.holo::after{content:""!important;display:block!important;positio
 .holo .module-end span:last-child{border-radius:999px!important;border-color:rgba(232,201,135,.4)!important;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.12),transparent 60%)}
 .holo .module-end button,.holo .lesson-action button{border-radius:999px!important;border-color:rgba(232,201,135,.4)!important}
 @keyframes holospin{to{--ha:360deg}}
-/* details inside site cards: jewel icon, engraved labels, champagne figures */
-.holo .ic{background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.18),transparent 55%),linear-gradient(160deg,#20263F,#10142A)!important;box-shadow:inset 0 0 0 1px rgba(232,201,135,.3),0 14px 30px -14px rgba(255,107,90,.6)}
-.holo .tags{gap:6px 10px!important}
-.holo .tags span{background:none!important;border:0!important;padding:0!important;border-radius:0!important;font:600 11px "JetBrains Mono",ui-monospace,monospace!important;letter-spacing:.16em;text-transform:uppercase;color:#CDB98C!important}
-.holo .tags span+span::before{content:"";display:inline-block;width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.45;margin:0 10px 2px 0;vertical-align:middle}
-.holo .mini{border-color:rgba(255,255,255,.05)!important;background:linear-gradient(180deg,rgba(6,8,16,.7),rgba(6,8,16,.25))!important}
+/* details inside site cards: champagne figures */
 .holo.stat strong{background:linear-gradient(100deg,#F6E7C6,#E8C987 38%,#FFFFFF 55%,#C9B07A 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .holo.step::before{color:#E8C987!important}
 @media (prefers-reduced-motion:reduce){html body .holo.holo::before{animation:none}.holo{transition:none}}

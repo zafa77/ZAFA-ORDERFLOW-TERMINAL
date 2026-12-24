@@ -55,6 +55,10 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### Home page simplified (2026-12-24)
+- At the owner's request these left `index.html`: the Buy / "Push the market" / Sell bar on the hero, the 3D liquidity mountains (`#depth`), and the "Try the chart" and "Alerts" cards. Do not add them back unless he asks. The code is in git before this change (commit f801116).
+- The owner also asked that the page promise only what visitors can use now: live charts and order flow, plus Paper. **After Rithmic approves public use**, the old texts (EN and RO) are in `git show f801116:index.html`: meta description, hero label ("CME futures · Rithmic") and hero text, the "12 contracts" figure, and "How it works" (Bridge, Rithmic login). The figure "6 live markets" counts the Hyperliquid instruments in the public list: update it when a source is added.
+
 ### cTrader on the public site (2026-12-24)
 - A visitor presses "Connect data" (or "Connect cTrader…" in the market list), signs in at cTrader, and gets forex, indices and metals from their own broker. View only: OAuth scope `accounts`, and the relay has no operation that trades or reads balances. Orders on these markets are Paper.
 - Page: `ct-web.js`. Server: `server/ctrader/` (Worker `zafa-ctrader` on `zafaterminal.com/api/ctrader/*`); setup, limits and deployment in its README. It works only on zafaterminal.com; other addresses link there.
@@ -162,7 +166,7 @@ Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, t
 ### Site effects (2026-12-22)
 - Owner's rule: no scroll-driven animation anywhere on the site. Effects answer to hover and click only; at rest they do not draw. Scroll reveals (`site.js`, `home.js`) and the scroll light (`holo.js`) were removed.
 - `fx.js`: stage runner (lazy start, stops at rest, lowers resolution on slow graphics cards, reduced motion) and WebGL helpers. Used by `home-fx.js` and `globe.js`.
-- `home-fx.js`: page background that follows Buy/Sell, glass candle, liquidity landscape (click adds a wall), terminal in layers, bull/bear/candles/mark particles, liquid metal mark. Without WebGL the 2D candle chart stays and the 3D sections hide.
+- `home-fx.js`: page background that follows Buy/Sell, glass candle, terminal in layers, bull/bear/candles/mark particles, liquid metal mark. Without WebGL the 2D candle chart stays and the 3D sections hide.
 - `story.js`: "What's inside a candle?" is stepped by clicks; hovering the footprint shows a row's delta.
 - `globe.js` (Calendar): exchange sessions. Usual hours; Christmas and New Year are marked by hand in `CITY`, other holidays are not covered.
 
