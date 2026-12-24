@@ -737,7 +737,7 @@ trade:x=>{if(!live())return;const t={p:x.p/TICK,q:x.q,t:x.t,id:++hlSeq,side:x.si
 error:(code,msg)=>{if(!live())return;stop=code;status(code==='key'?'KEY REFUSED':code==='limit'?'ONE CONNECTION ONLY':'FEED ERROR');$('tradeHistoryState').textContent=code==='limit'?'Alpaca free allows one live connection: this chart refreshes its candles every minute':'Alpaca: '+(msg||code);if(code==='key'&&!PANE)A.openDialog(()=>{if(isUS())connect()})},
 state:s=>{if(live()&&!stop)status(s)},closed:()=>{if(!live())return;resetBook();if(stop==='key'||stop==='limit')return;status('DISCONNECTED');retry=setTimeout(connect,Math.min(60000,2000*2**Math.min(5,retries++)))}})}
 let usSipEnd=0;
-function connectTwelve(g){const A=window.ZafaTwelve,name=symbol.slice(3),live=()=>g===epoch;ws=null;depthSocket=null;initializing=false;hlVerified=true;usSipEnd=0;if(!A||!A.loadKey()){status('KEY NEEDED');$('tradeHistoryState').textContent='Twelve Data: add your key';if(A&&!PANE)A.openDialog();return}
+function connectTwelve(g){const A=window.ZafaTwelve,name=symbol.slice(3),live=()=>g===epoch;ws=null;depthSocket=null;initializing=false;hlVerified=true;usSipEnd=0;nativeError='';if(!A||!A.loadKey()){status('KEY NEEDED');$('tradeHistoryState').textContent='Twelve Data: add your key';if(A&&!PANE)A.openDialog();return}
 $('fundingInfo').textContent=name+' · Twelve Data · candles and quotes, no trades or depth';$('tradeHistoryState').textContent='Twelve Data sends no trades: no footprint or CVD here';
 let last=0,fast=false,sock=null,next=0,tries=0,noStream=!!PANE,busy=false;
 const price=(p,bar)=>{if(!live()||replaySession||!(p>0))return;const t={p:p/TICK,q:0,t:Date.now(),id:++hlSeq,side:'buy',count:0};lastMessage=t.t;observeAlert(t);if(bar){usNative(t);hlNeedsRebuild=true}ztTick(t)};
