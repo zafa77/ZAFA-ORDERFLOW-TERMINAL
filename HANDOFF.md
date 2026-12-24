@@ -62,6 +62,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ### Bottom dock simplified, market menu (2026-12-24)
 - At the owner's request Trade, Search, Watchlist and Academy left the dock. Trade is in the header on every screen, Ctrl+K still opens the quick command, Academy is on the home page and in Ctrl+K. Do not add them back unless he asks. On phones the dock keeps Home, Indicators, Journal, Alerts and More.
+- Layouts, Multi-chart, Calendar and Theme are under More on every screen (Claude's proposal, easy to undo: the `rare` list in `zen.js`).
 - `market-menu.js` replaces the Watchlist window: the instrument button in the header opens a list with search, stars (`zafa-fav-v1`) and prices. The pin (`zafa-market-pin-v1`, from 1100 px) keeps it open beside the chart. `#marketSelect` stays in the page, visually hidden, and is still the source of the list and of every switch; multi-chart panes show it as before.
 - Prices: Hyperliquid through one socket that is open only with the menu (change since 24 h ago); futures only for the starred contracts, after the Rithmic login (ticks since login; `ZafaTrade.watch`, saved in `zafa-watch-v1`). cTrader markets show a price only for the market on the chart.
 
