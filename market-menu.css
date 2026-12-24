@@ -12,6 +12,9 @@
 body.zen.zen-market main{padding-left:298px!important}
 body.zen.zen-market.zen-tools main{padding-left:362px!important}
 body.zen.zen-market #zenTools{left:298px}
+body.zen.zen-market #zenOffline,body.zen.zen-market #zenEmpty{left:calc(50% + 142px)}body.zen.zen-market #zenOffline{width:min(520px,calc(100vw - 340px))}
+body.zen.zen-market.zen-rail #zenOffline,body.zen.zen-market.zen-rail #zenEmpty{left:calc(50% - 36px)}body.zen.zen-market.zen-rail #zenOffline{width:min(520px,calc(100vw - 710px))}
+body.zen.zen-market.zen-rail.zen-tools #zenOffline{left:calc(50% - 4px);width:min(520px,calc(100vw - 750px))}
 .mk-head{display:flex;gap:6px;flex:none}
 .mk-head input{flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid var(--z-line);border-radius:11px;background:#0E1220;color:var(--z-text);font:600 13px Manrope,sans-serif;outline:none}
 .mk-head input:focus{border-color:var(--z-accent)}

@@ -42,6 +42,10 @@
 .zt-ask{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#13263a;border:1px solid #536075;border-radius:6px;padding:8px}
 .zt-ask span{flex:1 1 100%;font-weight:600}
 .zt-ask.live{background:#3a1520;border-color:#ff5267}
+/* the order button, and the question that follows it, never sit cut at the bottom of the panel */
+@media (min-height:561px){.zt-body .zt-submit{position:sticky;bottom:0;z-index:3;flex:none}.zt-body #ztAsk2{position:sticky;bottom:0;z-index:4}}
+/* the fields scroll under it, so a disabled button is muted but not see-through */
+.zt-body .zt-submit:disabled{opacity:1}
 .zt-body #ztAskYes{background:#2a6fdb;border:0;color:#fff;font-weight:700}
 .zt-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .zt-table{min-height:60px}
@@ -201,6 +205,8 @@ dialog.zt-conn::backdrop{background:rgba(3,8,15,.62)}
 .zt-btn-sm{align-self:flex-start;font:inherit;font-size:11px;font-weight:700;padding:5px 12px;border-radius:6px;border:1px solid #2b4a6b;background:#163052;color:#cfe3ff;cursor:pointer}.zt-btn-sm:hover{background:#1d3d66}
 .zt-copy .zt-copy-row>label:first-child,.zt-copy .zt-copy-row label.cMax{flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left}.zt-copy .zt-copy-row>label:first-child input{margin:0}
 .ztj-link{color:var(--z-text,#EEF1F8);font:700 12px Manrope,sans-serif;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.35);padding:8px 4px;white-space:nowrap}.ztj-link:hover{text-decoration-color:currentColor}@media (max-width:760px){.ztj-link{display:none}}
+#ztJournal #ztjCsv{font:700 12px Manrope,"Segoe UI",sans-serif}
+.zt-conn .rb-logos{flex-wrap:wrap;gap:8px 16px;min-width:0}.zt-conn .rb-logos img{max-width:100%;object-fit:contain;object-position:left}
 /* Rithmic attribution (rithmic-brand.js): logos and notices under the chart, at login and in the legal window */
 #rithmicBar{display:flex;align-items:center;gap:14px;flex:none;padding:0 6px;min-height:26px;font-size:11px;color:var(--z-muted,#9baec8)}
 #rithmicBar[hidden]{display:none}

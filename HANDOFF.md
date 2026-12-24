@@ -65,6 +65,13 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - `market-menu.js` replaces the Watchlist window: the instrument button in the header opens a list with search, stars (`zafa-fav-v1`) and prices. The pin (`zafa-market-pin-v1`, from 1100 px) keeps it open beside the chart. `#marketSelect` stays in the page, visually hidden, and is still the source of the list and of every switch; multi-chart panes show it as before.
 - Prices: Hyperliquid through one socket that is open only with the menu (change since 24 h ago); futures only for the starred contracts, after the Rithmic login (ticks since login; `ZafaTrade.watch`, saved in `zafa-watch-v1`). cTrader markets show a price only for the market on the chart.
 
+### Layout audit, phone and PC (2026-12-24)
+- Site and terminal checked in EN and RO at 9-10 sizes (320 to 1920 wide, phone on its side) with fonts measured like Segoe UI (Windows) and Roboto (Android). Manrope is not shipped, so visitors see their system font: check text with those, not only with the fonts of the cloud machine.
+- Site `h2` paints its gradient only inside its own box: keep the `padding-bottom` in `holo.css`, or the tails of g, y, p are cut.
+- Trade panel: the order button (and its confirmation) sticks to the bottom of the panel on screens taller than 560 px.
+- With the "Futures are not open here yet" card on screen the chart's own Rithmic line (`#chartNote`) is hidden; the card sits in the middle of the chart when a side panel is open.
+- Drawing bar and Theme panel scroll inside the screen on low windows; settings menus show their whole choice.
+
 ### History of the 20-second game (2026-12-24)
 - "Your rounds" under the game: rounds played, market beaten, best score and the last 50 rounds. No account; key `zafa-game-history-v1` (`{played, beat, rounds:[[time, result, buy and hold]]}`), cleared by "Clear history" or on the Privacy page, moved by its export and import. The best score stays in `zafa-game-best-v1`. Rounds played before this change were not counted.
 
