@@ -60,6 +60,13 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### Layout audit, phone and PC (2026-12-24)
+- Site and terminal checked in EN and RO at 9-10 sizes (320 to 1920 wide, phone on its side) with fonts measured like Segoe UI (Windows) and Roboto (Android). Manrope is not shipped, so visitors see their system font: check text with those, not only with the fonts of the cloud machine.
+- Site `h2` paints its gradient only inside its own box: keep the `padding-bottom` in `holo.css`, or the tails of g, y, p are cut.
+- Trade panel: the order button (and its confirmation) sticks to the bottom of the panel on screens taller than 560 px.
+- With the "Futures are not open here yet" card on screen the chart's own Rithmic line (`#chartNote`) is hidden; the card sits in the middle of the chart when a side panel is open.
+- Drawing bar and Theme panel scroll inside the screen on low windows; settings menus show their whole choice.
+
 ### History of the 20-second game (2026-12-24)
 - "Your rounds" under the game: rounds played, market beaten, best score and the last 50 rounds. No account; key `zafa-game-history-v1` (`{played, beat, rounds:[[time, result, buy and hold]]}`), cleared by "Clear history" or on the Privacy page, moved by its export and import. The best score stays in `zafa-game-best-v1`. Rounds played before this change were not counted.
 
