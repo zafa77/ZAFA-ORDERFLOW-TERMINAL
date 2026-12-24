@@ -26,6 +26,11 @@ function synth(){
 
 export const schema=synth();
 export const sent=[];export const control={fail:false,sockets:new Set(),last:21000,pos:new Map(),open:new Map(),noFront:false,denyLogin:false,accounts:[['ACC1','Eval 50K']]};
+// One simulated price path, minute by minute, for both the candles and the trade history. The terminal stretches a candle to the
+// trades it holds, so two unrelated random paths would draw false long wicks. scripts/bridge-demo.mjs adds its live minutes here.
+const candle=c=>{const o=c+Math.round((Math.random()-.5)*16)*.25;return {o,h:Math.max(o,c)+Math.round(Math.random()*8)*.25,l:Math.min(o,c)-Math.round(Math.random()*8)*.25,c}};
+export const history=new Map();// minute start (s) -> {o,h,l,c}
+function minutes(end){let c=control.last;for(let t=Math.floor(end/60)*60,i=0;i<6000;i++,t-=60){if(!history.has(t))history.set(t,i?candle(c):{o:c,h:c,l:c,c});c=history.get(t).o}return history}
 
 
 export class FakeWS{
@@ -48,10 +53,11 @@ export class FakeWS{
           row(2,false);row(5,true);row(1,false);row(5,true)}break;
       case 'RequestMarketDataUpdate':done();if(m.request==='SUBSCRIBE'&&!control.quiet){this.reply('LastTrade',{symbol:m.symbol,exchange:m.exchange,trade_price:21000,trade_size_64:2,aggressor:'BUY',ssboe:Math.floor(Date.now()/1000)});this.reply('BestBidOffer',{symbol:m.symbol,exchange:m.exchange,bid_price:20999.75,ask_price:21000,bid_size_64:5,ask_size_64:7})}break;
       case 'RequestTimeBarReplay':{const span=m.finish_index-m.start_index,step=(m.bar_type==='DAILY_BAR'?1440:m.bar_type_period||1)*60;if(span<120){this.reply(R,{...u,rq_handler_rp_code:['0'],marker:1765000000,open_price:1,high_price:2,low_price:.5,close_price:1.5,volume:10});done();break}
-        let c=control.last;const rows=[];for(let t=Math.floor(m.finish_index/step)*step-step;t>=m.start_index&&rows.length<300;t-=step){const o=c+Math.round((Math.random()-.5)*16)*.25,h=Math.max(o,c)+Math.round(Math.random()*8)*.25,l=Math.min(o,c)-Math.round(Math.random()*8)*.25;rows.push({marker:t,open_price:o,high_price:h,low_price:l,close_price:c,volume:100+Math.floor(Math.random()*900)});c=o}
+        const mins=minutes(m.finish_index),rows=[];let c=null;for(let t=Math.floor(m.finish_index/step)*step-step;t>=m.start_index&&rows.length<300;t-=step){const part=[];for(let x=t;x<t+step;x+=60)if(mins.has(x))part.push(mins.get(x));
+          const k=part.length?{o:part[0].o,h:Math.max(...part.map(x=>x.h)),l:Math.min(...part.map(x=>x.l)),c:part.at(-1).c}:candle(c??control.last);rows.push({marker:t,open_price:k.o,high_price:k.h,low_price:k.l,close_price:k.c,volume:100+Math.floor(Math.random()*900)});c=k.o}
         for(const r of rows.reverse())this.reply(R,{...u,rq_handler_rp_code:['0'],...r});done();break}
       case 'RequestTickBarReplay':{if(m.finish_index-m.start_index<120){this.reply(R,{...u,rq_handler_rp_code:['0'],data_bar_ssboe:[1765000000],data_bar_usecs:[250000],close_price:21000.25,volume:3,ask_volume:2,bid_volume:1});done();break}
-        let c=control.last;const rows=[],n=Math.min(m.user_max_count||600,600),end=m.finish_index;for(let i=0;i<n;i++){const t=end-(n-i)*6;c+=Math.round((Math.random()-.5)*4)*.25;const q=1+Math.floor(Math.random()*(Math.random()<.04?60:4)),buy=Math.random()<.5;rows.push({data_bar_ssboe:[t],data_bar_usecs:[Math.floor(Math.random()*1e6)],close_price:c,volume:q,ask_volume:buy?q:0,bid_volume:buy?0:q})}
+        const mins=minutes(m.finish_index),rows=[],n=Math.min(m.user_max_count||600,600),end=Math.floor(m.finish_index/6)*6;for(let i=0;i<n;i++){const t=end-(n-i)*6,k=mins.get(t-t%60);if(!k)continue;const s=t%60,c=s===0?k.o:s===54?k.c:k.l+Math.round(Math.random()*(k.h-k.l)*4)/4;const q=1+Math.floor(Math.random()*(Math.random()<.04?60:4)),buy=Math.random()<.5;rows.push({data_bar_ssboe:[t],data_bar_usecs:[Math.floor(Math.random()*1e6)],close_price:c,volume:q,ask_volume:buy?q:0,bid_volume:buy?0:q})}
         for(const r of rows)this.reply(R,{...u,rq_handler_rp_code:['0'],...r});done();break}
       case 'RequestNewOrder':case 'RequestBracketOrder':if(control.fail){this.reply(R,{...u,rp_code:['5','order rejected by RMS']});break}
         {const id='B'+sent.length;done({basket_id:id});const base={account_id:m.account_id,symbol:m.symbol,exchange:m.exchange};const note=(bid,x)=>{if(x.status==='open')control.open.set(bid,base);else control.open.delete(bid);this.reply('RithmicOrderNotification',{...base,basket_id:bid,...x})};
