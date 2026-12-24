@@ -10,7 +10,7 @@ const live=process.env.ZAFA_TEST_LIVE==='1',root=resolve('dist'),shots=resolve('
 await mkdir(shots,{recursive:true});
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css'};
 let server,base;
-if(live)base=(process.env.ZAFA_TEST_BASE||'https://zafa77.github.io/ZAFA-ORDERFLOW-TERMINAL/').replace(/\/*$/,'/');
+if(live)base=(process.env.ZAFA_TEST_BASE||'https://zafaterminal.com/').replace(/\/*$/,'/');
 else{
  // _headers: every matching section applies in order; "! Name" drops a header set by an earlier one
  const rules=[];if(cloudflare)for(const line of (await readFile(resolve(root,'_headers'),'utf8')).split(/\r?\n/)){const l=line.trim();if(!l)continue;if(l[0]==='/')rules.push({path:l,set:[]});else if(l[0]==='!')rules.at(-1).set.push([l.slice(1).trim()]);else{const i=l.indexOf(':');rules.at(-1).set.push([l.slice(0,i),l.slice(i+1).trim()])}}

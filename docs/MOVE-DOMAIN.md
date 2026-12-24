@@ -1,6 +1,6 @@
 # Moving the site to zafaterminal.com
 
-Target: Cloudflare Pages (free plan) with the domain in the same Cloudflare account. The GitHub Pages address stays up until every check below passes.
+Done on 2026-12-24: Cloudflare Pages (free plan), domain in the same Cloudflare account. The GitHub Pages address stays up so that people can export the data saved there.
 
 ## What depends on the address
 - **Nothing in the bridge.** It serves its own copy at `http://127.0.0.1:8770` and accepts only that origin. Rithmic, cTrader and the live journal on the owner's PC are not affected. No cTrader redirect address exists in the code.
@@ -16,8 +16,6 @@ Target: Cloudflare Pages (free plan) with the domain in the same Cloudflare acco
 3. Redirect `www` and the `*.pages.dev` address to `https://zafaterminal.com`, path and query kept. Without this a visitor gets a separate, empty browser storage on each address.
 4. Checks: `ZAFA_TEST_LIVE=1 ZAFA_TEST_BASE=https://zafaterminal.com/ node scripts/browser-qa.mjs`; response headers present; live BTCUSDT chart; Multi-chart; export from the old address and import on the new one.
 
-## After it works
-- `privacy.html` (EN and RO): replace GitHub Pages with Cloudflare as the host, with its privacy link.
-- Default address in `scripts/browser-qa.mjs` and `scripts/ui-audit.mjs`, and the links in `HANDOFF.md`.
-- Old address: show a "we moved" notice with a link to its Privacy page for the export. Do not redirect at once, or the saved data there can no longer be exported.
+## Later
+- When the old address is no longer needed, turn off GitHub Pages in the repository settings and remove the note in `palette.js`. Ask the owner first: data saved there becomes unreachable.
 - Paid plans, ads and public marketing stay blocked by the data licences, not by the host (`SECURITY-LAUNCH.md`).

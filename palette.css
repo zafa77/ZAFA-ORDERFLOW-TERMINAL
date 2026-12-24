@@ -19,3 +19,4 @@ body.zsite .zfind{display:inline-flex;align-items:center;gap:8px;min-height:36px
 @media (max-width:480px){.znav{gap:6px!important}.znav .zbtn{padding:8px 9px!important}.znav .zbrand{letter-spacing:.1em!important}}
 @media (max-width:379px){.znav .zbrand{font-size:0!important;gap:0!important}.znav .zbtn{font-size:11px!important}}
 @media (prefers-reduced-motion:reduce){#zafaPalette[open]{animation:none}}
+.zafa-moved{position:fixed;z-index:60;left:50%;bottom:98px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);display:grid;gap:2px;padding:12px 48px 12px 16px;border:1px solid #FF6B5A;border-radius:14px;background:#141929;color:#EEF1F8;font:14px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;box-shadow:0 12px 40px #0009}.zafa-moved a{color:#FF8A7C}.zafa-moved span{color:#C9CFDD}.zafa-moved button{position:absolute;right:4px;top:4px;width:36px;height:36px;border:0;background:none;color:inherit;font-size:15px;cursor:pointer}
