@@ -10,14 +10,14 @@ Written 2026-12-21, when work moved from the owner's PC to cloud sessions (proje
 | Local bridge (`bridge/`) to Rithmic and cTrader | Owner's PC only, http://127.0.0.1:8770 | No. Code can be edited and its tests run, but nothing can connect to Rithmic or cTrader |
 | FIN Dashboard (separate site) | Repo `zafa77/FIN-DASHBOARD`, https://zafa77.github.io/FIN-DASHBOARD/ | Yes; it has its own `HANDOFF.md` |
 
-Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that is the place to check chart and indicator changes from the cloud.
+Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL); that is the place to check chart and indicator changes from the cloud.
 
 ## Working rules in the cloud
 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 14 "passed" suites before any push.
+- `node scripts/build.mjs` must print 15 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -40,12 +40,26 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### Alpaca and Binance off on the public sites (2026-12-24)
+- Alpaca answered that a public app needs their written approval first, even with each user's own key. Binance was asked and has not answered. The owner chose to hide both on the public sites; Hyperliquid stays.
+- `sources.js` decides. A page with the `zafa-bridge` meta (served by ZAFA Bridge) keeps every source; any other page uses the `PUBLIC` switches. **After an approval: set `alpaca` or `binance` to `true` in `PUBLIC`, bump `sources.js?v=` in every page, and put the source back in the privacy text.** The connect-src lists in `terminal.html` and `_headers` still name their hosts.
+- New instrument `BTC` (Hyperliquid, tick 1) is the first chart on the public sites. A saved BTCUSDT, QQQUSDT or QQQ chart opens on it with the same timeframe and a note; drawings, alerts and layouts of the old instrument stay stored. The note and the Privacy page can delete a saved Alpaca key.
+- A Paper position left on a hidden instrument cannot be closed on the public site (no price); the note names it.
+- `scripts/ui-audit.mjs` switches Binance on for its synthetic feed.
+
 ### Move to zafaterminal.com (2026-12-24, done)
 - The site runs on Cloudflare Pages at zafaterminal.com; `www` and `zafaterminal.pages.dev` redirect there (account-level bulk redirect `zafaterminal_redirects`). Setup and what depends on the address: `docs/MOVE-DOMAIN.md`.
 - On the old address `palette.js` shows a "we moved" note with a link to the export. Do not redirect it: data saved there could no longer be exported.
 - That Cloudflare account also holds other live sites of the owner: touch only this project and zone.
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
+
+### cTrader on the public site (2026-12-24)
+- A visitor presses "Connect data" (or "Connect cTrader…" in the market list), signs in at cTrader, and gets forex, indices and metals from their own broker. View only: OAuth scope `accounts`, and the relay has no operation that trades or reads balances. Orders on these markets are Paper.
+- Page: `ct-web.js`. Server: `server/ctrader/` (Worker `zafa-ctrader` on `zafaterminal.com/api/ctrader/*`); setup, limits and deployment in its README. It works only on zafaterminal.com; other addresses link there.
+- The cTrader app for this is separate from the owner's personal "ZAFA Terminal" app, which the bridge uses for trading on his own accounts. Do not change the permissions of that one.
+- Checks: `scripts/ctrader-web-tests.mjs` (in the build) and `scripts/ctrader-web-qa.mjs` (real page and Worker with a fake cTrader; needs miniflare, not in CI).
+- Rithmic for visitors: the page says it is not open yet. Missing: Rithmic's commercial conformance, a way to ship the bridge without the kit's .proto files, and an installer.
 
 ### SL/TP of waiting orders on real accounts (2026-12-24)
 - The bridge adds `sl`/`tp` to a waiting entry (`withExits` in `zafa-bridge.mjs`, `orderOf` in `ctrader.mjs`), and the chart draws them like Paper does. They are display only: no drag, no ✕ (`fixed` rows in `zafa-trade.js`). To change one, cancel the order and send it again, or move it after the fill.

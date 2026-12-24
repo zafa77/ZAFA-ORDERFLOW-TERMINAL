@@ -1,9 +1,10 @@
 // cTrader on the public site: the relay and the Worker (server/ctrader) against the fake Open API server. No network, no credentials.
 import assert from 'node:assert/strict';
 import {Relay} from '../server/ctrader/relay.mjs';
-import worker,{seal,unseal,SITE} from '../server/ctrader/worker.mjs';
+import worker from '../server/ctrader/worker.mjs';
+import {seal,unseal} from '../server/ctrader/cookie.mjs';
 import {FakeCtWS,ctSent} from './fake-ctrader.mjs';
-let n=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);n++},ok=(v,m)=>{assert.ok(v,m);n++},wait=ms=>new Promise(r=>setTimeout(r,ms));
+const SITE='https://zafaterminal.com';let n=0;const eq=(a,b,m)=>{assert.deepEqual(a,b,m);n++},ok=(v,m)=>{assert.ok(v,m);n++},wait=ms=>new Promise(r=>setTimeout(r,ms));
 // the fake uses on* handlers, a Worker socket uses addEventListener
 class Up extends FakeCtWS{constructor(url){super(url);this.h={};for(const k of ['message','close','open'])this['on'+k]=e=>(this.h[k]||[]).forEach(f=>f(e))}addEventListener(k,f){(this.h[k]||=[]).push(f)}}
 const ups=[];const connect=kind=>new Promise(res=>{const u=new Up(kind);u.kind=kind;ups.push(u);u.addEventListener('open',()=>res(u))});

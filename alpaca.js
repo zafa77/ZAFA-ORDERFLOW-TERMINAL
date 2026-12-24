@@ -1,10 +1,12 @@
 /* ZAFA · real US ETF data (QQQ) from Alpaca's free plan. Candles: all US exchanges (SIP) once 15 minutes old, IEX for the newest ones.
  * Trades and best bid/offer: IEX only, a few percent of US volume, no depth.
  * The user's own Paper key stays in this browser (this tab, or this device if asked) and is sent only to Alpaca. Market data only: no order endpoint is used.
+ * sources.js decides where this feed may run: for now only on the page served by ZAFA Bridge.
  * IEX does not publish who was the aggressor, so buy/sell is estimated from the last quote, then from the last price change. */
 (function(root){
 'use strict';
 const KEY='zafa-alpaca-key-v1',REST='https://data.alpaca.markets/v2/stocks/',WSS='wss://stream.data.alpaca.markets/v2/iex';
+const available=!root.ZafaSources||root.ZafaSources.on('alpaca');
 const pos=x=>Number.isFinite(x)&&x>0,tr=(en,ro)=>root.ZafaI18n?root.ZafaI18n.tr(en,ro):en;
 // Paper keys start with PK. Live keys (AK) can move money, so they are refused here.
 function checkKey(id,secret){id=String(id||'').trim();secret=String(secret||'').trim();
@@ -21,7 +23,7 @@ function sideOf(p,quote,prev){if(quote&&pos(quote.bid)&&pos(quote.ask)&&quote.as
 function bucketBars(rows,minutes){const step=minutes*60000,m=new Map();for(const r of [...rows].sort((a,b)=>ms(a.t)-ms(b.t))){const at=ms(r.t),k={o:+r.o,h:+r.h,l:+r.l,c:+r.c,v:+r.v,n:+r.n||0};if(!pos(at)||![k.o,k.h,k.l,k.c].every(pos)||!(k.v>=0))continue;const t=Math.floor(at/step)*step,b=m.get(t);
   if(!b)m.set(t,{t,...k});else{b.h=Math.max(b.h,k.h);b.l=Math.min(b.l,k.l);b.c=k.c;b.v+=k.v;b.n+=k.n}}return [...m.values()]}
 const frame=p=>p>=1440?['1Day',1]:p===240?['1Hour',4]:p===60?['1Hour',1]:[p+'Min',1];
-async function rest(path,params,key){const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(REST+path+'?'+new URLSearchParams({feed:'iex',...params}),{headers:{'APCA-API-KEY-ID':key.id,'APCA-API-SECRET-KEY':key.secret},signal:ctl.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+async function rest(path,params,key){if(!available)throw Error(tr('Not available on the public site','Indisponibil pe site-ul public'));const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(REST+path+'?'+new URLSearchParams({feed:'iex',...params}),{headers:{'APCA-API-KEY-ID':key.id,'APCA-API-SECRET-KEY':key.secret},signal:ctl.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
   if(!r.ok){const e=Error(r.status===401||r.status===403?tr('Alpaca refused the key','Alpaca a refuzat cheia'):r.status===429?tr('Alpaca limit reached, wait a minute','Limita Alpaca atinsă, așteaptă un minut'):'HTTP '+r.status);e.status=r.status;throw e}return await r.json()}finally{clearTimeout(timer)}}
 // The free plan also serves full-market (SIP) history once it is 15 minutes old. So candles come from all US exchanges up to
 // `sipEnd`, and only the newest minutes from IEX. Whole bars are asked for only where they are complete; the rest is joined from 1m bars.
@@ -41,7 +43,7 @@ async function bars(sym,period,count,end=Date.now()){const key=loadKey();if(!key
 async function trades(sym,hours=8,limit=10000){const key=loadKey();if(!key)return [];const now=Date.now(),d=await rest(sym+'/trades',{start:new Date(now-hours*36e5).toISOString(),end:new Date(now).toISOString(),limit:String(limit),sort:'desc'},key);let prev=null;
   return (Array.isArray(d?.trades)?d.trades:[]).map(x=>({t:ms(x.t),p:+x.p,q:+x.s})).filter(x=>pos(x.t)&&pos(x.p)&&pos(x.q)).sort((a,b)=>a.t-b.t).map(x=>{x.side=sideOf(x.p,null,prev);return prev=x})}
 // one live stream; returns the socket so the terminal can close it like its other feeds
-function stream(sym,cb){const key=loadKey();if(!key){cb.error('nokey');return null}const ws=new WebSocket(WSS);let quote=null,prev=null;
+function stream(sym,cb){if(!available){cb.error('off');return null}const key=loadKey();if(!key){cb.error('nokey');return null}const ws=new WebSocket(WSS);let quote=null,prev=null;
   ws.onmessage=e=>{let list;try{list=JSON.parse(e.data)}catch{return}for(const m of Array.isArray(list)?list:[list]){
     if(m.T==='success'&&m.msg==='connected')ws.send(JSON.stringify({action:'auth',key:key.id,secret:key.secret}));
     else if(m.T==='success'&&m.msg==='authenticated'){ws.send(JSON.stringify({action:'subscribe',trades:[sym],quotes:[sym]}));cb.ready()}

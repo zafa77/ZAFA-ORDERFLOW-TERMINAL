@@ -74,6 +74,8 @@ function ladder(mid, n, salt) {
 function depth() { const {b, a} = ladder(price(Date.now()), 1000, 0); return {lastUpdateId: seq, E: Date.now(), T: Date.now(), bids: b, asks: a}; }
 
 export async function installSyntheticBinance(context) {
+  // the public pages keep Binance off until it approves them (sources.js); the audit needs its chart, so it is switched on for this run
+  await context.route(u => u.pathname.endsWith('/sources.js'), async route => { const r = await route.fetch(); await route.fulfill({response: r, body: (await r.text()).replace('binance:false', 'binance:true')}); });
   await context.route(u => /^https:\/\/fapi\.binance\.com\//.test(u.href), route => {
     const u = new URL(route.request().url()), q = u.searchParams;
     let body;

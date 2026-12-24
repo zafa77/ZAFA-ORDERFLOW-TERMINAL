@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html','multi.html','evaluation.html','robot-box.html','404.html'];
-const scripts=['terminal.js','academy-app.js','privacy.js','home.js','fx.js','story.js','home-fx.js','globe.js','calendar.js','community.js','chart-link.js','candle-replay.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','strategy.js','monte-carlo.js','robot.js','robot-example.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js','profiles.js','cvd.js','alpaca.js','ct-web.js','play.js','dial.js','card.js','evaluation.js','journal-data.js','palette.js','rithmic-brand.js'];
+const scripts=['terminal.js','academy-app.js','privacy.js','home.js','fx.js','story.js','home-fx.js','globe.js','calendar.js','community.js','chart-link.js','candle-replay.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','strategy.js','monte-carlo.js','robot.js','robot-example.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js','profiles.js','cvd.js','sources.js','alpaca.js','ct-web.js','play.js','dial.js','card.js','evaluation.js','journal-data.js','palette.js','rithmic-brand.js'];
 const styles=['zafa-trade.css','zen.css','site.css','holo.css','palette.css'];
 // Rithmic's own artwork (binary files, copied as they are)
 const brand=['trading-platform-by-rithmic-gray.png','trading-platform-by-rithmic-black.png','powered-by-omne-grey.svg','powered-by-omne-blue.png'].map(f=>'brand/'+f);

@@ -2,24 +2,16 @@
 // Settings of the Worker "zafa-ctrader": CTRADER_CLIENT_ID and CTRADER_CLIENT_SECRET (both as secrets). Nothing is stored on the server:
 // the cTrader tokens live in one encrypted, HttpOnly cookie in the visitor's browser that page scripts cannot read.
 import {Relay} from './relay.mjs';
+import {b64,enc,seal,unseal} from './cookie.mjs';
 
-export const SITE='https://zafaterminal.com';
+const SITE='https://zafaterminal.com';
 const BASE='/api/ctrader',CALLBACK=SITE+BASE+'/callback';
 const AUTH_URL='https://id.ctrader.com/my/settings/openapi/grantingaccess/',TOKEN_URL='https://openapi.ctrader.com/apps/token';
 const HOSTS={demo:'demo.ctraderapi.com',live:'live.ctraderapi.com'};
 const SESSION='__Secure-zafa_ct',STATE='__Secure-zafa_ct_state';
 const DAY=86400,REFRESH_BEFORE=7*DAY,COOKIE_DAYS=60;
 
-const enc=new TextEncoder(),dec=new TextDecoder();
-const b64=u8=>btoa(String.fromCharCode(...u8)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const ready=env=>!!(env.CTRADER_CLIENT_ID&&env.CTRADER_CLIENT_SECRET);
-
-// the cookie key comes from the Client Secret, so changing the secret signs everybody out
-async function keyOf(env){const base=await crypto.subtle.importKey('raw',enc.encode(env.CTRADER_CLIENT_SECRET),'HKDF',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode('zafa-ctrader'),info:enc.encode('session-cookie-v1')},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-export async function seal(env,data){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyOf(env),enc.encode(JSON.stringify(data))));return b64(iv)+'.'+b64(ct)}
-export async function unseal(env,text){try{const [iv,ct]=String(text).split('.');return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)},await keyOf(env),unb64(ct))))}catch{return null}}
 
 const cookies=req=>Object.fromEntries((req.headers.get('Cookie')||'').split(/;\s*/).filter(Boolean).map(c=>{const i=c.indexOf('=');return [c.slice(0,i),c.slice(i+1)]}));
 const cookie=(name,value,maxAge,site)=>`${name}=${value}; Path=${BASE}; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=${site}`;
