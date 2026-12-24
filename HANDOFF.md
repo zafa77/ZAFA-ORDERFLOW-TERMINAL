@@ -17,11 +17,17 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 20 "passed" suites before any push.
+- `node scripts/build.mjs` must print 21 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Range and Renko show history (2026-12-24)
+- Before: these bars were built only from trades received since the page opened, so a quiet market showed one candle.
+- Now the bars before the first received trade are estimated from 1 minute candles (`boxHistory` in `market-data.js`, called by `flowSeed` in `terminal.js`); a dotted line on the chart marks where they end. They carry no volume, delta or footprint: none is invented. Past about 3000 bars the oldest hours are left out.
+- Choosing Range or Renko moves the period to 1m (Hyperliquid: up to 5000 candles, about 3.5 days); choosing Time goes back to the old period. Not used in Replay.
+- Tick and Volume bars still start when the page opens. Checked on live Hyperliquid (XYZ100); Rithmic, cTrader and Alpaca use the same code but were not checked live.
 
 ### Footprint and heatmap redrawn (2026-12-24)
 - Owner's ask: real, professional footprint and heatmap, at the level of detail of the big platforms, own design (Senzoukria's terms forbid copying).

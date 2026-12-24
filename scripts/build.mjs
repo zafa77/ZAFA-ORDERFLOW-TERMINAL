@@ -41,6 +41,7 @@ const tdT=spawnSync(process.execPath,[resolve(root,'scripts/twelve-tests.mjs')],
 const cwT=spawnSync(process.execPath,[resolve(root,'scripts/ctrader-web-tests.mjs')],{cwd:root,encoding:'utf8'});if(cwT.status!==0)fail('cTrader web tests failed: '+cwT.stderr);console.log(cwT.stdout.trim());
 const gbT=spawnSync(process.execPath,[resolve(root,'scripts/game-board-tests.mjs')],{cwd:root,encoding:'utf8'});if(gbT.status!==0)fail('Game leaderboard tests failed: '+gbT.stderr);console.log(gbT.stdout.trim());
 const caT=spawnSync(process.execPath,[resolve(root,'scripts/calendar-tests.mjs')],{cwd:root,encoding:'utf8'});if(caT.status!==0)fail('Calendar tests failed: '+caT.stderr);console.log(caT.stdout.trim());
+const bhT=spawnSync(process.execPath,[resolve(root,'scripts/box-history-tests.mjs')],{cwd:root,encoding:'utf8'});if(bhT.status!==0)fail('Range and Renko history tests failed: '+bhT.stderr);console.log(bhT.stdout.trim());
 const fbT=spawnSync(process.execPath,[resolve(root,'scripts/feedback-tests.mjs')],{cwd:root,encoding:'utf8'});if(fbT.status!==0)fail('Community messages tests failed: '+fbT.stderr);console.log(fbT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
 mkdirSync(resolve(out,'brand'));for(const file of brand)copyFileSync(resolve(root,file),resolve(out,file));
