@@ -1,0 +1,43 @@
+name: Economic calendar
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/update-calendar.mjs', 'scripts/calendar-sources.mjs', '.github/workflows/update-calendar.yml']
+permissions:
+  contents: write
+concurrency:
+  group: zafa-calendar
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read the official BLS, BEA and Federal Reserve schedules
+        id: read
+        run: node scripts/update-calendar.mjs
+      - run: node scripts/calendar-tests.mjs
+      - name: Publish the new dates
+        run: |
+          git add calendar-data.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'data: official economic calendar'
+          for attempt in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 3))
+          done
+          exit 1
+      - name: Report a source that has not answered for a week
+        if: steps.read.outputs.stale == 'true'
+        run: exit 1
