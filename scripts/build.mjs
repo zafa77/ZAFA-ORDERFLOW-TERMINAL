@@ -4,8 +4,10 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const pages=['index.html','terminal.html','academy.html','privacy.html','terms.html','community.html','calendar.html','trade.html','multi.html','evaluation.html'];
-const scripts=['terminal.js','academy-app.js','privacy.js','home.js','fx.js','story.js','home-fx.js','globe.js','calendar.js','community.js','chart-link.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','strategy.js','monte-carlo.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js','profiles.js','cvd.js','alpaca.js','play.js','dial.js','card.js','evaluation.js','journal-data.js','palette.js'];
+const scripts=['terminal.js','academy-app.js','privacy.js','home.js','fx.js','story.js','home-fx.js','globe.js','calendar.js','community.js','chart-link.js','multi.js','market-data.js','advanced-flow.js','flow-alerts.js','strategy.js','monte-carlo.js','prop-rules.js','exec-core.js','zafa-trade.js','zen.js','i18n.js','site.js','holo.js','profiles.js','cvd.js','alpaca.js','play.js','dial.js','card.js','evaluation.js','journal-data.js','palette.js','rithmic-brand.js'];
 const styles=['zafa-trade.css','zen.css','site.css','holo.css','palette.css'];
+// Rithmic's own artwork (binary files, copied as they are)
+const brand=['trading-platform-by-rithmic-gray.png','trading-platform-by-rithmic-black.png','powered-by-omne-grey.svg','powered-by-omne-blue.png'].map(f=>'brand/'+f);
 const assets=[...pages,...scripts,...styles,'_headers'];
 const secretPatterns=[
  /sb_secret_[a-zA-Z0-9_-]{20,}/,
@@ -31,4 +33,5 @@ const pfT=spawnSync(process.execPath,[resolve(root,'scripts/profiles-tests.mjs')
 const cvdT=spawnSync(process.execPath,[resolve(root,'scripts/cvd-tests.mjs')],{cwd:root,encoding:'utf8'});if(cvdT.status!==0)fail('CVD pane tests failed: '+cvdT.stderr);console.log(cvdT.stdout.trim());
 const alT=spawnSync(process.execPath,[resolve(root,'scripts/alpaca-tests.mjs')],{cwd:root,encoding:'utf8'});if(alT.status!==0)fail('Alpaca feed tests failed: '+alT.stderr);console.log(alT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
+mkdirSync(resolve(out,'brand'));for(const file of brand)copyFileSync(resolve(root,file),resolve(out,file));
 console.log('ZAFA: verified '+assets.length+' public assets. Deployment output: dist/. No server code, secrets or SQL copied.');

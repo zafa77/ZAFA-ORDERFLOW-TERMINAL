@@ -213,3 +213,15 @@ dialog.zt-conn::backdrop{background:rgba(3,8,15,.62)}
 .zt-btn-sm{align-self:flex-start;font:inherit;font-size:11px;font-weight:700;padding:5px 12px;border-radius:6px;border:1px solid #2b4a6b;background:#163052;color:#cfe3ff;cursor:pointer}.zt-btn-sm:hover{background:#1d3d66}
 .zt-copy .zt-copy-row>label:first-child,.zt-copy .zt-copy-row label.cMax{flex-direction:row!important;align-items:center;justify-content:flex-start;text-align:left}.zt-copy .zt-copy-row>label:first-child input{margin:0}
 .ztj-link{color:var(--z-text,#EEF1F8);font:700 12px Manrope,sans-serif;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.35);padding:8px 4px;white-space:nowrap}.ztj-link:hover{text-decoration-color:currentColor}@media (max-width:760px){.ztj-link{display:none}}
+/* Rithmic attribution (rithmic-brand.js): logos and notices under the chart, at login and in the legal window */
+#rithmicBar{display:flex;align-items:center;gap:14px;flex:none;padding:0 6px;min-height:26px;font-size:11px;color:var(--z-muted,#9baec8)}
+#rithmicBar[hidden]{display:none}
+.rb-logos{display:inline-flex;align-items:center;gap:16px;flex:none}.rb-logos img{height:22px;width:auto;display:block}
+.rb-light,html.zen-light .rb-dark{display:none}html.zen-light .rb-light{display:inline-flex}
+.rb-short{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rithmicBar button{margin-left:auto;flex:none;font-size:11px;padding:3px 10px;border-radius:999px}
+.rb-login{border-top:1px solid #22344a;margin-top:10px;padding-top:10px}
+.rb-notices p{margin:6px 0 0;font-size:11px;line-height:1.4;color:var(--z-muted,#9baec8)}
+.zafa-pane #rithmicBar{gap:8px;min-height:18px;padding:0 4px}.zafa-pane .rb-logos{gap:8px}.zafa-pane .rb-logos img{height:15px}.zafa-pane .rb-short{display:none}
+@media(max-width:760px){.rb-short{display:none}#rithmicBar{gap:8px;margin-bottom:8px}#rithmicBar .rb-logos{gap:8px}#rithmicBar .rb-logos img{height:17px}#rithmicBar button{font-size:0;padding:3px 9px}#rithmicBar button::before{content:"©";font-size:13px}
+  body.zen:has(#rithmicBar:not([hidden])) #zenChips{bottom:calc(188px + var(--z-panes,0px))}body.zen.zen-tools:has(#rithmicBar:not([hidden])) #zenChips{bottom:calc(240px + var(--z-panes,0px))}body.zen:has(#rithmicBar:not([hidden])) #zenTools{bottom:132px}}

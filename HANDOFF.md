@@ -40,6 +40,12 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### Rithmic commercial conformance (2026-12-24)
+- Rithmic answered: the `anza:ZAFA Terminal` approval covers the owner only. A public product needs commercial conformance (3-4 weeks or more): 15 answers, attribution, then a check of screenshots by rapi@rithmic.com. No fee for the developer; commercial app names have no `anza:` prefix. Keep the current `--app-name` until they confirm the new one.
+- Attribution: `rithmic-brand.js` shows both logos and a short copyright line under the chart while the bridge is logged in to Rithmic or an `rt:` chart holds bars (multi-chart panes too), and the full notices in the connection window, in "Legal notices" and in `terms.html`. The White theme uses the dark logos. Never hide or cover the bar.
+- Before approval the login lists Rithmic Paper Trading, Rithmic 01 and Rithmic 04 Colo as disabled placeholders; with `--approved` only the gateway's own list is shown.
+- Open: the API kit may not be shared publicly, so how a public version ships the message definitions is a question to Rithmic.
+
 ### Monte Carlo on strategies (2026-12-24)
 - Strategy Builder, button "Chance to pass an evaluation": stores the backtest's closed trades in `zafa-strategy-mc-v1` (this browser only) and opens `evaluation.html#strategy`. Needs 10 closed trades.
 - `monte-carlo.js`: 10+ full days = whole days are drawn (quiet days included); fewer = single trades at the test's pace, with a warning. The loss limit is also checked at each trade's worst point (`mae`, new in `strategy.js`). The likely range comes from drawing the history itself again (middle 80%).

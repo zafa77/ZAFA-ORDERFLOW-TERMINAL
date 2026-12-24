@@ -16,6 +16,7 @@ Static order-flow trading terminal (GitHub Pages, Paper only) plus a local Node 
 | Other modules | `advanced-flow.js`, `flow-alerts.js`, `strategy.js`, `market-data.js`, `chart-link.js`, `multi.js`, `alpaca.js` (real QQQ, user's own key) |
 | Site effects (hover/click only, never scroll) | `fx.js` (runner and drawing helpers), `home-fx.js`, `play.js`, `globe.js`, `dial.js`, `card.js`, `home.js`, `story.js` |
 | Evaluation simulator page | `evaluation.html`, `evaluation.js`; `journal-data.js` reads the platform's journal (read-only) for it and for the trader card. `monte-carlo.js` draws a Strategy Builder backtest again under the evaluation rules |
+| Rithmic logos and notices (required while connected or showing Rithmic data) | `rithmic-brand.js`, `brand/` (Rithmic's own artwork, never redraw) |
 | Quick command, Ctrl+K (site and platform) | `palette.js`, `palette.css` |
 | Local bridge | `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs` |
 | Tests and tools | `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`, `scripts/conformance-check.mjs` |
