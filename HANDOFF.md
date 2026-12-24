@@ -29,6 +29,9 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Choosing Range or Renko moves the period to 1m (Hyperliquid: up to 5000 candles, about 3.5 days); choosing Time goes back to the old period. Not used in Replay.
 - Tick and Volume bars still start when the page opens. Checked on live Hyperliquid (XYZ100); Rithmic, cTrader and Alpaca use the same code but were not checked live.
 
+### Drawing action bar can be moved (2026-12-24)
+- The bar shown for a selected drawing (Properties, Lock, Duplicate, ×) drags by its grip, name or edge, mouse and touch (`dsBarDrag` in `terminal.js`). Position kept in localStorage `zafa-draw-bar-v1`, always clamped inside the window; double-click puts it back.
+
 ### Footprint and heatmap redrawn (2026-12-24)
 - Owner's ask: real, professional footprint and heatmap, at the level of detail of the big platforms, own design (Senzoukria's terms forbid copying).
 - Why the old heatmap looked empty: Hyperliquid now pushes full `l2Book` snapshots only every ~18 s, and each sample was drawn for 1.5 s. `hyperBookPoll` asks for the book on the open socket every second while heatmap, DOM or L2 zones are on, every 3 s otherwise. Two books per sample: the near one (20 levels a side) and a wide one, one price figure coarser (BTC: 10 USDC rows, about ±200). `heatSource` picks which one is drawn.
