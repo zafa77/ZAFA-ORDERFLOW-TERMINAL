@@ -49,7 +49,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - `how.html` explains ZAFA with diagrams: the way of each data source, what works today, the tools, the way of a Paper order, questions. Own layout and words.
 - It must stay true: when cTrader or Rithmic opens, or a source is added in `sources.js`, change its row in the diagram and its detail text, in EN and RO, together with the Privacy page. Binance and Alpaca are left out until they approve.
 - `site.js` draws the footer of every site page: links by category, contact address, risk warning, and the line that no named company endorses ZAFA.
-- The owner asked for a simpler page (2026-12-24): six tools, one line each, no table. Drawings play on hover or click; there is no motion on load or scroll.
+- The owner asked for a simpler page, then for charts that look like a professional terminal instead of drawings (2026-12-24). `how-screen.js` draws one simulated market three ways: footprint, heatmap, and a Paper order whose TP and SL lines can be dragged. It uses the platform's colours, heat scale, point of control and 3:1 imbalance rule: when the platform's look changes, change it here too. It always says "Simulated data" and must show only what the platform can do. It runs under the pointer or after Run, never on load or scroll.
 
 ### Privacy page rewritten (2026-12-24)
 - `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
