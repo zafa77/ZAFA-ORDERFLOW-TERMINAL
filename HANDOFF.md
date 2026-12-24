@@ -45,6 +45,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - No email field, on purpose: the site does not name its operator or a privacy contact yet. No notification is sent when a message arrives.
 - Only on zafaterminal.com. The old address and the local platform show a link to it.
 
+### "How it works" page and new footer (2026-12-24)
+- `how.html` explains ZAFA with diagrams: the way of each data source, what works today, the tools, the way of a Paper order, questions. Own layout and words. Movement only on click.
+- It must stay true: when cTrader or Rithmic opens, or a source is added in `sources.js`, change its row in the diagram, its detail text and its table row, in EN and RO, together with the Privacy page. Binance and Alpaca are left out until they approve.
+- `site.js` draws the footer of every site page: links by category, contact address, risk warning, and the line that no named company endorses ZAFA.
+
 ### Privacy page rewritten (2026-12-24)
 - `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
 - The owner chose to show their name (24 Dec 2026). contact@zafaterminal.com is forwarded by Cloudflare Email Routing to the owner's ZAFA Gmail. The page promises an answer within a month and deletion 12 months after a request is solved: the owner does this by hand. Not reviewed by a lawyer.

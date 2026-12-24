@@ -19,6 +19,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Forex, gold and US shares from Twelve Data, each user's own key (never through a ZAFA server: their condition) | `twelve.js`; browser check `scripts/twelve-qa.mjs` (fake data) |
 | Site effects (hover/click only, never scroll) | `fx.js` (runner and drawing helpers), `home-fx.js`, `play.js`, `globe.js`, `dial.js`, `card.js`, `home.js`, `story.js` |
 | Evaluation simulator page | `evaluation.html`, `evaluation.js`; `journal-data.js` reads the platform's journal (read-only) for it and for the trader card. `monte-carlo.js` draws a Strategy Builder backtest again under the evaluation rules |
+| "How it works" page: where data comes from, what works today, tools, order path | `how.html` (text in EN and RO), `how.js`; update it when a source opens or closes |
 | Robots (Paper only): menu rules or a user's own .js file, run in a sandbox | `robot.js`, `robot-box.html` (its script hash is in its policy; the build prints the new one), `robot-example.js` (the file format) |
 | Rithmic logos and notices (required while connected or showing Rithmic data) | `rithmic-brand.js`, `brand/` (Rithmic's own artwork, never redraw) |
 | ZAFA logo (master file; where it is drawn: `HANDOFF.md`, "Logo") | `brand/zafa-logo.svg` |
