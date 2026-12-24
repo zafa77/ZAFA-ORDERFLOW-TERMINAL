@@ -47,7 +47,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ### Privacy page rewritten (2026-12-24)
 - `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
-- Still missing: the operator's name and a contact email. Only the owner decides what goes public. Not reviewed by a lawyer.
+- The owner chose to show their name (24 Dec 2026). The contact address contact@zafaterminal.com goes on the page once its forwarding (Cloudflare Email Routing) works. Not reviewed by a lawyer.
 - "Delete local ZAFA data" now removes every `zafa-*` key and database, and ends the cTrader session. Before, the live journal, notes, tags and trade archives stayed behind.
 
 ### Economic calendar (2026-12-24)
