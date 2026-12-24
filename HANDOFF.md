@@ -17,7 +17,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 14 "passed" suites before any push.
+- `node scripts/build.mjs` must print 15 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -54,6 +54,13 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - That Cloudflare account also holds other live sites of the owner: touch only this project and zone.
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
+
+### cTrader on the public site (2026-12-24)
+- A visitor presses "Connect data" (or "Connect cTrader…" in the market list), signs in at cTrader, and gets forex, indices and metals from their own broker. View only: OAuth scope `accounts`, and the relay has no operation that trades or reads balances. Orders on these markets are Paper.
+- Page: `ct-web.js`. Server: `server/ctrader/` (Worker `zafa-ctrader` on `zafaterminal.com/api/ctrader/*`); setup, limits and deployment in its README. It works only on zafaterminal.com; other addresses link there.
+- The cTrader app for this is separate from the owner's personal "ZAFA Terminal" app, which the bridge uses for trading on his own accounts. Do not change the permissions of that one.
+- Checks: `scripts/ctrader-web-tests.mjs` (in the build) and `scripts/ctrader-web-qa.mjs` (real page and Worker with a fake cTrader; needs miniflare, not in CI).
+- Rithmic for visitors: the page says it is not open yet. Missing: Rithmic's commercial conformance, a way to ship the bridge without the kit's .proto files, and an installer.
 
 ### SL/TP of waiting orders on real accounts (2026-12-24)
 - The bridge adds `sl`/`tp` to a waiting entry (`withExits` in `zafa-bridge.mjs`, `orderOf` in `ctrader.mjs`), and the chart draws them like Paper does. They are display only: no drag, no ✕ (`fixed` rows in `zafa-trade.js`). To change one, cancel the order and send it again, or move it after the fill.
