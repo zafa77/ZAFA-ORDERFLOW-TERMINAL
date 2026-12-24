@@ -55,6 +55,9 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### History of the 20-second game (2026-12-24)
+- "Your rounds" under the game: rounds played, market beaten, best score and the last 50 rounds. No account; key `zafa-game-history-v1` (`{played, beat, rounds:[[time, result, buy and hold]]}`), cleared by "Clear history" or on the Privacy page, moved by its export and import. The best score stays in `zafa-game-best-v1`. Rounds played before this change were not counted.
+
 ### Home page simplified (2026-12-24)
 - At the owner's request these left `index.html`: the Buy / "Push the market" / Sell bar on the hero, the 3D liquidity mountains (`#depth`), and the "Try the chart" and "Alerts" cards. Do not add them back unless he asks. The code is in git before this change (commit f801116).
 - The owner also asked that the page promise only what visitors can use now: live charts and order flow, plus Paper. **After Rithmic approves public use**, the old texts (EN and RO) are in `git show f801116:index.html`: meta description, hero label ("CME futures · Rithmic") and hero text, the "12 contracts" figure, and "How it works" (Bridge, Rithmic login). The figure "6 live markets" counts the Hyperliquid instruments in the public list: update it when a source is added.
