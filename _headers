@@ -6,3 +6,7 @@
   Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://formspree.io https://data.alpaca.markets wss://stream.data.alpaca.markets https://fapi.binance.com https://api.hyperliquid.xyz wss://api.hyperliquid.xyz wss://fstream.binance.com wss://ws-fapi.binance.com wss://wseea.okx.com https://eea.okx.com wss://stream.bybit.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'; frame-ancestors 'self'; worker-src 'none'
   Cache-Control: no-cache
+
+/robot-box.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; frame-ancestors 'self'

@@ -296,6 +296,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     res.writeHead(200,{...sec,'Content-Type':TYPES[ext]});res.end(req.method==='HEAD'?undefined:body);
   });
   server.on('upgrade',(req,sock)=>{
+    sock.on('error',()=>{});// a refused client that resets the connection must not end the bridge
     const deny=code=>{sock.end(`HTTP/1.1 ${code} Forbidden\r\nConnection: close\r\n\r\n`)};
     if(!hosts.has(req.headers.host||'')||!origins.has(req.headers.origin||'')||(req.url||'').split('?')[0]!=='/bridge')return deny(403);
     const protos=String(req.headers['sec-websocket-protocol']||'').split(',').map(x=>x.trim());

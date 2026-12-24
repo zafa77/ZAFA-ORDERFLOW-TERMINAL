@@ -17,7 +17,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 12 "passed" suites before any push.
+- `node scripts/build.mjs` must print 13 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -39,6 +39,17 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Performance: session profile updates incrementally; Big Trades clusters only the visible range, at most once a second.
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
+
+### Robots on Paper (2026-12-24)
+- Dock button "Robot" (phone: More) opens the Strategy Builder at "Robot · Paper only". It runs the menu rules, or a robot file the user picks. Bar over the chart with P&L and Stop.
+- `robot.js` holds only the Paper `SimBroker`; there is no path from a robot to Rithmic or cTrader. Keep it so until the owner approves automated orders on real accounts and Rithmic confirms them.
+- Always: a stop loss on every entry, a loss limit since start, one position at a time, one robot per browser. Stop, another market or timeframe, Replay, the kill switch, a Paper lock or an error in the file close its position. A manual trade on the same market makes the robot let go and leaves the position to the user. Nothing restarts by itself after a reload.
+- Files are untrusted: they run in a worker inside `robot-box.html` (sandboxed frame, own empty origin, no network or storage). Every request is checked in `Robot.request`. The file, its settings and its data stay in localStorage (`zafa-robot-file-v1`).
+- Users' robots are private: never commit one, nor its rules, to this public repo.
+- Rithmic history: `align()` compares history candles with single trades to tell if they are stamped with the start or the end of the minute. The chart itself (`loadRithmicBars`) still assumes the start; the open-source async_rithmic library treats the stamp as the END. Check on the owner's PC: if so, history candles on `rt:` charts sit one bar too far right.
+- Live `rt:` trades now also go into the candle map, so candles no longer vanish after 40,000 trades.
+- Bridge fix: a refused WebSocket client that reset its connection ended the whole bridge process. The owner's bridge needs the new code and a restart.
+- Tested on simulated data only (demo bridge), never on a live Rithmic feed.
 
 ### Rithmic commercial conformance (2026-12-24)
 - Rithmic answered: the `anza:ZAFA Terminal` approval covers the owner only. A public product needs commercial conformance (3-4 weeks or more): 15 answers, attribution, then a check of screenshots by rapi@rithmic.com. No fee for the developer; commercial app names have no `anza:` prefix. Keep the current `--app-name` until they confirm the new one.
