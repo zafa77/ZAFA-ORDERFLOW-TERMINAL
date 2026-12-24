@@ -58,6 +58,12 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - The owner asked for pages as professional as Senzoukria's. Their text may not be copied; ours is written from scratch. There are no sales terms, because nothing is sold: a paid plan needs its own terms first (price, renewal, cancellation, withdrawal, refunds, seller's details).
 - The Terms promise an answer within one month and a person's review when a leaderboard nickname is removed; the owner does this by hand. Keep the Rithmic notices in section 9. Not reviewed by a lawyer.
 
+### "How it works" page and new footer (2026-12-24)
+- `how.html` explains ZAFA with diagrams: the way of each data source, what works today, the tools, the way of a Paper order, questions. Own layout and words.
+- It must stay true: when cTrader or Rithmic opens, or a source is added in `sources.js`, change its row in the diagram and its detail text, in EN and RO, together with the Privacy page. Binance and Alpaca are left out until they approve.
+- `site.js` draws the footer of every site page: links by category, contact address, risk warning, and the line that no named company endorses ZAFA.
+- The owner asked for a simpler page, then for charts that look like a professional terminal instead of drawings (2026-12-24). `how-screen.js` draws one simulated market three ways: footprint, heatmap, and a Paper order whose TP and SL lines can be dragged. The footprint, heatmap, book column and delta strip come from `flow-render.js`, the platform's own renderer, so the page follows the platform's look. After a change there, raise its `?v=` in `how.html` too and look at the page. It always says "Simulated data" and must show only what the platform can do. It runs under the pointer or after Run, never on load or scroll.
+
 ### Privacy page rewritten (2026-12-24)
 - `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
 - The owner chose to show their name (24 Dec 2026). contact@zafaterminal.com is forwarded by Cloudflare Email Routing to the owner's ZAFA Gmail. The page promises an answer within a month and deletion 12 months after a request is solved: the owner does this by hand. Not reviewed by a lawyer.
