@@ -17,7 +17,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 23 "passed" suites before any push.
+- `node scripts/build.mjs` must print 24 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -179,6 +179,14 @@ Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, t
 - `#chartNote` over the chart (`rtNoteText()` in `terminal.js`): bridge off, not logged in, Rithmic error, or logged in but no data. The bridge window also prints "no candles from Rithmic".
 - Seen on the owner's laptop (kit 0.91.0.0, Rithmic Test): ESH7 has candles, MNQH7 has none. The kit and the connection work; MNQ needs a login with live data.
 - At start the bridge warns if the kit renamed a field the chart needs (`missingFields`).
+
+### Claude link, private trial (2026-12-24)
+- The owner wants people to use their own Claude to write and test robots. A chat inside the terminal on a person's Claude subscription is not possible: Anthropic does not let other products offer the claude.ai login (code.claude.com/docs/en/legal-and-compliance). It would need each person's own API key, billed apart. The owner chose the Claude app only, for now.
+- Hidden: it appears only in a browser that opened `/terminal#ai` once. **Before showing it to everybody**: add to the Privacy page (EN and RO) that robots written by Claude and their results pass through our server; update Terms, FAQ and "How it works"; replace the shared key with OAuth if the connector goes into Claude's directory.
+- Claude app -> Worker `zafa-mcp` (`server/mcp/`) -> WebSocket -> the open page (`ai-link.js`). The work and the candles stay in the page; the server keeps nothing.
+- Claude can read BTC candles, test a robot, draw the test on the chart. It has no tool that starts a robot or places an order, and it never gets the person's own robot file. "Put in Robot" and Start are pressed by the person. Keep it so.
+- `robot-test.js` tests any robot file with the rules of the Paper robot. The test assumes 0.045% per side and 1 tick of slippage; Paper charges what the person set.
+- Checks: `scripts/ai-link-tests.mjs` (in the build), `scripts/ai-link-qa.mjs` (real page, Worker and MCP client; not in CI).
 
 ### Robots on Paper (2026-12-24)
 - Dock button "Robot" (phone: More) opens the Strategy Builder at "Robot · Paper only". It runs the menu rules, or a robot file the user picks. Bar over the chart with P&L and Stop.

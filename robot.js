@@ -146,11 +146,12 @@ const claim=()=>navigator.locks?new Promise(done=>{navigator.locks.request('zafa
 const CODE='zafa-robot-file-v1';let file=null;try{file=JSON.parse(localStorage.getItem(CODE))}catch{}if(!file?.meta||typeof file.code!=='string')file=null;
 const saveFile=()=>{try{if(file)localStorage.setItem(CODE,JSON.stringify(file));else localStorage.removeItem(CODE);return true}catch{return false}};
 class Box{
-  constructor(code){this.wait=null;this.frame=document.createElement('iframe');this.frame.setAttribute('sandbox','allow-scripts');this.frame.hidden=true;this.frame.src='./robot-box.html';this.code=code;
+  // keep(store): called with what the robot wants to remember; a test passes nothing, so it never touches the saved robot
+  constructor(code,keep){this.keep=keep;this.wait=null;this.frame=document.createElement('iframe');this.frame.setAttribute('sandbox','allow-scripts');this.frame.hidden=true;this.frame.src='./robot-box.html';this.code=code;
     this.on=e=>{if(e.source!==this.frame.contentWindow)return;const d=e.data||{};if(d.type==='box'){this.frame.contentWindow.postMessage({type:'code',code},'*');return}const w=this.wait;if(!w)return;this.wait=null;clearTimeout(w.timer);if(d.type==='error')w.no(Error(String(d.error).slice(0,200)));else if(d.type===w.type)w.yes(d);else w.no(Error('Unexpected answer from the robot.'))};
     addEventListener('message',this.on)}
   ask(msg,type,ms){return new Promise((yes,no)=>{if(!this.frame)return no(Error('The robot is closed.'));this.wait={type,yes,no,timer:setTimeout(()=>{this.wait=null;this.close();no(Error(tr('The robot file did not answer in time.','Fișierul robotului nu a răspuns la timp.')))},ms)};if(msg)this.frame.contentWindow.postMessage(msg,'*');else document.body.append(this.frame)})}
-  answer(d){let st={};try{st=JSON.parse(d.store)||{}}catch{}if(file&&d.store?.length<300000){file.store=st;saveFile()}return {acts:Array.isArray(d.acts)?d.acts.slice(0,4).map(a=>Object(a)):[],note:String(d.note||'').slice(0,120),bad:String(d.bad||'').slice(0,160)}}
+  answer(d){let st={};try{st=JSON.parse(d.store)||{}}catch{}if(d.store?.length<300000)this.keep?.(st);return {acts:Array.isArray(d.acts)?d.acts.slice(0,4).map(a=>Object(a)):[],note:String(d.note||'').slice(0,120),bad:String(d.bad||'').slice(0,160)}}
   async load(){return cleanMeta(JSON.parse((await this.ask(null,'ready',8000)).meta))}
   async warm(x){return this.answer(await this.ask({type:'warm',...x},'reply',30000))}
   async bar(bar,c){return this.answer(await this.ask({type:'bar',bar,...c},'reply',5000))}
@@ -164,16 +165,17 @@ function paint(){const f=fileMode(),opt=$('rbSrc').querySelector('[value=file]')
   if(f){put($('rbDataName'),file.meta.dataFile+(file.data?tr(' (loaded)',' (încărcat)'):''));for(const [k,v] of Object.entries(file.meta.params)){const l=document.createElement('label'),i=document.createElement('input'),now=file.params[k]??v;l.textContent=k;if(typeof v==='boolean'){i.type='checkbox';i.checked=now}else{i.type='number';i.step='any';i.value=now}i.onchange=()=>{file.params[k]=typeof v==='boolean'?i.checked:Number.isFinite(i.valueAsNumber)?i.valueAsNumber:v;saveFile()};l.append(i);$('rbParams').append(l)}}
   hint();draw()}
 $('rbSrc').onchange=()=>{cfg.src=$('rbSrc').value;save();if(fileMode()&&file.meta.lossLimit)$('rbLoss').value=file.maxLoss||file.meta.lossLimit;paint()};
-$('rbFile').onchange=async()=>{const f=$('rbFile').files[0];$('rbFile').value='';if(!f)return;let b=null;try{if(f.size>300000)throw Error(tr('The file is too large.','Fișierul e prea mare.'));const code=await f.text();b=new Box(code);const meta=await b.load(),same=file?.meta.name===meta.name;
-    file={code,meta,params:same?Object.fromEntries(Object.entries(file.params).filter(([k,v])=>typeof v===typeof meta.params[k])):{},store:same?file.store:{},data:same?file.data:'',maxLoss:same?file.maxLoss:0};const kept=saveFile();$('rbSrc').querySelector('[value=file]').disabled=false;$('rbSrc').value='file';$('rbSrc').onchange();
-    if(!kept)note(tr('Loaded, but this browser refused to remember it.','Încărcat, dar browserul nu l-a putut memora.'),9000)}
-  catch(e){note(tr('This file cannot be used: ','Fișierul nu poate fi folosit: ')+e.message,12000)}finally{b?.close()}};
+async function loadCode(text,params={}){if(bot.running||starting)return false;let b=null;try{const code=await text();b=new Box(code);const meta=await b.load(),same=file?.meta.name===meta.name;
+    file={code,meta,params:same?Object.fromEntries(Object.entries(file.params).filter(([k,v])=>typeof v===typeof meta.params[k])):{},store:same?file.store:{},data:same?file.data:'',maxLoss:same?file.maxLoss:0};for(const [k,v] of Object.entries(params))if(typeof v===typeof meta.params[k])file.params[k]=v;const kept=saveFile();$('rbSrc').querySelector('[value=file]').disabled=false;$('rbSrc').value='file';$('rbSrc').onchange();
+    if(!kept)note(tr('Loaded, but this browser refused to remember it.','Încărcat, dar browserul nu l-a putut memora.'),9000);return true}
+  catch(e){note(tr('This file cannot be used: ','Fișierul nu poate fi folosit: ')+e.message,12000);return false}finally{b?.close()}}
+$('rbFile').onchange=()=>{const f=$('rbFile').files[0];$('rbFile').value='';if(f)loadCode(async()=>{if(f.size>300000)throw Error(tr('The file is too large.','Fișierul e prea mare.'));return f.text()})};
 $('rbData').onchange=async()=>{const f=$('rbData').files[0];$('rbData').value='';if(!f||!file)return;if(f.size>1e6){note(tr('The file is too large.','Fișierul e prea mare.'),9000);return}file.data=await f.text();saveFile();paint()};
 $('rbDrop').onclick=()=>{if(bot.running||!confirm(tr('Remove this robot and its saved data from the browser?','Scot robotul și datele lui din browser?')))return;file=null;saveFile();$('rbSrc').value='rules';$('rbSrc').onchange()};
 async function startFile(maxLoss){const s=T.robotChart(),k=file.meta,sp=Z.paper.specOf(s.sym);note(tr('Loading the history the robot needs…','Încarc istoricul de care are nevoie robotul…'),60000);
   const no=bot.refuseFile(s,{...k,maxLoss});if(no)return no;
   const h=await T.robotHistory(k.days);let shift=0;if(h.ticks){shift=align(h.rows,h.ticks,k.minutes*60000);if(shift===null)return ['align']}
-  const b=new Box(file.code);try{await b.load();const a=await b.warm({params:{...k.params,...file.params},store:file.store,data:file.data,market:{symbol:s.sym,tick:X.MARKETS[s.sym].tick,pointValue:sp.pointValue},account:{balance:Z.paper.s.balance,dayPnl:Z.paper.dayPnL(),robotPnl:0},
+  const mine=file,b=new Box(file.code,st=>{if(file===mine){file.store=st;saveFile()}});try{await b.load();const a=await b.warm({params:{...k.params,...file.params},store:file.store,data:file.data,market:{symbol:s.sym,tick:X.MARKETS[s.sym].tick,pointValue:sp.pointValue},account:{balance:Z.paper.s.balance,dayPnl:Z.paper.dayPnL(),robotPnl:0},
       bars:h.rows.map(r=>({t:r.t+shift,o:r.o,h:r.h,l:r.l,c:r.c,v:r.v})).filter(r=>r.t<s.lastT)});if(a.bad)throw Error(a.bad);
     const now=T.robotChart();if(now.key!==s.key)throw Error(tr('the chart was changed','graficul a fost schimbat'));
     // candles that closed while the history loaded are sent to the robot first
@@ -186,7 +188,7 @@ $('rbStart').onclick=async()=>{if(bot.running){bot.stop();hint();return}if(start
   catch(e){release?.();release=null;note(String(e?.message||e).slice(0,160),9000)}
   finally{starting=false}};
 const step=()=>{if(bot.running)try{bot.step(T.robotChart())}catch(e){console.error('Robot',e);bot.stop()}};
-root.ZafaRobot={poke:step,get running(){return bot.running}};
+root.ZafaRobot={poke:step,get running(){return bot.running||starting},Box,load:(code,params)=>loadCode(async()=>code,params),get fileName(){return file?.meta.name||''}};
 setInterval(()=>{step();if(bot.running)draw()},250);
 setInterval(()=>{if($('stratSettings').open&&Date.now()>hold)hint()},1500);
 $('rbQty').value=cfg.qty>0?cfg.qty:1;$('rbLoss').value=cfg.maxLoss>0?cfg.maxLoss:200;
