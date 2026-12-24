@@ -24,6 +24,9 @@ try{
  // a confirmation left open does not follow the user to another market
  await page.evaluate(()=>{slow=0;const c=document.getElementById('ztConfirm');c.checked=true;c.dispatchEvent(new Event('change'))});await page.locator('#ztSubmit').click();await page.locator('#ztAsk2').waitFor({state:'visible'});
  await market('MNQ');await page.locator('#ztAskYes').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>sentOrders.length),0,'the order prepared for ES is dropped');
+ // the market menu shows live prices for the favourite contracts, also those that are not on the chart; a new favourite gets one too
+ await page.locator('#zenMarket').click();const px=v=>page.waitForFunction(v=>/\d/.test(document.querySelector('[data-go="rt:'+v+'"] .mk-q b')?.textContent||''),v);await px('NQ');await px('GC');
+ assert.equal(await page.locator('[data-go="rt:MCL"] .mk-q b').textContent(),'');await page.locator('[data-star="rt:MCL"]').click();await px('MCL');await page.locator('[data-star="rt:MCL"]').click();await page.keyboard.press('Escape');
  // the bridge stops: old prices leave the ticket and orders are off, on this market and on the next one
  demo.kill('SIGKILL');await page.waitForFunction(()=>document.getElementById('ztSubmit').disabled);assert.match(await page.locator('#ztWhy').textContent(),/No connection to Rithmic/);
  await page.selectOption('#marketSelect','rt:NQ');const s=await see();assert.equal(s.contract,null);assert.equal(s.quote,'—');assert.ok(s.off);

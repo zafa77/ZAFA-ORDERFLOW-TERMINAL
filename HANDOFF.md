@@ -55,6 +55,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### Bottom dock simplified, market menu (2026-12-24)
+- At the owner's request Trade, Search, Watchlist and Academy left the dock. Trade is in the header on every screen, Ctrl+K still opens the quick command, Academy is on the home page and in Ctrl+K. Do not add them back unless he asks. On phones the dock keeps Home, Indicators, Journal, Alerts and More.
+- `market-menu.js` replaces the Watchlist window: the instrument button in the header opens a list with search, stars (`zafa-fav-v1`) and prices. The pin (`zafa-market-pin-v1`, from 1100 px) keeps it open beside the chart. `#marketSelect` stays in the page, visually hidden, and is still the source of the list and of every switch; multi-chart panes show it as before.
+- Prices: Hyperliquid through one socket that is open only with the menu (change since 24 h ago); futures only for the starred contracts, after the Rithmic login (ticks since login; `ZafaTrade.watch`, saved in `zafa-watch-v1`). cTrader markets show a price only for the market on the chart.
+
 ### Home page simplified (2026-12-24)
 - At the owner's request these left `index.html`: the Buy / "Push the market" / Sell bar on the hero, the 3D liquidity mountains (`#depth`), and the "Try the chart" and "Alerts" cards. Do not add them back unless he asks. The code is in git before this change (commit f801116).
 - The owner also asked that the page promise only what visitors can use now: live charts and order flow, plus Paper. **After Rithmic approves public use**, the old texts (EN and RO) are in `git show f801116:index.html`: meta description, hero label ("CME futures · Rithmic") and hero text, the "12 contracts" figure, and "How it works" (Bridge, Rithmic login). The figure "6 live markets" counts the Hyperliquid instruments in the public list: update it when a source is added.
@@ -180,7 +185,7 @@ Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, t
 ### UI audit fixes (2026-12-21, branch `claude/project-thread-ly8axn`)
 - Header fits from 1100 px: connection badge is a coloured dot below 1600 px (text in tooltip), EN/RO moved into the Theme panel, zoom/fit/live/clean fold into a `⋯` menu below 1366 px.
 - Phone: two-row header, instrument names without venue, dock = Home, Indicators, Trade, Journal, More (sheet with the rest).
-- Panels: drawers on the right (Trade, Watchlist), centred windows below the header (Indicators, Journal, Alerts, Replay, Layouts), bottom sheets on phones. Motion tokens `--t-fast/--t-panel/--t-modal` in `zen.css`.
+- Panels: drawer on the right (Trade), centred windows below the header (Indicators, Journal, Alerts, Replay, Layouts), bottom sheets on phones. Motion tokens `--t-fast/--t-panel/--t-modal` in `zen.css`.
 - `holospin` runs only on hover/focus (paused otherwise). Ghost buttons in the header have a shared hover.
 
 ### Open items, in the owner's order of interest

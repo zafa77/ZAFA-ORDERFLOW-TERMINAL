@@ -1,0 +1,42 @@
+/* market menu (market-menu.js): the instrument button in the header and its list */
+#zenTop #marketSelect.mk-native{position:absolute;left:8px;bottom:0;width:1px;height:1px;min-width:0;padding:0;opacity:0;pointer-events:none}
+#zenMarket{display:flex;align-items:center;gap:8px;flex:none;min-height:32px;max-width:230px;padding:5px 8px;border:0;border-radius:9px;background:none;color:var(--z-text);font:700 12px Manrope,sans-serif;cursor:pointer;transition:background var(--t-fast,120ms)}
+#zenMarket:hover,#zenMarket[aria-expanded=true]{background:color-mix(in srgb,var(--z-text) 8%,transparent)}
+#zenMarket:disabled{opacity:.5;cursor:default}
+#zenMarket b{white-space:nowrap}
+#zenMarket small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--z-muted);font:600 12px Manrope,sans-serif}
+#zenMarket svg{flex:none;transition:transform var(--t-fast,120ms)}#zenMarket[aria-expanded=true] svg{transform:rotate(180deg)}
+#zenMarkets{position:fixed;z-index:70;display:flex;flex-direction:column;width:340px;max-height:min(620px,calc(100dvh - 176px));border-radius:18px;padding:10px;background:var(--z-solid,#141929);border:1px solid var(--z-line);box-shadow:0 24px 60px rgba(0,0,0,.45);color:var(--z-text);font-family:Manrope,"Segoe UI",sans-serif;animation:zen-up var(--t-panel,220ms) var(--t-ease,ease) both;--zx:0}
+#zenMarkets[hidden]{display:none}
+#zenMarkets.side{left:14px;top:72px;bottom:92px;width:270px;max-height:none;z-index:40;animation:none}
+body.zen.zen-market main{padding-left:298px!important}
+body.zen.zen-market.zen-tools main{padding-left:362px!important}
+body.zen.zen-market #zenTools{left:298px}
+.mk-head{display:flex;gap:6px;flex:none}
+.mk-head input{flex:1;min-width:0;height:38px;padding:0 12px;border:1px solid var(--z-line);border-radius:11px;background:#0E1220;color:var(--z-text);font:600 13px Manrope,sans-serif;outline:none}
+.mk-head input:focus{border-color:var(--z-accent)}
+.mk-head input::placeholder{color:var(--z-muted)}
+.mk-head button{width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid var(--z-line);border-radius:11px;background:none;color:var(--z-muted);font-size:18px;cursor:pointer}
+.mk-head button:hover{color:var(--z-text)}.mk-pin[aria-pressed=true]{color:var(--z-accent)!important;border-color:var(--z-accent)!important}
+.mk-list{overflow:auto;overscroll-behavior:contain;min-height:0;margin-top:4px;scrollbar-width:thin;scrollbar-color:var(--z-line) transparent}
+.mk-list h3{margin:10px 8px 4px;font:700 11px Manrope,sans-serif;color:var(--z-muted)}
+.mk-row{display:flex;align-items:center;border-radius:11px}
+.mk-row:hover,.mk-row.on{background:#1D2338}.mk-row.cur{background:color-mix(in srgb,var(--z-accent) 16%,transparent)}
+.mk-row button{border:0;background:none;color:inherit;cursor:pointer}
+.mk-go{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:4px 2px 4px 10px;text-align:left;font:inherit}
+.mk-name,.mk-q{display:flex;flex-direction:column;min-width:0}.mk-q{flex:none;align-items:flex-end}
+.mk-name b{font-size:13px}.mk-row small{font-size:11px;color:var(--z-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-q b{font:600 13px 'JetBrains Mono',ui-monospace,monospace}
+#zenMarkets .up{color:var(--z-up)}#zenMarkets .down{color:var(--z-down)}
+.mk-star{width:36px;align-self:stretch;flex:none;font-size:15px;color:var(--z-muted)!important;opacity:.6}.mk-star:hover,.mk-star:focus-visible{opacity:1}.mk-star[aria-pressed=true]{color:#F6C343!important;opacity:1}
+.mk-none{margin:18px 8px;color:var(--z-muted);font-size:13px}
+.mk-note{flex:none;margin:8px 8px 0;color:var(--z-muted);font-size:11px;line-height:1.4}.mk-note[hidden]{display:none}
+@media (max-width:1500px){#zenMarket small{display:none}}
+@media (max-width:1099px){.mk-pin{display:none!important}}
+@media (max-width:760px){
+  #zenMarket{min-height:44px;padding:5px 10px}
+  #zenMarkets{left:6px;right:6px;width:auto;max-height:calc(100dvh - 200px)}
+  .mk-head input,.mk-head button{height:44px}.mk-head button{width:44px}.mk-head input{font-size:16px}
+  body.zen #zenTrade{min-height:40px}
+  .mk-go{min-height:48px}.mk-star{width:46px}
+}
