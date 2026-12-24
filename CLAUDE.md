@@ -20,6 +20,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Evaluation simulator page | `evaluation.html`, `evaluation.js`; `journal-data.js` reads the platform's journal (read-only) for it and for the trader card. `monte-carlo.js` draws a Strategy Builder backtest again under the evaluation rules |
 | Robots (Paper only): menu rules or a user's own .js file, run in a sandbox | `robot.js`, `robot-box.html` (its script hash is in its policy; the build prints the new one), `robot-example.js` (the file format) |
 | Rithmic logos and notices (required while connected or showing Rithmic data) | `rithmic-brand.js`, `brand/` (Rithmic's own artwork, never redraw) |
+| ZAFA logo (master file; where it is drawn: `HANDOFF.md`, "Logo") | `brand/zafa-logo.svg` |
 | Quick command, Ctrl+K (site and platform) | `palette.js`, `palette.css` |
 | Local bridge | `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs` |
 | Tests and tools | `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`, `scripts/conformance-check.mjs` |

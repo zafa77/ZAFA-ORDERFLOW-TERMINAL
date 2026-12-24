@@ -13,9 +13,9 @@ const style=s=>(s.hold<10?'Scalper':s.hold<390?tr('Day trader','Day trader'):'Sw
 const lean=s=>s.longs>.65?tr('mostly long','mai mult long'):s.longs<.35?tr('mostly short','mai mult short'):tr('both sides','long și short');
 // ---- faces
 const back=g=>{const w=g.createLinearGradient(0,0,W,H);w.addColorStop(0,'#1c3b48');w.addColorStop(.45,'#2b2350');w.addColorStop(1,'#5a2630');g.fillStyle=w;g.fillRect(0,0,W,H)};
-const mark=(g,x,y,k)=>{g.strokeStyle=rgba(G);g.lineWidth=4;for(const [d,r] of [[-7,3],[0,3.5],[7,3]]){g.beginPath();g.moveTo(x,y+(d-r)*k);g.lineTo(x+r*k,y+d*k);g.lineTo(x,y+(d+r)*k);g.lineTo(x-r*k,y+d*k);g.closePath();g.stroke()}};
+const mark=(g,x,y,k)=>{g.save();g.translate(x-50*k,y-50*k);g.scale(k,k);g.fillStyle=rgba(T);g.fill(new Path2D('M15 16H85V32.8L20.8 60.4 51 36H15Z'));g.fillStyle=rgba(C);g.fill(new Path2D('M85 84H15V67.2L79.2 39.6 49 64H85Z'));g.restore()};
 function fit(g,t,max,px,w){while(px>20){g.font=font(px,w);if(g.measureText(t).width<=max)break;px-=2}return font(px,w)}
-function front(g){const s=cur.s;back(g);mark(g,80,96,5);text(g,'ZAFA',124,98,'#fff',font(40,800));text(g,NAME[cur.k],W-56,98,rgba(cur.k==='live'?T:I,cur.k==='live'?1:.75),font(26,800),'right');
+function front(g){const s=cur.s;back(g);mark(g,82,98,.72);text(g,'ZAFA',124,98,'#fff',font(40,800));text(g,NAME[cur.k],W-56,98,rgba(cur.k==='live'?T:I,cur.k==='live'?1:.75),font(26,800),'right');
   const ax=[[tr('Win rate','Câștigate'),s.winRate],[tr('Payoff','Raport'),Math.min(1,(s.ratio||0)/3)],[tr('Green days','Zile verzi'),s.green],[tr('Steady','Constanță'),s.even],[tr('Loss control','Pierderi ținute'),s.control]],cx=W/2,cy=430,q=205,P=(i,r)=>{const a=i/5*TAU-Math.PI/2;return [cx+Math.cos(a)*q*r,cy+Math.sin(a)*q*r]},ringAt=r=>{g.beginPath();for(let i=0;i<=5;i++)g[i?'lineTo':'moveTo'](...P(i%5,r))};
   for(const r of [.33,.66,1]){g.strokeStyle=rgba(I,.22);g.lineWidth=2;ringAt(r);g.stroke()}for(let i=0;i<5;i++){g.beginPath();g.moveTo(cx,cy);g.lineTo(...P(i,1));g.stroke()}
   const w=g.createLinearGradient(150,220,570,640);w.addColorStop(0,rgba(T,.85));w.addColorStop(.5,rgba(V,.8));w.addColorStop(1,rgba(C,.85));g.fillStyle=w;g.beginPath();ax.forEach((a,i)=>g[i?'lineTo':'moveTo'](...P(i,Math.max(.06,Math.min(1,a[1])))));g.closePath();g.fill();
