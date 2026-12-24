@@ -98,7 +98,7 @@ float al=(1.-pow(f,2.2))*(1.-smoothstep(5.2,8.,abs(w.x)))*smoothstep(0.,.16,gl_F
   const o=[];for(let i=0;i<N;i++){const s=p[Math.random()*p.length|0];o.push([s[0]+Math.random(),s[1]+Math.random(),(Math.random()-.5)*(s[5]?14:46),s[2],s[3],s[4],s[0]+(Math.random()-.5)*60])}return o.sort((a,b)=>a[6]-b[6])};
  const beast=(d,c)=>q=>{q.fillStyle='rgb('+c+')';d.parts.forEach(p=>q.fill(new Path2D(p[1])))};
  const make=[()=>sample(beast(home.BULL,T)),()=>sample(beast(home.BEAR,C)),()=>sample(q=>{let y=210,s=7;const r=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<11;i++){const up=r()>.36,h=22+r()*48,n=cl(y+(up?-h:h*.8),30,270);q.fillStyle='rgb('+(up?T:C)+')';q.fillRect(24+i*40,Math.min(y,n),24,Math.abs(n-y));q.fillRect(34+i*40,Math.min(y,n)-16,4,Math.abs(n-y)+32);y=n}}),
-  ()=>sample(q=>{q.fillStyle='rgb('+G+')';for(const [y,r] of [[56,46],[150,54],[244,46]]){q.beginPath();q.moveTo(240,y-r);q.lineTo(240+r,y);q.lineTo(240,y+r);q.lineTo(240-r,y);q.fill()}})];
+  ()=>sample(q=>{q.translate(90,0);q.scale(3,3);q.fillStyle='rgb('+T+')';q.fill(new Path2D('M15 16H85V32.8L20.8 60.4 51 36H15Z'));q.fillStyle='rgb('+C+')';q.fill(new Path2D('M85 84H15V67.2L79.2 39.6 49 64H85Z'))})];
  const get=i=>sh[i]||(sh[i]=make[i]());
  const names=[tr('Bull','Taur'),tr('Bear','Urs'),tr('Candles','Lumânări'),'ZAFA'],said=$('herdName');
  const s=stage(cv,()=>{E=A=get(cur);return (st,dt)=>{u=reduce?1:Math.min(1,u+dt/1.15);const k=Math.min(st.W/560,st.H/350),a=(st.x-.5)*1.1,ca=Math.cos(a),sa=Math.sin(a),mx=st.px*st.W,my=st.py*st.H,hot=st.over&&!reduce;let mv=u<1;
@@ -111,8 +111,9 @@ float al=(1.-pow(f,2.2))*(1.-smoothstep(5.2,8.,abs(w.x)))*smoothstep(0.,.16,gl_F
  document.querySelectorAll('[data-herd]').forEach(a=>{const i=+a.dataset.herd;a.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')show(i)});a.addEventListener('focus',()=>show(i))})}}
 
 // ---- the mark in liquid metal: reflections follow the pointer, a click pulls the drops apart
-{const cv=$('mark');if(cv){let b=0,v=0;const s=stage(cv,F.shader(`float dm(vec2 p,float r){p=abs(p);return (p.x+p.y-r)*.707;}float sm(float a,float b,float q){float x=clamp(.5+.5*(b-a)/q,0.,1.);return mix(b,a,x)-q*x*(1.-x);}
-float f(vec2 p){p+=(vec2(n(p*2.2+t*.6),n(p*2.2-t*.5+9.))-.5)*(.1+.22*abs(k));float o=.035*sin(t*1.2)+k*.34;float d=dm(p,.40-.05*abs(k));d=sm(d,dm(p-vec2(0,.58+o),.29),.11);return sm(d,dm(p+vec2(0,.58+o),.29),.11)-.035;}
+{const cv=$('mark');if(cv){let b=0,v=0;const s=stage(cv,F.shader(`void eg(vec2 p,vec2 a,vec2 b,inout float d,inout float s){vec2 e=b-a,w=p-a,q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);d=min(d,dot(q,q));bvec3 c=bvec3(p.y>=a.y,p.y<b.y,e.x*w.y>e.y*w.x);if(all(c)||all(not(c)))s=-s;}
+float hz(vec2 p){float d=1e3,s=1.;eg(p,vec2(-0.7875,0.7650),vec2(0.7875,0.7650),d,s);eg(p,vec2(0.7875,0.7650),vec2(0.7875,0.3870),d,s);eg(p,vec2(0.7875,0.3870),vec2(-0.6570,-0.2340),d,s);eg(p,vec2(-0.6570,-0.2340),vec2(0.0225,0.3150),d,s);eg(p,vec2(0.0225,0.3150),vec2(-0.7875,0.3150),d,s);eg(p,vec2(-0.7875,0.3150),vec2(-0.7875,0.7650),d,s);return s*sqrt(d);}
+float f(vec2 p){p+=(vec2(n(p*2.2+t*.6),n(p*2.2-t*.5+9.))-.5)*(.03+.22*abs(k));vec2 o=vec2(.35,.8)*(.012*sin(t*1.2)+.012+k*.34);return min(hz(p-o),hz(-p-o))-.012;}
 void main(){vec2 p=(gl_FragCoord.xy*2.-R)/min(R.x,R.y)*1.26;float d=f(p);vec2 e=vec2(.012,0);vec2 g=vec2(f(p+e)-f(p-e),f(p+e.yx)-f(p-e.yx))/.024;
 float b=clamp(-d/.17,0.,1.),H=sqrt(1.-(1.-b)*(1.-b));vec3 N=normalize(vec3(g*(1.-b)*1.5,H+.12));N.xy+=(fb(p*2.6+t*.3)-.5)*.6;vec2 q=(M-.5)*1.9;
 float a=N.y*.9+N.x*.55+q.x*.7+q.y*.6+p.y*.35,s=.5+.5*sin(a*7.+t*.6);vec3 c=mix(vec3(.05,.06,.12),vec3(.95,.96,1.),smoothstep(.25,.9,s));

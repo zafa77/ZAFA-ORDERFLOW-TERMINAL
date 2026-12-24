@@ -146,6 +146,10 @@ Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, t
 - Multi-chart buttons >= 28 px; Layouts diagnostics under "Technical details"; 11 px text floor in the Zen/trade CSS; shared motion tokens.
 - Owner wants the ZAFA chart watermark kept as is. Still open: colour/font token pass (audit 1.6), axis text at native DPR (4.3).
 
+### Logo (2026-12-24)
+- The owner chose the "Z cut in two": teal top half (buyers), coral bottom half (sellers). Master file: `brand/zafa-logo.svg`. The two colours are fixed and do not follow the platform theme.
+- The same two paths are drawn in `site.js`, `zen.js`, `zen.css` (loader), `multi.html`, `terminal.html`, `terminal.js` (chart watermark, one colour), `card.js`, `home-fx.js` (particles and liquid metal) and in the tab icon of every page. Change them together.
+
 ### PRO features (2026-12-22)
 - `evaluation.html`: 3,000 simulated accounts with the visitor's win rate, reward, risk and trades per day; editable example rules (never named after a firm); risk sweep; settings travel in the link (`#w=50&k=300`). `#journal` fills them from the journal (10+ finished trades, live first, then Paper).
 - `play.js` (home): 20-second game (random price; best score in `zafa-game-best-v1`) and the colour workshop. The workshop writes `zafa-zen-theme-v1` only when "Open the platform with this theme" is pressed, and removes `zafa-zen-init-v1` so `zen.js` also applies the theme to the chart once.
