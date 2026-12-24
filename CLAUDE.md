@@ -15,6 +15,7 @@ Static order-flow trading terminal (GitHub Pages, Paper only) plus a local Node 
 | Replay from any candle (data rules, shared clock) | `candle-replay.js`; UI in `terminal.js` (`cr*` functions) and `multi.js` |
 | Theme, toolbar, holo effect | `zen.js`, `zen.css`, `holo.js`, `holo.css` |
 | Other modules | `advanced-flow.js`, `flow-alerts.js`, `strategy.js`, `market-data.js`, `chart-link.js`, `multi.js`, `alpaca.js` (real QQQ, user's own key) |
+| Which data sources the public sites may show (Alpaca and Binance are off there until they approve; the bridge page keeps all) | `sources.js`, one switch per source in `PUBLIC` |
 | Site effects (hover/click only, never scroll) | `fx.js` (runner and drawing helpers), `home-fx.js`, `play.js`, `globe.js`, `dial.js`, `card.js`, `home.js`, `story.js` |
 | Evaluation simulator page | `evaluation.html`, `evaluation.js`; `journal-data.js` reads the platform's journal (read-only) for it and for the trader card. `monte-carlo.js` draws a Strategy Builder backtest again under the evaluation rules |
 | Robots (Paper only): menu rules or a user's own .js file, run in a sandbox | `robot.js`, `robot-box.html` (its script hash is in its policy; the build prints the new one), `robot-example.js` (the file format) |

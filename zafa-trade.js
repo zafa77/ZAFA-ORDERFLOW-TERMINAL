@@ -197,7 +197,7 @@ const posInt=(v,min=0)=>Math.max(min,Math.floor(Number(v)||0));
 
 // ------------------------------------------------------------------ ticket state and helpers
 const ticket={hist:{},histLoading:false,type:'market',side:'buy',drag:null,hits:[],menuPrice:null,tab:'orders',lastQuote:0,anchor:{sl:null,tp:null},anchorSym:null};
-const sym=()=>T()?.symbol||'BTCUSDT';
+const sym=()=>T()?.symbol||'BTC';
 const tickOf=()=>acc.tick(sym())||X.MARKETS[sym()]?.tick||.01;
 const dec=t=>X.decimals(t);
 const rt=p=>X.roundTick(p,tickOf());

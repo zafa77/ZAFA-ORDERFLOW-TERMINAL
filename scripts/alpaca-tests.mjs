@@ -32,4 +32,18 @@ ok(A.isOpen(Date.UTC(2026,11,22,15))&&!A.isOpen(Date.UTC(2026,11,22,14,29))&&!A.
  ok(sent[0].action==='auth'&&sent[1].action==='subscribe'&&sent[1].trades[0]==='QQQ','login then subscribe');
  const t=T('15:00');say([{T:'q',S:'QQQ',bp:10,ap:10.02,bs:1,as:2,t},{T:'t',S:'QQQ',p:10.02,s:100,t},{T:'t',S:'SPY',p:9,s:7,t},{T:'t',S:'QQQ',p:10,s:50,t}]);say([{T:'error',code:406,msg:'connection limit exceeded'}]);say([{T:'error',code:402,msg:'auth failed'}]);
  ok(ev.join()==='nokey,ready,q10,buy100,sell50,limit,key','events in order, other symbols ignored: '+ev.join());A.clearKey();ok(!A.loadKey(),'key deleted');}
+// sources.js: on a public page (no zafa-bridge meta) nothing is sent to a source that has not approved it; the local page keeps all of them
+{const S=createRequire(import.meta.url)('../sources.js'),page=meta=>({querySelector:s=>meta&&s==='meta[name="zafa-bridge"]'?{}:null}),pub=page(false),loc=page(true);
+ ok(!S.on('alpaca',pub)&&!S.on('binance',pub)&&S.on('alpaca',loc)&&S.on('binance',loc),'Alpaca and Binance only on the local page');
+ ok(['us:QQQ','BTCUSDT','QQQUSDT'].every(k=>S.use(k,pub)==='BTC'&&S.use(k,loc)===k)&&['BTC','ETH','SOL','rt:NQ','ct:EURUSD'].every(k=>S.use(k,pub)===k),'closed instruments fall back to BTC on Hyperliquid, the others stay');
+ ok(S.home(pub)==='BTC'&&S.home(loc)==='rt:MNQ','first chart');
+ S.PUBLIC.binance=true;ok(S.home(pub)==='BTCUSDT'&&S.open('QQQUSDT',pub)&&!S.open('us:QQQ',pub),'one switch turns a source back on');S.PUBLIC.binance=false;
+ const vm=await import('node:vm'),{readFileSync}=await import('node:fs'),code=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+ const run=async meta=>{const calls=[],errs=[],store={v:{'zafa-alpaca-key-v1':JSON.stringify({id:'PKTEST0123456789AB',secret})},getItem(k){return this.v[k]??null},setItem(k,x){this.v[k]=x},removeItem(k){delete this.v[k]}};
+  const w={document:page(meta),localStorage:store,sessionStorage:{getItem:()=>null,removeItem(){}},fetch:async()=>{calls.push('rest');return {ok:true,json:async()=>({bars:[],trades:[]})}},WebSocket:class{constructor(){calls.push('ws')}},URLSearchParams,AbortController,setTimeout,clearTimeout,Intl};w.window=w;for(const f of ['sources.js','alpaca.js'])vm.runInNewContext(code(f),w);
+  const Z=w.ZafaAlpaca;await Z.bars('QQQ',1,10).catch(()=>errs.push('bars'));await Z.trades('QQQ').catch(()=>errs.push('trades'));Z.stream('QQQ',{error:c=>errs.push(c)});return {w,calls,errs}};
+ const a=await run(false),b=await run(true);
+ ok(a.calls.length===0&&a.errs.join()==='bars,trades,off','public page: nothing is sent to Alpaca, even with a saved key');
+ ok(a.w.ZafaSources.hasKey()&&a.w.ZafaSources.clearKey()&&!a.w.ZafaSources.hasKey(),'public page: the saved key can still be deleted');
+ ok(b.calls.includes('rest')&&b.calls.includes('ws')&&!b.errs.length,'local page: works as before');}
 console.log('ZAFA Alpaca feed: '+n+' tests passed (no network, no real key).');
