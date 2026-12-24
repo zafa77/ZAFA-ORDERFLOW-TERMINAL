@@ -40,6 +40,11 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### Move to zafaterminal.com (2026-12-24, prepared, not done)
+- The owner chose zafaterminal.com on Cloudflare Pages. Steps, checks and what changes afterwards: `docs/MOVE-DOMAIN.md`.
+- Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
+- Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
+
 ### Rithmic commercial conformance (2026-12-24)
 - Rithmic answered: the `anza:ZAFA Terminal` approval covers the owner only. A public product needs commercial conformance (3-4 weeks or more): 15 answers, attribution, then a check of screenshots by rapi@rithmic.com. No fee for the developer; commercial app names have no `anza:` prefix. Keep the current `--app-name` until they confirm the new one.
 - Attribution: `rithmic-brand.js` shows both logos and a short copyright line under the chart while the bridge is logged in to Rithmic or an `rt:` chart holds bars (multi-chart panes too), and the full notices in the connection window, in "Legal notices" and in `terms.html`. The White theme uses the dark logos. Never hide or cover the bar.
