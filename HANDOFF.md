@@ -17,7 +17,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 15 "passed" suites before any push.
+- `node scripts/build.mjs` must print 16 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -39,6 +39,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Performance: session profile updates incrementally; Big Trades clusters only the visible range, at most once a second.
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
+
+### Economic calendar (2026-12-24)
+- `calendar-data.json` holds the dates; a GitHub Actions job refreshes it daily and commits to `main`. Official sources only (BLS schedule pages, BEA machine-readable file, Fed FOMC page and news calendar), no logos, no forecasts, nothing from private calendars.
+- A source that fails or suddenly returns far fewer dates keeps its last good list and its old "checked" time, shown on the page. After 7 days the page warns and the job fails.
+- BLS refuses programs that do not say whose they are. The job gives the site's address to BLS (owner's choice); never pretend to be a browser. If BLS still refuses, it wants an email: ask the owner. The BLS iCal feed lags (no 2027 dates in December 2026), so the job reads the per-release pages.
 
 ### Alpaca and Binance off on the public sites (2026-12-24)
 - Alpaca answered that a public app needs their written approval first, even with each user's own key. Binance was asked and has not answered. The owner chose to hide both on the public sites; Hyperliquid stays.
