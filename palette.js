@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),RO=!!window.ZafaI18n&&ZafaI18n.lang==='r
 const term=!!$('marketSelect')&&!!$('chart'),framed=window.parent!==window,page=(location.pathname.split('/').pop()||'index').toLowerCase().replace(/(\.html)?$/,'.html');
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
 // ---- instruments and timeframes, for words such as "nq 5 minute" or "aur 1h"
-const SYM=[['rt:NQ','NQ','nq nasdaq'],['rt:MNQ','MNQ','mnq micro nasdaq'],['rt:ES','ES','es sp500 s&p'],['rt:MES','MES','mes micro sp500'],['rt:YM','YM','ym dow'],['rt:MYM','MYM','mym micro dow'],['rt:RTY','RTY','rty russell'],['rt:M2K','M2K','m2k micro russell'],['rt:GC','GC','gc gold aur'],['rt:MGC','MGC','mgc micro gold aur'],['rt:CL','CL','cl oil crude petrol titei'],['rt:MCL','MCL','mcl micro oil petrol'],['us:QQQ','QQQ','qqq etf'],['BTCUSDT','BTC','btc btcusdt bitcoin'],['ETH','ETH','eth ethereum'],['SOL','SOL','sol solana']];
+const SRC=window.ZafaSources,SYM=[['rt:NQ','NQ','nq nasdaq'],['rt:MNQ','MNQ','mnq micro nasdaq'],['rt:ES','ES','es sp500 s&p'],['rt:MES','MES','mes micro sp500'],['rt:YM','YM','ym dow'],['rt:MYM','MYM','mym micro dow'],['rt:RTY','RTY','rty russell'],['rt:M2K','M2K','m2k micro russell'],['rt:GC','GC','gc gold aur'],['rt:MGC','MGC','mgc micro gold aur'],['rt:CL','CL','cl oil crude petrol titei'],['rt:MCL','MCL','mcl micro oil petrol'],['us:QQQ','QQQ','qqq etf'],['QQQUSDT','QQQUSDT','qqqusdt qqq etf'],['BTCUSDT','BTCUSDT','btc btcusdt bitcoin'],['BTC','BTC','btc bitcoin'],['ETH','ETH','eth ethereum'],['SOL','SOL','sol solana']].filter(s=>SRC.open(s[0]));
 const TF=[[1,'1m',tr('1 minute','1 minut')],[5,'5m',tr('5 minutes','5 minute')],[15,'15m',tr('15 minutes','15 minute')],[30,'30m',tr('30 minutes','30 de minute')],[60,'1h',tr('1 hour','1 oră')],[240,'4h',tr('4 hours','4 ore')],[1440,'1D',tr('1 day','1 zi')]],tfName=v=>TF.find(t=>t[0]===v)?.[2]||'';
 function chart(sym,tf){if(!term){location.href='./terminal.html#go='+[sym||'',tf||''].join(',');return}
   if(sym&&window.ZafaTerminal&&ZafaTerminal.symbol!==sym)ZafaTerminal.switchMarket(sym);if(tf)document.querySelector(`#tfGroup [data-tf="${tf}"]`)?.click()}
@@ -60,6 +60,6 @@ function moved(){if(location.hostname!=='zafa77.github.io'||framed)return;try{if
   n.querySelector('button').onclick=()=>{try{sessionStorage.setItem('zafa-moved-seen','1')}catch{}n.remove()};document.body.append(n)}
 if(document.body)moved();else addEventListener('DOMContentLoaded',moved);
 // ---- links that arrive with something to do
-function arrive(){let m=location.hash.match(/^#go=([A-Za-z0-9:]*),(\d*)$/);if(m&&term){window.history.replaceState(null,'',location.pathname+location.search);const s=SYM.find(x=>x[0]===m[1]),tf=Number(m[2]);chart(s?s[0]:'',TF.some(t=>t[0]===tf)?tf:0);return}}
+function arrive(){let m=location.hash.match(/^#go=([A-Za-z0-9:]*),(\d*)$/);if(m&&term){window.history.replaceState(null,'',location.pathname+location.search);const s=SYM.find(x=>x[0]===m[1]),tf=Number(m[2]);chart(s?s[0]:SRC.open(m[1])?'':m[1],TF.some(t=>t[0]===tf)?tf:0);return}}
 addEventListener('hashchange',arrive);if(document.readyState==='complete')arrive();else addEventListener('load',arrive);
 })();

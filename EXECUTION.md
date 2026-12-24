@@ -6,7 +6,7 @@ Trading happens **on the terminal's own chart and DOM**: Orderflow Terminal → 
 ## Paper (public site and local)
 
 - **Simulated broker** (`exec-core.js`). It works on the prices the terminal is already showing:
-  - Binance BTCUSDT and Hyperliquid HIP-3 XYZ100, SP500 and GOLD, from public feeds;
+  - Hyperliquid BTC, ETH and SOL on every page; Binance BTCUSDT and QQQUSDT and Alpaca QQQ only on the page served by the local bridge, until those sources approve the public site (`sources.js`);
   - CME contracts streamed by the local bridge (see Live).
 - **Practice contract specs** for the public markets: MNQ/NQ, MES/ES, MGC/GC and MBT-style. Only the dollar value per point is used. These prices are **not** CME prices.
 - **Fill model:**
