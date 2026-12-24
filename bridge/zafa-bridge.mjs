@@ -321,5 +321,10 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const b=createBridge(opts,{schema});await b.listen();
   console.log(`\nZAFA Bridge started · ${schema?'Rithmic gateway '+opts.gateway:'Rithmic off (no kit)'}${opts.ctrader||!schema?' · cTrader '+(opts.ctraderLive?'demo + live':'demo'):''} · app "${opts.appName}" ${opts.appVersion}${opts.approved?' · production allowed':' · test systems only'}${opts.log?' · session log '+opts.log:''}\nOpen the local terminal: http://127.0.0.1:${opts.port}/terminal.html\n(This computer only. Ctrl+C stops the bridge and logs out.)\n`);
   b.autoCtLogin();
+  // a fault nobody foresaw: say it in the window and keep it in a file (no credentials in it). A failed background request is only
+  // reported; after a real crash the state cannot be trusted, so the bridge logs out and stops. Orders and SL/TP stay at the broker.
+  const report=(kind,e)=>{const text=new Date().toISOString()+' '+kind+' '+String(e?.stack||e);console.error('\n'+text);try{const f=join(homedir(),'.zafa-bridge','crash.log');mkdirSync(dirname(f),{recursive:true});appendFileSync(f,text+'\n');console.error('Saved in '+f)}catch{}};
+  process.on('unhandledRejection',e=>report('background error (the bridge keeps running)',e));
+  process.on('uncaughtException',e=>{report('ZAFA Bridge stopped because of an error',e);console.error('Start it again with the same command, then reload the page (F5) and log in.');setTimeout(()=>process.exit(1),1500);b.close().catch(()=>{}).finally(()=>process.exit(1))});
   const stop=async()=>{console.log('\nstopping…');await b.close();process.exit(0)};process.on('SIGINT',stop);process.on('SIGTERM',stop);
 }
