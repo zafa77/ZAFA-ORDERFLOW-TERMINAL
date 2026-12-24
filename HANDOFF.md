@@ -45,6 +45,17 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### Functional sweep (2026-12-24)
+Every control was tried in a browser on simulated Binance data and on the demo bridge. Fixed:
+- Price scale: the visible candles always fit until the user moves the price axis or pans; Fit, Alt+R or a double-click turns it back on (`autoY`, `autoScale` in `terminal.js`).
+- Reverse: closes, waits until flat (6 s at most), then opens the other way with new SL/TP (`ui.reverse`). Before, Paper kept the old SL/TP and a real account with a required SL refused it. `SimBroker.fill` cancels the old side's SL/TP on a flip.
+- Binance depth: waits 2 s for the matching update and retries a gap after 3 s, not 15 s.
+- Replay "Start from date" with no date asks for one (it used to open the year 2000).
+- White theme: modal windows (journal, connections, quick command) are light too; the top layer ignores the filter on `html`.
+- Esc closes floating windows; the cursor shows when an order, SL or TP line can be dragged.
+
+Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, the real Binance feed.
+
 ### The ticket belongs to the market on the chart (2026-12-24)
 - Seen by the owner: after ES -> MNQ with the bridge down, the ticket kept ESH7 and its prices. Worse, with a live account an order sent before the new contract arrived would have gone to ES. Now `connect()` clears the contract, `rtFeed()` in `zafa-trade.js` is the only source of Rithmic prices for the ticket, and `notReady()` blocks orders until contract, connection and (Paper) a price exist. An open confirmation is dropped when market, contract or account changes (`orderKey()`).
 - Bridge: an unexpected message from Rithmic could end the whole process (Node crashes when an onmessage handler throws; shown with an oversized quote size). Such messages are now skipped and logged. A real crash prints its reason and saves it to `~/.zafa-bridge/crash.log`. Whether this is what stopped the owner's bridge is not known.

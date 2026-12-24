@@ -86,9 +86,13 @@ export async function installSyntheticBinance(context) {
   await context.routeWebSocket(u => /^wss:\/\/fstream\.binance\.com\//.test(u.href), ws => {
     const url = ws.url(), timers = [];
     if (/depth/.test(url)) {
-      let pu = seq;
+      let pu = seq, prev = price(Date.now() - 2000);
       timers.push(setInterval(() => {
-        const U = seq + 1; seq += 3; const {b, a} = ladder(price(Date.now()), 25, seq);
+        const U = seq + 1; seq += 3; const mid = price(Date.now()), {b, a} = ladder(mid, 25, seq);
+        // levels the price has moved through are taken out of the book, so it never crosses
+        for (let p = tick(mid); p <= tick(prev); p = tick(p + .1)) b.unshift([p.toFixed(1), '0']);
+        for (let p = tick(prev); p <= tick(mid); p = tick(p + .1)) a.unshift([p.toFixed(1), '0']);
+        prev = mid;
         ws.send(JSON.stringify({e: 'depthUpdate', E: Date.now(), T: Date.now(), s: 'BTCUSDT', U, u: seq, pu, b, a})); pu = seq;
       }, 100));
     } else {
