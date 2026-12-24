@@ -45,8 +45,8 @@ function buildMesh(def,edgeGap,innerGap){const w=def.w,h=def.h,cv=document.creat
   const used=new Set;for(const [u,q] of E.values()){used.add(u);used.add(q)}V.forEach((v,i)=>v.used=used.has(i));
   return {V,T,E:[...E.values()]}}
 // ---- scene
-const cv=$('scene'),ctx=cv.getContext('2d');let W=0,H=0,VH=0,dpr=1;
-function resize(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;VH=Math.min(H,innerHeight);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+const cv=$('scene'),ctx=cv.getContext('2d');const copy=document.querySelector('.hero-copy'),cta=copy.querySelector('.cta');let W=0,H=0,VH=0,dpr=1,low=0;
+function resize(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;VH=Math.min(H,innerHeight);low=copy.offsetTop+cta.offsetTop+cta.offsetHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize();
 let mx=0,my=0,MX=-9999,MY=-9999,heroVis=true;
 let moved=0,drawn=0;
@@ -107,7 +107,8 @@ function drawBalance(cx,cy,L,t){const hw=Math.min(W*.36,560),hb=VH-cy-24,mxp=Mat
   ctx.shadowColor=force>0?TEAL:CORAL;ctx.shadowBlur=18+Math.abs(force)*14;ctx.fillStyle=g;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(-L/2,-3.5,L,7,4);else ctx.rect(-L/2,-3.5,L,7);ctx.fill();ctx.shadowBlur=0;
   ctx.fillStyle='rgba(14,18,32,.7)';for(let i=-10;i<=10;i++){if(!i)continue;ctx.fillRect(i*L/22-.5,-2,1,4)}ctx.restore();
   ctx.fillStyle='#EEF1F8';ctx.beginPath();ctx.arc(cx,cy,6,0,6.283);ctx.fill();ctx.fillStyle=force>0?TEAL:CORAL;ctx.beginPath();ctx.arc(cx,cy,3,0,6.283);ctx.fill();
-  // price tag on the pivot
+  // price tag on the pivot, unless the hero buttons would cover it
+  if(cy-42<low)return;
   ctx.font='600 12px "JetBrains Mono",ui-monospace,monospace';ctx.textAlign='center';ctx.fillStyle='rgba(238,241,248,.9)';ctx.fillText(price.toFixed(2),cx,cy-16);ctx.font='700 10px Manrope,sans-serif';ctx.fillStyle=force>0?TEAL:CORAL;ctx.fillText((force>0?'▲ ':'▼ ')+Math.round(Math.abs(force)*100)+'%',cx,cy-31);ctx.textAlign='start'}
 function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-drawn<30){requestAnimationFrame(frame);return}drawn=now;const dt=Math.min(64,now-last);last=now;const t=now/1000,d=dt/1000;
   market(d);ctx.clearRect(-30,-30,W+60,H+60);ctx.save();if(fx.shake>.3){ctx.translate((Math.random()-.5)*fx.shake,(Math.random()-.5)*fx.shake);fx.shake*=.86}
@@ -137,25 +138,4 @@ function frame(now){if(!heroVis&&!reduce)return;if(!reduce&&now-moved>1500&&now-
 requestAnimationFrame(frame);
 // read by home-fx.js: the background follows this market, and the point cloud reuses these silhouettes
 window.ZafaHome={force:()=>force,seen:()=>heroVis,BULL,BEAR};
-// Buy / Sell under the balance: the visitor's push moves the simulated market and sends that side's beast to strike
-document.querySelectorAll('[data-push]').forEach(b=>b.addEventListener('click',()=>{const dir=+b.dataset.push,a=dir>0?bull:bear;bias=Math.max(-1.6,Math.min(1.6,bias+dir*.45));moved=performance.now();
-  if(reduce){market(0);bal.ang=-force*.15;requestAnimationFrame(frame);return}
-  if(a.phase==='idle'||a.phase==='recover'){a.phase='wind';a.pt=0}}));
-
-// ---- small interactive chart in the "Grafic fluid" card: drag to pan, wheel to zoom
-const mc=$('miniChart');if(mc){const m=mc.getContext('2d'),data=[];let p=100;for(let k=0;k<400;k++){const o=p;p+=Math.sin(k/17)*.6+(Math.random()-.5)*2.2;data.push({o,c:p,h:Math.max(o,p)+Math.random()*1.2,l:Math.min(o,p)-Math.random()*1.2})}
-  let off=0,zoom=10,drag=null,hx=null;
-  const draw=()=>{const w=mc.clientWidth,h=mc.clientHeight,r=Math.min(2,devicePixelRatio||1);if(mc.width!==w*r){mc.width=w*r;mc.height=h*r}m.setTransform(r,0,0,r,0,0);m.clearRect(0,0,w,h);
-    const n=Math.floor(w/zoom),end=Math.max(n,Math.min(data.length,data.length-Math.round(off))),vis=data.slice(end-n,end);let hi=-Infinity,lo=Infinity;for(const c of vis){hi=Math.max(hi,c.h);lo=Math.min(lo,c.l)}const Y=v=>8+(hi-v)/(hi-lo||1)*(h-16);
-    vis.forEach((c,k)=>{const x=k*zoom+zoom/2,col=c.c>=c.o?TEAL:CORAL;m.strokeStyle=m.fillStyle=col;m.beginPath();m.moveTo(x,Y(c.h));m.lineTo(x,Y(c.l));m.stroke();m.fillRect(x-zoom*.32,Math.min(Y(c.o),Y(c.c)),zoom*.64,Math.max(1,Math.abs(Y(c.o)-Y(c.c))))});
-    if(hx!=null){m.strokeStyle='rgba(169,177,199,.5)';m.setLineDash([3,4]);m.beginPath();m.moveTo(hx,0);m.lineTo(hx,h);m.stroke();m.setLineDash([])}};
-  mc.addEventListener('pointerdown',e=>{drag={x:e.clientX,off};mc.setPointerCapture(e.pointerId)});
-  mc.addEventListener('pointermove',e=>{const b=mc.getBoundingClientRect();hx=e.clientX-b.left;if(drag)off=Math.max(0,Math.min(data.length-20,drag.off+(e.clientX-drag.x)/zoom));draw()});
-  mc.addEventListener('pointerup',()=>drag=null);mc.addEventListener('pointerleave',()=>{hx=null;draw()});
-  mc.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(4,Math.min(28,zoom*(e.deltaY>0?.9:1.1)));draw()},{passive:false});
-  mc.style.cursor='grab';addEventListener('resize',draw);draw();
-  if(!reduce)setInterval(()=>{const l=data.at(-1),o=l.c,c=o+(Math.random()-.5)*2;data.push({o,c,h:Math.max(o,c)+Math.random(),l:Math.min(o,c)-Math.random()});draw()},900)}
-
-// ---- card spotlight
-document.querySelectorAll('.card').forEach(c=>c.addEventListener('pointermove',e=>{const b=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-b.left)+'px');c.style.setProperty('--my',(e.clientY-b.top)+'px')}));
 })();
