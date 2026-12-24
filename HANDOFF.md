@@ -17,7 +17,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 17 "passed" suites before any push.
+- `node scripts/build.mjs` must print 18 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -67,6 +67,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ### Bottom dock simplified, market menu (2026-12-24)
 - At the owner's request Trade, Search, Watchlist and Academy left the dock. Trade is in the header on every screen, Ctrl+K still opens the quick command, Academy is on the home page and in Ctrl+K. Do not add them back unless he asks. On phones the dock keeps Home, Indicators, Journal, Alerts and More.
+- Layouts, Multi-chart, Calendar and Theme are under More on every screen (Claude's proposal, easy to undo: the `rare` list in `zen.js`).
 - `market-menu.js` replaces the Watchlist window: the instrument button in the header opens a list with search, stars (`zafa-fav-v1`) and prices. The pin (`zafa-market-pin-v1`, from 1100 px) keeps it open beside the chart. `#marketSelect` stays in the page, visually hidden, and is still the source of the list and of every switch; multi-chart panes show it as before.
 - Prices: Hyperliquid through one socket that is open only with the menu (change since 24 h ago); futures only for the starred contracts, after the Rithmic login (ticks since login; `ZafaTrade.watch`, saved in `zafa-watch-v1`). cTrader markets show a price only for the market on the chart.
 
@@ -79,6 +80,12 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ### History of the 20-second game (2026-12-24)
 - "Your rounds" under the game: rounds played, market beaten, best score and the last 50 rounds. No account; key `zafa-game-history-v1` (`{played, beat, rounds:[[time, result, buy and hold]]}`), cleared by "Clear history" or on the Privacy page, moved by its export and import. The best score stays in `zafa-game-best-v1`. Rounds played before this change were not counted.
+
+### Leaderboard of the 20-second game (2026-12-24)
+- The owner chose a public leaderboard with a nickname and no account. Page: `game-board.js`; server: `server/game/` (Worker `zafa-game` on `zafaterminal.com/api/game/*`, D1 database `zafa-game`). Setup, limits, how to hide or delete an entry: its README. It works only on zafaterminal.com.
+- "For the leaderboard" rounds run on the server: it makes the price step by step and fills the orders, then signs the result for that player's key. The page can only pass on that result, after the player presses Send. A program that plays the round fairly but fast cannot be told from a person.
+- Entry key in `zafa-game-player-v1` (`{name, key}`); moved by the export, and deleting local data on the Privacy page removes the entry first.
+- Checks: `scripts/game-board-tests.mjs` (in the build) and `scripts/game-board-qa.mjs` (real page and Worker; needs miniflare, not in CI).
 
 ### Home page simplified (2026-12-24)
 - At the owner's request these left `index.html`: the Buy / "Push the market" / Sell bar on the hero, the 3D liquidity mountains (`#depth`), and the "Try the chart" and "Alerts" cards. Do not add them back unless he asks. The code is in git before this change (commit f801116).
