@@ -2,7 +2,7 @@
 // It replaces the separate Watchlist window. The page's own #marketSelect stays the source of the list and of every switch.
 (()=>{'use strict';
 const $=id=>document.getElementById(id),T=()=>window.ZafaTerminal,Z=()=>window.ZafaTrade,L=(en,ro)=>window.ZafaI18n?ZafaI18n.tr(en,ro):en;
-const FAV='zafa-fav-v1',PIN='zafa-market-pin-v1',WATCH='zafa-watch-v1',CONNECT='connect:ctrader';
+const FAV='zafa-fav-v1',PIN='zafa-market-pin-v1',WATCH='zafa-watch-v1',connects=v=>v.startsWith('connect:');
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -26,14 +26,14 @@ const digits=p=>p>=1000?1:p>=10?2:4,sign=n=>n>0?'+':n<0?'−':'';
 function quote(v){const cur=T()?.symbol===v?T().last()?.p:null;
   if(isHL(v)){const q=hl.get(v),p=cur>0?cur:q?.p;return {px:p>0?p.toLocaleString('en-US',{minimumFractionDigits:digits(p),maximumFractionDigits:digits(p)}):'',ch:q?.pct??null,unit:'%'}}
   if(v.startsWith('rt:')){const q=Z()?.watch?.get(v.slice(3));return {px:q?.last>0?q.last.toFixed(q.decimals):'',ch:q?.ticks??null,unit:' t'}}
-  return {px:cur>0?cur.toLocaleString('en-US',{maximumFractionDigits:T().ctContract?.digits??2}):'',ch:null,unit:''}}
+  return {px:cur>0?cur.toLocaleString('en-US',{maximumFractionDigits:T().digits??2}):'',ch:null,unit:''}}
 
 // ---- the list
-const GROUPS=()=>{const rt=['rt',L('CME futures · Rithmic','Futures CME · Rithmic'),v=>v.startsWith('rt:')],rest=[['crypto','Crypto',v=>/^(BTC|ETH|SOL|BTCUSDT)$/.test(v)],['xyz',L('Indices and gold · Hyperliquid','Indici și aur · Hyperliquid'),v=>v.startsWith('xyz:')],['ct',L('Forex, indices, gold · cTrader','Forex, indici, aur · cTrader'),v=>v.startsWith('ct:')||v===CONNECT],['other',L('Other','Altele'),v=>!v.startsWith('rt:')]];return T()?.hasBridge?[rt,...rest]:[...rest,rt]};
+const GROUPS=()=>{const rt=['rt',L('CME futures · Rithmic','Futures CME · Rithmic'),v=>v.startsWith('rt:')],rest=[['crypto','Crypto',v=>/^(BTC|ETH|SOL|BTCUSDT)$/.test(v)],['xyz',L('Indices and gold · Hyperliquid','Indici și aur · Hyperliquid'),v=>v.startsWith('xyz:')],['ct',L('Forex, indices, gold · cTrader','Forex, indici, aur · cTrader'),v=>v.startsWith('ct:')||v==='connect:ctrader'],['td',L('Forex, gold, US shares · Twelve Data','Forex, aur, acțiuni SUA · Twelve Data'),v=>v.startsWith('td:')||v==='connect:twelve'],['other',L('Other','Altele'),v=>!v.startsWith('rt:')]];return T()?.hasBridge?[rt,...rest]:[...rest,rt]};
 function markets(){return [...sel.options].filter(o=>!o.disabled&&!o.parentElement.disabled).map(o=>{const full=(o.dataset.full||o.textContent).trim(),i=full.indexOf(' · ');return {v:o.value,name:i<0?full:full.slice(0,i),desc:i<0?'':full.slice(i+3),words:plain(full+' '+(window.ZafaPalette?.words?.(o.value)||''))}})}
 function row(m){const r=el('div','mk-row'+(m.v===T()?.symbol?' cur':'')),b=el('button','mk-go');b.type='button';b.dataset.go=m.v;if(m.v===T()?.symbol)b.setAttribute('aria-current','true');
   const n=el('span','mk-name'),q=el('span','mk-q'),px=el('b'),ch=el('small');n.append(el('b','',m.name),el('small','',m.desc));q.append(px,ch);b.append(n,q);r.append(b);
-  if(m.v!==CONNECT){const on=favs.includes(m.v),s=el('button','mk-star',on?'★':'☆');s.type='button';s.dataset.star=m.v;s.setAttribute('aria-pressed',String(on));s.title=on?L('Remove from favourites','Scoate de la favorite'):L('Add to favourites','Adaugă la favorite');s.setAttribute('aria-label',s.title+': '+m.name);r.append(s)}
+  if(!connects(m.v)){const on=favs.includes(m.v),s=el('button','mk-star',on?'★':'☆');s.type='button';s.dataset.star=m.v;s.setAttribute('aria-pressed',String(on));s.title=on?L('Remove from favourites','Scoate de la favorite'):L('Add to favourites','Adaugă la favorite');s.setAttribute('aria-label',s.title+': '+m.name);r.append(s)}
   rows.push({m,r,b,px,ch});return r}
 function draw(){if(!box||box.hidden)return;const words=plain(find.value).split(/\s+/).filter(Boolean),top=list.scrollTop;rows=[];list.textContent='';
   let all=markets().filter(m=>words.every(w=>m.words.includes(w)));const add=(title,ms)=>{if(!ms.length)return;list.append(el('h3','',title));for(const m of ms)list.append(row(m))};
@@ -45,7 +45,7 @@ function prices(){let pct=false,ticks=false;for(const x of rows){const q=quote(x
     const has=q.ch!=null&&q.px;x.ch.textContent=has?sign(q.ch)+(q.unit==='%'?Math.abs(q.ch).toFixed(2):Math.abs(q.ch))+q.unit:'';x.ch.className=has?q.ch>0?'up':q.ch<0?'down':'':'';if(has)q.unit==='%'?pct=true:ticks=true}
   const s=[pct?L('% is the change since 24 h ago.','% este variația față de acum 24 h.'):'',ticks?L('t is the change in ticks since you logged in.','t este variația în ticks de când te-ai conectat.'):''].filter(Boolean).join(' ');if(note.textContent!==s)note.textContent=s;note.hidden=!s}
 function mark(i,scroll){active=i;rows.forEach((x,k)=>x.r.classList.toggle('on',k===i));if(scroll)rows[i]?.r.scrollIntoView({block:'nearest'})}
-function pick(v){if(!pinned||!wide.matches||v===CONNECT)close(true);if(v===T()?.symbol)return;sel.value=v;sel.dispatchEvent(new Event('change',{bubbles:true}));sync();draw()}
+function pick(v){if(!pinned||!wide.matches||connects(v))close(true);if(v===T()?.symbol)return;sel.value=v;sel.dispatchEvent(new Event('change',{bubbles:true}));sync();draw()}
 
 // ---- open, close, keep open
 function place(){if(!box||box.hidden)return;const side=pinned&&wide.matches;document.body.classList.toggle('zen-market',side);box.classList.toggle('side',side);

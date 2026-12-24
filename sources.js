@@ -1,16 +1,16 @@
 /* ZAFA · which market data sources a page may show.
  * The public sites show only sources that agreed to it. Alpaca answered on 24 Dec 2026 that a public app needs their approval first;
- * Binance was asked and has not answered. After an approval set its line in PUBLIC to true: nothing else needs to change.
+ * Binance was asked and has not answered. Twelve Data agreed on 24 Dec 2026, each user with their own key and nothing through ZAFA servers (twelve.js). After an approval set its line in PUBLIC to true: nothing else needs to change.
  * The page served by ZAFA Bridge on the user's own computer (it carries the zafa-bridge meta) keeps every source. */
 (function(root){
 'use strict';
-const PUBLIC={alpaca:false,binance:false};
-const NAME={alpaca:'Alpaca',binance:'Binance'},LABEL={'us:QQQ':'QQQ','xyz:XYZ100':'XYZ100'},SEEN='zafa-source-note-v1',KEY='zafa-alpaca-key-v1';
+const PUBLIC={alpaca:false,binance:false,twelve:true};
+const NAME={alpaca:'Alpaca',binance:'Binance',twelve:'Twelve Data'},LABEL={'us:QQQ':'QQQ','xyz:XYZ100':'XYZ100'},SEEN='zafa-source-note-v1',KEY='zafa-alpaca-key-v1';
 const doc=typeof document==='undefined'?null:document,tr=(en,ro)=>root.ZafaI18n?root.ZafaI18n.tr(en,ro):en;
 const local=d=>!!d?.querySelector?.('meta[name="zafa-bridge"]');
 // outside a page (the tests in Node) every source is on
 const on=(name,d=doc)=>!d||!!PUBLIC[name]||local(d);
-const of=sym=>{sym=String(sym);return sym.startsWith('us:')?'alpaca':sym==='BTCUSDT'||sym==='QQQUSDT'?'binance':null};
+const of=sym=>{sym=String(sym);return sym.startsWith('us:')?'alpaca':sym.startsWith('td:')?'twelve':sym==='BTCUSDT'||sym==='QQQUSDT'?'binance':null};
 const open=(sym,d=doc)=>{const s=of(sym);return !s||on(s,d)};
 // what opens instead, always from Hyperliquid: for QQQ the contract that follows the same index (Nasdaq-100), else BTC
 const use=(sym,d=doc)=>open(sym,d)?sym:/QQQ/.test(sym)?'xyz:XYZ100':'BTC';

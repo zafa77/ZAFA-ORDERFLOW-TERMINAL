@@ -320,3 +320,12 @@ body.zen dialog.zt-conn[open]{animation:zen-modal var(--t-modal) var(--t-ease) b
 /* header on tablets and phones held sideways: the mark without the word, so the timeframes get the room */
 @media (max-width:1000px){#zenTop .zen-brand span{display:none}#zenTop #marketSelect{max-width:110px}#zenTop .zen-sym{padding:0 2px}}
 @media (max-width:760px){#zenTop #marketSelect{max-width:96px}}
+
+.cw button.cw-go{width:100%;border:0;font:inherit;font-weight:800;cursor:pointer}
+.cw button.cw-go:disabled{opacity:.45;cursor:default}
+.cw label.cw-check{flex-direction:row;align-items:center;gap:8px;min-height:32px}
+.cw label.cw-check input{min-height:0;width:18px;height:18px}
+#cwTdOut a{color:inherit}
+.cw #cwTdOut label:not(.cw-check){align-items:stretch}
+.cw #cwTdKey{width:100%;max-width:none;box-sizing:border-box}
+#cwTdLeave{margin-top:12px;min-height:40px;font-size:13px}

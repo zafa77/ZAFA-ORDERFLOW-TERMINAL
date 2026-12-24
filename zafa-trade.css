@@ -219,3 +219,10 @@ dialog.zt-conn::backdrop{background:rgba(3,8,15,.62)}
 .zafa-pane #rithmicBar{gap:8px;min-height:18px;padding:0 4px}.zafa-pane .rb-logos{gap:8px}.zafa-pane .rb-logos img{height:15px}.zafa-pane .rb-short{display:none}
 @media(max-width:760px){.rb-short{display:none}#rithmicBar{gap:8px;margin-bottom:8px}#rithmicBar .rb-logos{gap:8px}#rithmicBar .rb-logos img{height:17px}#rithmicBar button{font-size:0;padding:3px 9px}#rithmicBar button::before{content:"©";font-size:13px}
   body.zen:has(#rithmicBar:not([hidden])) #zenChips{bottom:calc(188px + var(--z-panes,0px))}body.zen.zen-tools:has(#rithmicBar:not([hidden])) #zenChips{bottom:calc(240px + var(--z-panes,0px))}body.zen:has(#rithmicBar:not([hidden])) #zenTools{bottom:132px}}
+
+#twelveBar{display:flex;align-items:center;gap:14px;flex:none;padding:0 6px;min-height:26px;font-size:11px;color:var(--z-muted,#9baec8)}
+#twelveBar[hidden]{display:none}
+#twelveBar a{color:inherit;text-decoration:underline}
+#twelveBar button{margin-left:auto;flex:none;font-size:11px;padding:3px 10px;border-radius:999px}
+@media(max-width:760px){body:not(.zafa-pane) #twelveBar,html:not(.zafa-pane) #twelveBar{margin-bottom:8px}}
+.zafa-pane #twelveBar{min-height:18px;padding:0 4px}
