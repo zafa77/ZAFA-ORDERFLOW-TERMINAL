@@ -66,7 +66,7 @@ try{
     await visit('privacy.html');await page.evaluate(([m,line])=>{localStorage.clear();localStorage.setItem('zafa-alpaca-key-v1','{}');localStorage.setItem('zafa-drawings-v2',JSON.stringify({[m]:line}));localStorage.setItem('zafa-workspace-v1',JSON.stringify({market:m,markets:{[m]:{period:15}}}))},[saved,line]);
     await visit('terminal.html');await visible('#sourceNote');assert.equal(await at(),'BTC',saved+' opens on Hyperliquid');assert.match(await noteText(),source);
     assert.equal(await page.locator('#tfGroup [data-tf="15"]').getAttribute('aria-pressed'),'true','the timeframe is kept');assert.equal(await page.locator('#marketSelect').inputValue(),'BTC');
-    assert.deepEqual(await page.locator('#marketSelect option').evaluateAll(o=>o.map(x=>x.value).filter(v=>!v.startsWith('rt:'))),['BTC','ETH','SOL']);
+    assert.deepEqual(await page.locator('#marketSelect option').evaluateAll(o=>o.map(x=>x.value).filter(v=>!v.startsWith('rt:'))),['BTC','ETH','SOL','connect:ctrader']);
     if(saved==='BTCUSDT')await shot('source-off');await page.locator('#sourceNote [data-del]').click();assert.equal(await page.evaluate(()=>localStorage.getItem('zafa-alpaca-key-v1')),null,'the key is deleted from the note');await page.locator('#sourceNote [data-x]').click();
     await page.selectOption('#marketSelect','ETH');await visit('privacy.html');assert.ok(await page.evaluate(m=>JSON.parse(localStorage.getItem('zafa-drawings-v2'))[m]?.length===1&&!!JSON.parse(localStorage.getItem('zafa-workspace-v1')).markets[m],saved),saved+' drawings and layout are kept');
    }
