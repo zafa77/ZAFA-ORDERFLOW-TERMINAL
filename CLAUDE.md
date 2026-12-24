@@ -13,6 +13,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Chart, indicators, footprint, heatmap, replay | `terminal.html`, `terminal.js` (one long minified line per block) |
 | Trade panel, accounts, journal, broker login | `zafa-trade.js`, `zafa-trade.css`, `exec-core.js`, `prop-rules.js` |
 | Replay from any candle (data rules, shared clock) | `candle-replay.js`; UI in `terminal.js` (`cr*` functions) and `multi.js` |
+| Footprint, heatmap, book column and hover card drawing (rules tested in `scripts/flow-render-tests.mjs`) | `flow-render.js`, called from `paint` in `terminal.js` |
 | Theme, toolbar, holo effect | `zen.js`, `zen.css`, `holo.js`, `holo.css` |
 | Other modules | `advanced-flow.js`, `flow-alerts.js`, `strategy.js`, `market-data.js`, `chart-link.js`, `multi.js`, `alpaca.js` (real QQQ, user's own key) |
 | Which data sources the public sites may show (Alpaca and Binance are off there until they approve; the bridge page keeps all) | `sources.js`, one switch per source in `PUBLIC` |
@@ -34,7 +35,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 
 ## Commands (run from this folder)
 
-- Build and all tests: `node scripts/build.mjs` — must print 19 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Build and all tests: `node scripts/build.mjs` — must print 20 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
 - Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
 - Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
 - Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.
