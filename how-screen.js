@@ -1,11 +1,10 @@
 // The chart screen on "How it works": footprint, liquidity heatmap and an order on the chart, drawn from one simulated market.
-// Colours and rules (point of control, 3:1 diagonal imbalance, heat scale) are the platform's own. Nothing here is market data.
+// The footprint, heatmap, book column and delta strip are drawn by flow-render.js, the platform's own renderer. Nothing here is market data.
 // It rests as a still picture and runs only under the pointer or after Run.
 (()=>{'use strict';
-const cv=document.getElementById('scCanvas');if(!cv)return;
+const cv=document.getElementById('scCanvas'),FR=window.ZafaFlowRender;if(!cv||!FR)return;
 const g=cv.getContext('2d'),$=id=>document.getElementById(id),tr=(e,r)=>window.ZafaI18n?ZafaI18n.tr(e,r):e;
 const TEAL='#4FD1C5',CORAL='#FF6B5A',GOLD='#F6C343',INK='#EEF1F8',MUTED='#8D97B2',GRID='#1A2035',BG='#0B0F1C',MONO='"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace';
-const HEAT=[[14,21,49],[22,37,85],[27,68,132],[35,131,170],[81,183,185],[233,218,100],[255,166,49],[255,243,188]];
 const cl=(x,a,b)=>Math.max(a,Math.min(b,x)),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let seed=179;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},gauss=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.2832*rnd());
 // ---- the market: prices are whole ticks above BASE, one step is a quarter of a second, one bar is a minute
@@ -31,7 +30,6 @@ let W=0,H=0,mode='foot',mid=0,mouse=null,order=null,drag=null;
 const text=(s,x,y,c,z=12,a='left',w=500)=>{g.font=w+' '+z+'px '+MONO;g.textAlign=a;g.textBaseline='middle';g.fillStyle=c;g.fillText(s,x,y)};
 const line=(x1,y1,x2,y2,c,w=1,d=[])=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])};
 const tag=(s,y,bg,fg,x,w)=>{w=Math.min(w,W-x);g.fillStyle=bg;g.beginPath();g.roundRect(x,y-10,w,20,4);g.fill();text(s,x+w/2,y+.5,fg,12,'center',700)};
-const heat=(q,a=1)=>{const z=cl(q,0,1)*(HEAT.length-1),i=Math.min(HEAT.length-2,Math.floor(z)),f=z-i;return HEAT[i].map((v,j)=>[11,15,28][j]*(1-a)+(v+(HEAT[i+1][j]-v)*f)*a)};
 const narrow=()=>W<620,AX=()=>narrow()?72:78;
 let view={};
 let first=true;
@@ -43,32 +41,35 @@ function grid(v,every){for(let p=v.P(v.bottom);p<=v.P(v.top);p++)if(p%every===0)
 function lastPrice(v){const s=secs[secs.length-1],up=s.c>=bars[bars.length-1].o,y=v.Y(s.c);line(0,y,v.right,y,'rgba(246,195,67,.55)',1,[4,4]);tag(px(s.c),y,up?TEAL:CORAL,'#0B0F1C',v.right+3,AX()-6)}
 function cross(v){if(!mouse||drag||mouse.x>v.right||mouse.y>v.bottom)return;line(0,mouse.y,v.right,mouse.y,'rgba(238,241,248,.35)',1,[3,3]);line(mouse.x,0,mouse.x,v.bottom,'rgba(238,241,248,.35)',1,[3,3]);tag(px(v.P(mouse.y)),mouse.y,'#2F3854',INK,v.right+3,AX()-6)}
 const poc=lv=>{let b=null,m=-1;for(const [p,v] of lv)if(v[0]+v[1]>m){m=v[0]+v[1];b=p}return b};
-function foot(){const foot=74,rowH=narrow()?15:15.5,v=scale(rowH,H-foot,narrow()?170:460),{Y,right,bottom}=v,bw=narrow()?112:122,prof=narrow()?0:96;grid(v,4);
+// flow-render.js places a row by its lower price; here a price is the middle of its row
+const edge=Y=>p=>Y(p-.5),FP={mode:'both',type:'bidask',opacity:1,poc:true};
+function imbalances(lv){const asks=new Set(),bids=new Set();for(const [p,v] of lv){const l=lv.get(p-1),u=lv.get(p+1);if(l&&v.buy>=12&&v.buy>=3*l.sell)asks.add(p);if(u&&v.sell>=12&&v.sell>=3*u.buy)bids.add(p)}
+  const stack=s=>{const o=new Set();for(const p of s)if(s.has(p+1)&&s.has(p+2))for(let j=0;j<3;j++)o.add(p+j);return o};return{asks,bids,stackAsk:stack(asks),stackBid:stack(bids)}}
+const scaled=o=>Object.fromEntries(Object.entries(o).map(([k,s])=>[k,new Set([...s].map(p=>p*500))]));
+function foot(){const foot=74,rowH=narrow()?15:15.5,v=scale(rowH,H-foot,narrow()?170:460),{Y,right,bottom}=v,bw=narrow()?112:122,prof=narrow()?0:96,col=FR.footColumn(bw),E=edge(Y);grid(v,4);
   g.save();g.beginPath();g.rect(0,0,right,bottom);g.clip();
   const n=Math.ceil((right-prof)/bw),show=bars.slice(-n),x0=right-8-show.length*bw;
-  show.forEach((b,i)=>{const x=x0+i*bw,up=b.c>=b.o,k=up?TEAL:CORAL,cx=x+7,m=x+14+(bw-20)/2,half=(bw-20)/2,pc=poc(b.lv);let lim=1;for(const c of b.lv.values())lim=Math.max(lim,c[0],c[1]);
-    line(cx,Y(b.h)-rowH/2,cx,Y(b.l)+rowH/2,k,1.5);g.fillStyle=k;g.fillRect(cx-3,Y(Math.max(b.o,b.c))-rowH/2+1,6,(Math.abs(b.c-b.o)+1)*rowH-2);
-    for(const [p,c] of b.lv){const y=Y(p);if(y<-rowH||y>bottom+rowH)continue;const lo=b.lv.get(p-1),hi=b.lv.get(p+1),buyIm=lo&&c[1]>=12&&c[1]>=3*Math.max(1,lo[0]),sellIm=hi&&c[0]>=12&&c[0]>=3*Math.max(1,hi[1]);
-      const a=half*Math.min(1,c[0]/lim),e=half*Math.min(1,c[1]/lim);g.fillStyle=`rgba(189,63,96,${sellIm?.85:.42})`;g.fillRect(m-a,y-rowH/2+.5,a,rowH-1);g.fillStyle=`rgba(34,159,124,${buyIm?.85:.42})`;g.fillRect(m,y-rowH/2+.5,e,rowH-1);
-      text(c[0],m-7,y+.5,sellIm?'#FFFFFF':'#E3B6C2',12,'right',sellIm?800:500);text(c[1],m+7,y+.5,buyIm?'#FFFFFF':'#A9DCCB',12,'left',buyIm?800:500);
-      if(p===pc){g.strokeStyle=GOLD;g.lineWidth=1.5;g.strokeRect(m-half,y-rowH/2+.5,half*2,rowH-1)}}
-    line(m,Y(b.h)-rowH/2,m,Y(b.l)+rowH/2,'rgba(238,241,248,.16)')});
+  show.forEach((b,i)=>{const x=x0+(i+.5)*bw,k=b.c>=b.o?TEAL:CORAL,cx=x+col.x,lv=new Map([...b.lv].map(([p,c])=>[p,{sell:c[0],buy:c[1]}])),max=Math.max(1,...[...b.lv.values()].flat());
+    line(cx,Y(b.h)-rowH/2,cx,Y(b.l)+rowH/2,k,1.5);g.fillStyle=k;g.fillRect(cx-col.candle/2,Y(Math.max(b.o,b.c))-rowH/2+1,col.candle,(Math.abs(b.c-b.o)+1)*rowH-2);
+    // group 500 is one row of the platform's price scale
+    FR.drawFootprint(g,{levels:new Map([...lv].map(([p,c])=>[p*500,c])),group:500,rh:rowH,Y:E,top:0,bottom,left:x+col.left,width:col.width,fp:FP,max:FR.barScale(lv,max),peak:poc(b.lv)*500,imbalance:scaled(imbalances(lv)),up:TEAL,down:CORAL,layout:{kind:'wide',font:12},value:c=>c.buy-c.sell,fit:String})});
   if(prof){const all=new Map();for(const b of bars)for(const [p,c] of b.lv){const o=all.get(p)||[0,0];o[0]+=c[0];o[1]+=c[1];all.set(p,o)}const pc=poc(all),mx=all.get(pc)[0]+all.get(pc)[1];g.fillStyle=BG;g.fillRect(0,0,prof,bottom);
     for(const [p,c] of all){const w=(prof-10)*(c[0]+c[1])/mx,s=w*c[0]/(c[0]+c[1]),y=Y(p)-rowH/2+.5;g.fillStyle=p===pc?GOLD:'#5B658C';g.globalAlpha=p===pc?1:.75;g.fillRect(0,y,w,rowH-1);g.globalAlpha=1}line(prof,0,prof,bottom,GRID)}
   g.restore();axis(v,4);lastPrice(v);
   g.fillStyle=BG;g.fillRect(0,bottom,W,foot);line(0,bottom+.5,W,bottom+.5,'#262C42');
-  g.save();g.beginPath();g.rect(prof,bottom,right-prof,foot);g.clip();const md=Math.max(...show.map(b=>Math.abs(b.d)),1);
-  show.forEach((b,i)=>{const x=x0+i*bw,k=b.d>=0?'34,159,124':'189,63,96';g.fillStyle=`rgba(${k},${(.18+.6*Math.abs(b.d)/md).toFixed(2)})`;g.fillRect(x+4,bottom+5,bw-8,20);text((b.d>0?'+':'')+b.d,x+bw/2,bottom+15.5,INK,12,'center',700);text(b.vol,x+bw/2,bottom+37,'#C9CFDD',12,'center');text(clock(b.t),x+bw/2,bottom+60,MUTED,12,'center')});g.restore();
-  text('Delta',prof?10:W-10,bottom+15.5,MUTED,12,prof?'left':'right');text(tr('Volume','Volum'),prof?10:W-10,bottom+37,MUTED,12,prof?'left':'right');cross(v)}
-const off=document.createElement('canvas'),og=off.getContext('2d');
-function heatmap(){const v=scale(narrow()?12:12.5,H-30,narrow()?150:390),{Y,rowH,bottom}=v,lad=narrow()?54:92,right=v.right-lad,cw=narrow()?1.6:2.6,n=Math.min(secs.length,Math.ceil(right/cw)),show=secs.slice(-n),lo=Math.max(0,v.P(bottom)-1),hi=Math.min(N-1,v.P(0)+1),rows=hi-lo+1;
-  off.width=n;off.height=rows;const im=og.createImageData(n,rows),d=im.data;const lut=Array.from({length:256},(_,i)=>heat(i/255,.94));
-  show.forEach((s,x)=>{for(let p=lo;p<=hi;p++){const q=s.book[p],c=lut[Math.round(255*Math.min(1,Math.pow(q/640,.7)))],o=((hi-p)*n+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}});og.putImageData(im,0,0);
-  g.save();g.beginPath();g.rect(0,0,right,bottom);g.clip();g.imageSmoothingEnabled=false;const x0=right-n*cw;g.drawImage(off,x0,Y(hi)-rowH/2,n*cw,rows*rowH);
-  const X=t=>x0+(t-show[0].t)*cw;for(const [k,o] of [[TEAL,0],[CORAL,1]]){g.strokeStyle=k;g.lineWidth=1.6;g.beginPath();show.forEach((s,i)=>{const y=Y(s.bid+o);if(i){g.lineTo(x0+i*cw,y);g.lineTo(x0+(i+1)*cw,y)}else g.moveTo(x0,y)});g.stroke()}
-  for(const t of prints){if(t.t<show[0].t||t.q<34)continue;const r=Math.min(24,2.1*Math.sqrt(t.q/2.2)),x=X(t.t),y=Y(t.p);g.fillStyle=t.buy?'rgba(79,209,197,.78)':'rgba(255,107,90,.8)';g.strokeStyle='rgba(11,15,28,.9)';g.lineWidth=1.5;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke();if(r>11)text(t.q,x,y+.5,'#0B0F1C',11,'center',800)}g.restore();
-  // the book right now
-  g.fillStyle=BG;g.fillRect(right,0,lad,bottom);line(right+.5,0,right+.5,bottom,'#262C42');for(let p=lo;p<=hi;p++){const q=book[p],w=(lad-6)*Math.min(1,Math.pow(q/640,.7)),y=Y(p),ask=p>bid;g.fillStyle=ask?'rgba(189,63,96,.6)':'rgba(34,159,124,.6)';g.fillRect(right+lad-w,y-rowH/2+.5,w,rowH-1);if(y<bottom-4)text(Math.round(q),right+lad-5,y+.5,q>150?'#fff':'#C9CFDD',10,'right',q>150?800:500)}
+  g.save();g.beginPath();g.rect(prof,bottom,right-prof,foot);g.clip();FR.drawStrip(g,{items:show.map((b,i)=>({x:x0+(i+.5)*bw,width:bw,delta:b.d,volume:b.vol})),y:bottom,height:46,right,bg:BG,line:'#262C42',up:TEAL,down:CORAL,label:String,names:null});
+  show.forEach((b,i)=>text(clock(b.t),x0+(i+.5)*bw,bottom+60,MUTED,12,'center'));g.restore();
+  text('Delta',prof?10:W-10,bottom+12.5,MUTED,12,prof?'left':'right');text(tr('Volume','Volum'),prof?10:W-10,bottom+35,MUTED,12,prof?'left':'right');cross(v)}
+// a book snapshot as the renderer reads it: price row -> size waiting to buy and to sell
+const bins=(q,b)=>{const m=new Map();for(let p=Math.max(0,b-70);p<=Math.min(N-1,b+70);p++)m.set(p,p>b?{buy:0,sell:q[p]}:{buy:q[p],sell:0});return m};
+let lim={low:0,high:1},limAt=-99;
+function limits(show){if(Math.abs(time-limAt)>=5){const q=[];for(let i=0;i<show.length;i+=4)for(const v of show[i].bins.values())q.push(v.buy+v.sell);q.sort((a,b)=>a-b);lim={low:q[Math.floor(q.length*.1)],high:q[Math.floor(q.length*.99)]};limAt=time}return lim}
+function heatmap(){const v=scale(narrow()?12:12.5,H-30,narrow()?150:390),{Y,bottom}=v,lad=narrow()?54:92,right=v.right-lad,cw=narrow()?1.6:2.6,show=secs.slice(-Math.ceil(right/cw)),E=edge(Y);
+  for(const s of show)s.bins??=bins(s.book,s.bid);const lm=limits(show),x0=right-show.length*cw,X=t=>x0+(t-show[0].t)*cw,size=q=>String(Math.round(q));
+  g.save();g.beginPath();g.rect(0,0,right,bottom);g.clip();FR.drawHeat(g,{cells:show.map(s=>({start:s.t,end:s.t+1,bins:s.bins})),limits:lm,group:1,minP:Math.max(0,v.P(bottom)-1),maxP:Math.min(N-1,v.P(0)+2),tx:X,Y:E,top:0,bottom,right,opacity:.95,bg:BG});
+  FR.drawTrades(g,{trades:prints.filter(t=>t.t>=show[0].t).map(t=>({t:t.t*1000,p:t.p,q:t.q,side:t.buy?'buy':'sell'})),tx:t=>X(t/1000),Y,right,up:TEAL,down:CORAL,label:size,dots:true});g.restore();
+  FR.drawBook(g,{bins:bins(book,bid),limits:lm,group:1,Y:E,top:0,bottom,right:v.right,width:lad,up:TEAL,down:CORAL,bg:BG,label:size});
+  if(!narrow())FR.drawLegend(g,{x:8,y:bottom-16,limits:lm,opacity:.95,bg:BG,label:size,unit:tr('contracts','contracte')});
   axis(v,4);lastPrice(v);g.fillStyle=BG;g.fillRect(0,bottom,W,30);line(0,bottom+.5,W,bottom+.5,'#262C42');for(const s of show)if(s.t%60===0){const x=X(s.t);if(x>30&&x<right-30)text(clock(s.t),x,bottom+16,MUTED,12,'center')}cross(v)}
 // ---- a Paper order with lines that can be dragged
 const QTY=2,POINT=2,LOOK=15;

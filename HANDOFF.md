@@ -17,11 +17,20 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 19 "passed" suites before any push.
+- `node scripts/build.mjs` must print 20 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Footprint and heatmap redrawn (2026-12-24)
+- Owner's ask: real, professional footprint and heatmap, at the level of detail of the big platforms, own design (Senzoukria's terms forbid copying).
+- Why the old heatmap looked empty: Hyperliquid now pushes full `l2Book` snapshots only every ~18 s, and each sample was drawn for 1.5 s. `hyperBookPoll` asks for the book on the open socket every second while heatmap, DOM or L2 zones are on, every 3 s otherwise. Two books per sample: the near one (20 levels a side) and a wide one, one price figure coarser (BTC: 10 USDC rows, about ±200). `heatSource` picks which one is drawn.
+- Heatmap opens zoomed on the recorded time (max 5 min, follows by itself until the user zooms): trade line, circles for the largest trades per time slice, current book beside the price scale, scale legend. Settings > Price > Candles puts it behind candles. Black = nothing recorded there, dark blue = recorded and small.
+- Footprint: rows about 15 px, candle beside its cells, bright cell = 3:1 diagonal imbalance, side mark = three in a row, gold frame = POC, delta and volume strip under the chart (setting "Delta and volume under the chart"). One giant print saturates instead of flattening the others (`barScale`). Profile modes keep no cell boxes. The price scale follows only the candles that have trades.
+- `zafa-flow-look` in localStorage marks the one-time move of saved settings to this look.
+- Footprint on Hyperliquid still starts when the page opens: the exchange gives no trade history to browsers.
+- `scripts/browser-qa.mjs` fails on `main` too (its market list does not know the Twelve Data entries); not caused by this change.
 
 ### Rithmic and Lucid
 - Rithmic conformance PASSED for app name `anza:ZAFA Terminal` (version 0.1.0). The bridge sends that name.
@@ -49,7 +58,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - `how.html` explains ZAFA with diagrams: the way of each data source, what works today, the tools, the way of a Paper order, questions. Own layout and words.
 - It must stay true: when cTrader or Rithmic opens, or a source is added in `sources.js`, change its row in the diagram and its detail text, in EN and RO, together with the Privacy page. Binance and Alpaca are left out until they approve.
 - `site.js` draws the footer of every site page: links by category, contact address, risk warning, and the line that no named company endorses ZAFA.
-- The owner asked for a simpler page, then for charts that look like a professional terminal instead of drawings (2026-12-24). `how-screen.js` draws one simulated market three ways: footprint, heatmap, and a Paper order whose TP and SL lines can be dragged. It uses the platform's colours, heat scale, point of control and 3:1 imbalance rule: when the platform's look changes, change it here too. It always says "Simulated data" and must show only what the platform can do. It runs under the pointer or after Run, never on load or scroll.
+- The owner asked for a simpler page, then for charts that look like a professional terminal instead of drawings (2026-12-24). `how-screen.js` draws one simulated market three ways: footprint, heatmap, and a Paper order whose TP and SL lines can be dragged. The footprint, heatmap, book column and delta strip come from `flow-render.js`, the platform's own renderer, so the page follows the platform's look. After a change there, raise its `?v=` in `how.html` too and look at the page. It always says "Simulated data" and must show only what the platform can do. It runs under the pointer or after Run, never on load or scroll.
 
 ### Privacy page rewritten (2026-12-24)
 - `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
