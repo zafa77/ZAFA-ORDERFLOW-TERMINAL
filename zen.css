@@ -271,3 +271,9 @@ body.zen .ws-tech{border-top:1px solid var(--z-line);padding-top:8px}body.zen .w
 body.zen dialog.zt-conn[open]{animation:zen-modal var(--t-modal) var(--t-ease) both}
 #zenEmpty:not([hidden]){animation:zen-modal var(--t-modal) var(--t-ease) both}
 @media (max-width:760px){body.zen #widgetrail:not([hidden]),body.zen .zt-watch:not([hidden]),body.zen .indicator-window[open]{animation:zen-up var(--t-panel) var(--t-ease) both}}
+/* replay from any candle: choosing the start (candles after it are veiled) and messages over the chart */
+#crVeil{position:absolute;z-index:4;pointer-events:none;background:color-mix(in srgb,var(--z-bg,#0e1220) 62%,transparent);border-left:2px solid var(--z-accent,#ff6b5a)}#crVeil[hidden],#crNote[hidden]{display:none!important}
+#crVeil span{position:absolute;top:8px;left:8px;white-space:nowrap;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--z-accent,#ff6b5a);color:#fff}#crVeil.flip span{left:auto;right:calc(100% + 8px)}
+#crNote{position:absolute;z-index:6;left:50%;bottom:64px;transform:translateX(-50%);max-width:92%;pointer-events:none;font-size:12px;line-height:1.4;text-align:center;padding:7px 14px;border-radius:14px;background:#151a2bee;color:#e8ecf4;border:1px solid #3a4260}
+#plot.cr-picking canvas{cursor:pointer!important}
+.cr-start{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid #344354}.cr-start p{margin:0}

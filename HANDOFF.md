@@ -17,7 +17,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 12 "passed" suites before any push.
+- `node scripts/build.mjs` must print 14 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -44,6 +44,28 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - The owner chose zafaterminal.com on Cloudflare Pages. Steps, checks and what changes afterwards: `docs/MOVE-DOMAIN.md`.
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
+
+### Robots on Paper (2026-12-24)
+- Dock button "Robot" (phone: More) opens the Strategy Builder at "Robot · Paper only". It runs the menu rules, or a robot file the user picks. Bar over the chart with P&L and Stop.
+- `robot.js` holds only the Paper `SimBroker`; there is no path from a robot to Rithmic or cTrader. Keep it so until the owner approves automated orders on real accounts and Rithmic confirms them.
+- Always: a stop loss on every entry, a loss limit since start, one position at a time, one robot per browser. Stop, another market or timeframe, Replay, the kill switch, a Paper lock or an error in the file close its position. A manual trade on the same market makes the robot let go and leaves the position to the user. Nothing restarts by itself after a reload.
+- Files are untrusted: they run in a worker inside `robot-box.html` (sandboxed frame, own empty origin, no network or storage). Every request is checked in `Robot.request`. The file, its settings and its data stay in localStorage (`zafa-robot-file-v1`).
+- Users' robots are private: never commit one, nor its rules, to this public repo.
+- Rithmic history: `align()` compares history candles with single trades to tell if they are stamped with the start or the end of the minute. The chart itself (`loadRithmicBars`) still assumes the start; the open-source async_rithmic library treats the stamp as the END. Check on the owner's PC: if so, history candles on `rt:` charts sit one bar too far right.
+- Live `rt:` trades now also go into the candle map, so candles no longer vanish after 40,000 trades.
+- Bridge fix: a refused WebSocket client that reset its connection ended the whole bridge process. The owner's bridge needs the new code and a restart.
+- Tested on simulated data only (demo bridge), never on a live Rithmic feed.
+
+### Replay from any candle (2026-12-24)
+- Start: Replay window (choose on the chart, or a date in Romania time), or right-click a candle. Works on every source; `crFetch()` in `terminal.js` asks each one for candles by time range.
+- No look-ahead: `candle-replay.js` shows a candle only once it has closed at the replay time; the open one is built from smaller closed candles (`FINER`). Keep that rule and its tests.
+- One step = the next candle close. Speed = candles per second. Changing the timeframe keeps the replay time.
+- Replay account: each candle is played open, low/high, close (low first when it rose) through the smaller candles; waiting orders fill at their own price. Which side was hit first inside the smallest candle is an estimate.
+- Multi-chart: `multi.js` owns the clock and moves to the nearest close on any chart, after every chart has answered. No orders there.
+- Candles only: no footprint, delta by price, heatmap or session volume profile. The older recorded-session replay (last 4 hours) still has them.
+- Limits: Hyperliquid keeps only its last 5,000 candles per timeframe (about 3.5 days at 1m).
+- Tested with made-up Binance and Hyperliquid candles and the demo Rithmic bridge. Still to confirm on real Binance, Rithmic, cTrader and Alpaca data.
+- Also fixed: Multi-chart opened all charts at 1m for someone who had never saved a layout.
 
 ### Rithmic commercial conformance (2026-12-24)
 - Rithmic answered: the `anza:ZAFA Terminal` approval covers the owner only. A public product needs commercial conformance (3-4 weeks or more): 15 answers, attribution, then a check of screenshots by rapi@rithmic.com. No fee for the developer; commercial app names have no `anza:` prefix. Keep the current `--app-name` until they confirm the new one.

@@ -6,7 +6,7 @@ Target: Cloudflare Pages (free plan) with the domain in the same Cloudflare acco
 - **Nothing in the bridge.** It serves its own copy at `http://127.0.0.1:8770` and accepts only that origin. Rithmic, cTrader and the live journal on the owner's PC are not affected. No cTrader redirect address exists in the code.
 - **Browser storage.** Settings, drawings, Paper history and journals belong to one address. Privacy page: "Export local data" on the old address, "Import data from a file" on the new one. The Alpaca key is left out on purpose and is typed again.
 - **Page names.** Cloudflare Pages redirects `/terminal.html` to `/terminal`; `site.js` and `palette.js` accept both.
-- **Security headers.** `_headers` is ignored by GitHub Pages and applied by Cloudflare. A new data source must be added to the CSP of the page and to `_headers`.
+- **Security headers.** `_headers` is ignored by GitHub Pages and applied by Cloudflare. A new data source must be added to the CSP of the page and to `_headers`. A rule for one page needs both names (`/robot-box` and `/robot-box.html`), because the address without `.html` is the one that answers.
 
 `ZAFA_TEST_HOST=cloudflare node scripts/browser-qa.mjs` runs the browser checks with those redirects and headers (also in CI).
 

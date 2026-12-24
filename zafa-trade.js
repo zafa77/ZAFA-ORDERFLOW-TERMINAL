@@ -369,7 +369,7 @@ function onTrade(s,p,t,side,q,isReplay){
   if(!pos(p)||!X.MARKETS[s])return;const now=Date.now();
   if(isReplay){if(!replay.on)return;if(now-replay.bt>100){replay.bt=now;replay.b=T()?.bbo()||{}}const b=replay.b||{},ok=pos(b.bid)&&pos(b.ask)&&b.ask>=b.bid&&Math.abs(b.bid-p)<=tickOf()*50;rsim.quote(s,{bid:ok?b.bid:p,ask:ok?b.ask:p,last:p,t});rsim.trade(s,{p,t});try{if(excGet().price(s,p,replay.id))excDirty=true}catch{}if(now-ticket.lastQuote>250){ticket.lastQuote=now;ui.quote();excSync(now)}return}if(now-bboCache.t>250){bboCache={t:now,v:T()?.bbo()||{bid:null,ask:null}}}const b=bboCache.v;
   const ct=s.startsWith('ct:'),fb=ct?bridge.ct.cur?.bbo:bridge.cur?.bbo,br=s.startsWith('rt:')||ct;const bid=br&&fb?.bid?fb.bid:b.bid,ask=br&&fb?.ask?fb.ask:b.ask;
-  const w50=ct?Infinity:tickOf()*50,okQ=pos(bid)&&pos(ask)&&ask>=bid&&Math.abs(bid-p)<=w50&&Math.abs(ask-p)<=w50;sim.quote(s,{bid:okQ?bid:p,ask:okQ?ask:p,last:p,t:fin(t)&&Math.abs(now-t)<60000?t:now});sim.trade(s,{p,t:now});try{if(excGet().price(s,p,'!replay'))excDirty=true}catch{}
+  const w50=ct?Infinity:tickOf()*50,okQ=pos(bid)&&pos(ask)&&ask>=bid&&Math.abs(bid-p)<=w50&&Math.abs(ask-p)<=w50;sim.quote(s,{bid:okQ?bid:p,ask:okQ?ask:p,last:p,t:fin(t)&&Math.abs(now-t)<60000?t:now});sim.trade(s,{p,t:now});window.ZafaRobot?.poke();try{if(excGet().price(s,p,'!replay'))excDirty=true}catch{}
   if(now-ticket.lastQuote>250){ticket.lastQuote=now;ui.quote();excSync(now)}
 }
 
@@ -714,5 +714,5 @@ async function manage(){
 setInterval(()=>{manage().catch(()=>{mgState.busy=false})},500);
 
 if(ui.build()){setupChart();setupDOM();if(meta)bridge.open();const fromHash=()=>{if(location.hash==='#trade'){ui.toggle(true);window.history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',fromHash);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fromHash);else setTimeout(fromHash,0);try{if(sessionStorage.getItem('zafa-trade-open')){const go=()=>ui.toggle(true);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,0)}}catch{}}
-window.ZafaTrade={draw,onTrade,bridge,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>{if(!PANE)ui.toggle(on)}};
+window.ZafaTrade={draw,onTrade,replayLevels:s=>replay.on?rsim.working(s).map(o=>o.price).filter(pos):[],bridge,paper:sim,say:msg,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>{if(!PANE)ui.toggle(on)}};
 })();
