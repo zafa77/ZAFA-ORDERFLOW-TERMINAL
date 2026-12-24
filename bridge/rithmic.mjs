@@ -22,11 +22,15 @@ export function checkSchema(schema){
   return true;
 }
 
+// Fields the chart is drawn from. A newer kit that renames one would otherwise give an empty chart without a word.
+const CHART_FIELDS={ResponseTimeBarReplay:['marker','open_price','high_price','low_price','close_price','volume'],LastTrade:['symbol','trade_price','aggressor','ssboe'],BestBidOffer:['symbol','bid_price','ask_price'],RequestTimeBarReplay:['symbol','exchange','bar_type','bar_type_period','start_index','finish_index'],RequestMarketDataUpdate:['symbol','exchange','request','update_bits']};
+export const missingFields=schema=>Object.entries(CHART_FIELDS).flatMap(([n,fs])=>fs.filter(f=>!schema[n]?.fields[f]).map(f=>n+'.'+f));
+
 const ok=m=>Array.isArray(m.rp_code)&&m.rp_code[0]==='0';
 const rpText=m=>(m.rp_code||[]).join(' ')||'no response code';
 
 export class Plant extends EventEmitter{
-  constructor(schema,url,name,{timeout=15000,WS=globalThis.WebSocket}={}){super();Object.assign(this,{schema,url,name,timeout,WS});this.seq=0;this.pending=new Map();this.hb=null;this.ws=null;this.closed=false}
+  constructor(schema,url,name,{timeout=15000,WS=globalThis.WebSocket}={}){super();Object.assign(this,{schema,url,name,timeout,WS});this.seq=0;this.pending=new Map();this.hb=null;this.ws=null;this.closed=false;this.on('error',()=>{})}// an 'error' nobody listens to would end the whole bridge
   open(){
     return new Promise((resolve,reject)=>{
       const ws=new this.WS(this.url);ws.binaryType='arraybuffer';this.ws=ws;
@@ -34,7 +38,8 @@ export class Plant extends EventEmitter{
       ws.onopen=()=>{clearTimeout(to);resolve(this)};
       ws.onerror=e=>{clearTimeout(to);reject(Error(this.name+': connection error'+(e?.message?' · '+e.message:'')))};
       ws.onclose=()=>{this.stopHeartbeat();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error(this.name+': connection closed'))}this.pending.clear();if(!this.closed)this.emit('closed')};
-      ws.onmessage=e=>this.receive(new Uint8Array(e.data));
+      // one message this version cannot handle is reported and skipped; it must never end the bridge (Node turns a throw in here into a crash)
+      ws.onmessage=e=>{try{this.receive(new Uint8Array(e.data))}catch(err){this.emit('error',Error(this.name+': message skipped · '+(err?.message||err)))}};
     });
   }
   frame(type,obj={}){const tid=TID[type];if(!tid)throw Error('no template for '+type);return encode(this.schema,type,{template_id:tid,...obj})}
@@ -185,8 +190,9 @@ export class RithmicSession extends EventEmitter{
   async unsubscribe(symbol,exchange){const k=symbol+'.'+exchange;if(!this.md.has(k))return;this.md.delete(k);await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'UNSUBSCRIBE',update_bits:1|2|4}).catch(()=>{})}
   async bars(symbol,exchange,minutes,fromSec,toSec){
     if(!this.plants.history)throw Error('history plant not connected');
-    const r=await this.plants.history.request('RequestTimeBarReplay',{symbol,exchange,bar_type:minutes>=1440?'DAILY_BAR':'MINUTE_BAR',bar_type_period:minutes>=1440?1:minutes,start_index:fromSec,finish_index:toSec,direction:'LAST',time_order:'FORWARDS',user_max_count:2000});
-    return r.rows.filter(b=>b.marker).map(b=>({t:b.marker*1000,o:b.open_price,h:b.high_price,l:b.low_price,c:b.close_price,v:Number(b.volume||0),buy:Number(b.ask_volume||0),sell:Number(b.bid_volume||0),n:Number(b.num_trades||0)}));
+    const r=await this.plants.history.request('RequestTimeBarReplay',{symbol,exchange,bar_type:minutes>=1440?'DAILY_BAR':'MINUTE_BAR',bar_type_period:minutes>=1440?1:minutes,start_index:fromSec,finish_index:toSec,direction:'LAST',time_order:'FORWARDS',user_max_count:2000}).catch(e=>{if(e.rp?.[0]==='7')return {rows:[]};throw e});// 7 = no data: an empty answer, not a failure
+    const good=r.rows.filter(b=>b.marker&&b.close_price>0);if(r.rows.length&&!good.length)throw Error('Rithmic sent '+r.rows.length+' candles this version cannot read');
+    return good.map(b=>({t:b.marker*1000,o:b.open_price,h:b.high_price,l:b.low_price,c:b.close_price,v:Number(b.volume||0),buy:Number(b.ask_volume||0),sell:Number(b.bid_volume||0),n:Number(b.num_trades||0)}));
   }
 
   // Trade-by-trade history: Rithmic 1-tick bars. Each one is a single print; the volume at the ask was bought, at the bid sold.
@@ -227,7 +233,7 @@ export class RithmicSession extends EventEmitter{
   route(plant,name,m){
     switch(name){
       case 'LastTrade':if(m.trade_price!=null&&!m.is_snapshot)this.emit('trade',{symbol:m.symbol,exchange:m.exchange,p:m.trade_price,q:Number(m.trade_size_64??m.trade_size??0),side:m.aggressor==='BUY'?'buy':m.aggressor==='SELL'?'sell':null,t:m.ssboe?m.ssboe*1000+Math.floor((m.usecs||0)/1000):Date.now(),vol:m.volume!=null?Number(m.volume):null});break;
-      case 'BestBidOffer':this.emit('bbo',{symbol:m.symbol,exchange:m.exchange,bid:m.bid_price,bidSize:m.bid_size_64??m.bid_size,ask:m.ask_price,askSize:m.ask_size_64??m.ask_size,t:m.ssboe?m.ssboe*1000:Date.now()});break;
+      case 'BestBidOffer':this.emit('bbo',{symbol:m.symbol,exchange:m.exchange,bid:m.bid_price,bidSize:num(m.bid_size_64??m.bid_size),ask:m.ask_price,askSize:num(m.ask_size_64??m.ask_size),t:m.ssboe?m.ssboe*1000:Date.now()});break;
       case 'DepthByOrder':{const sz=m.depth_size_64||m.depth_size||[],rows=(m.exchange_order_id||[]).map((id,i)=>({update:m.update_type?.[i]||'CHANGE',side:m.transaction_type?.[i]==='BUY'?'buy':m.transaction_type?.[i]==='SELL'?'sell':null,price:m.depth_price?.[i],size:Number(sz[i]||0),prio:m.depth_order_priority?.[i]!=null?String(m.depth_order_priority[i]):null,id}));
         if(rows.length)this.emit('mbo',{symbol:m.symbol,exchange:m.exchange,rows,t:m.ssboe?m.ssboe*1000+Math.floor((m.usecs||0)/1000):Date.now()});break}
       case 'OrderBook':this.emit('book',{symbol:m.symbol,exchange:m.exchange,type:m.update_type,bids:(m.bid_price||[]).map((p,i)=>[p,Number((m.bid_size_64||m.bid_size||[])[i]||0)]),asks:(m.ask_price||[]).map((p,i)=>[p,Number((m.ask_size_64||m.ask_size||[])[i]||0)]),t:m.ssboe?m.ssboe*1000:Date.now()});break;

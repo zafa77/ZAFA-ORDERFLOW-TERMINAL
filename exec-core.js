@@ -70,7 +70,8 @@ class SimBroker{
   this.s.curve.push([t,this.s.balance]);if(this.s.curve.length>2000)this.s.curve.splice(0,500);if(this.s.rules.trailing==='intraday')this.s.peak=Math.max(this.s.peak,this.s.balance);
   if(o.oco)for(const x of this.s.orders)if(x.oco===o.oco&&x!==o&&x.status==='working'){x.status='cancelled';x.note='OCO';this.emit('order',x)}
   if(!o.reduce&&(pos(o.tp)||pos(o.sl))){const grp='oco'+o.id,side=o.side==='buy'?'sell':'buy';if(pos(o.tp))this.add({sym,side,type:'limit',qty,price:o.tp,reduce:true,oco:grp,spec:o.spec,reason:'TP',parent:o.id});if(pos(o.sl))this.add({sym,side,type:'stop',qty,price:o.sl,reduce:true,oco:grp,spec:o.spec,reason:'SL',parent:o.id})}
-  if(!p.qty)for(const x of this.s.orders)if(x.sym===sym&&x.reduce&&x.status==='working'){x.status='cancelled';x.note='poziție închisă';this.emit('order',x)}
+  // flat, or turned to the other side: SL/TP of the closed position no longer protect anything
+  for(const x of this.s.orders)if(x.sym===sym&&x.reduce&&x.status==='working'&&(!p.qty||(x.side==='buy')===p.qty>0)){x.status='cancelled';x.note='poziție închisă';this.emit('order',x)}
   this.s.orders=this.s.orders.filter(x=>x.status==='working'||this.now()-(x.ft||x.t)<86400000).slice(-400);
   this.emit('fill',f);this.emit('order',o)}
  add(o){const order={id:++this.s.seq,status:'working',t:this.now(),...o};this.s.orders.push(order);this.emit('order',order);return order}

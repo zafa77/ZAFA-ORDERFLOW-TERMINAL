@@ -26,6 +26,7 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.65.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/browser-qa.mjs
+      - run: node scripts/bridge-qa.mjs
       - name: Same checks the way Cloudflare Pages serves the site
         run: ZAFA_TEST_HOST=cloudflare node scripts/browser-qa.mjs
       - name: Live deployment check
