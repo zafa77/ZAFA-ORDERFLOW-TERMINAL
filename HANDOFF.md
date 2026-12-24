@@ -45,6 +45,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - No email field, on purpose: the site does not name its operator or a privacy contact yet. No notification is sent when a message arrives.
 - Only on zafaterminal.com. The old address and the local platform show a link to it.
 
+### Privacy page rewritten (2026-12-24)
+- `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
+- Still missing: the operator's name and a contact email. Only the owner decides what goes public. Not reviewed by a lawyer.
+- "Delete local ZAFA data" now removes every `zafa-*` key and database, and ends the cTrader session. Before, the live journal, notes, tags and trade archives stayed behind.
+
 ### Economic calendar (2026-12-24)
 - `calendar-data.json` holds the dates; a GitHub Actions job refreshes it daily and commits to `main`. Official sources only (BLS schedule pages, BEA machine-readable file, Fed FOMC page and news calendar), no logos, no forecasts, nothing from private calendars.
 - A source that fails or suddenly returns far fewer dates keeps its last good list and its old "checked" time, shown on the page. After 7 days the page warns and the job fails.
