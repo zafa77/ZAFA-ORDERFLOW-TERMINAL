@@ -24,7 +24,7 @@ function commands(){const L=[],add=(kind,en,ro,words,run,hot)=>L.push({kind,t:tr
     add(cChart,'Fit the chart','Încadrează graficul','zoom reset fit',press('fit'));add(cChart,'Back to the live price','Înapoi la prețul live','now acum follow',press('goLive'));add(cChart,'Clean chart on or off','Grafic curat, pornit sau oprit','hide grid ascunde grila',()=>T?.setClean(!T.clean));
     for(const [id,en,ro,w] of [['zenDockTheme','Theme and colors','Temă și culori','accent background fundal'],['zenDockDraw','Drawing tools','Unelte de desen','line linie trend fibonacci']])if($(id))add(cOpen,en,ro,w,()=>setTimeout(()=>$(id).click()));
     for(const r of document.querySelectorAll('#indicatorList .indicator-row[data-indicator]')){const k=r.dataset.indicator,n=r.querySelector('strong')?.textContent,b=$('indAdd-'+k),x=$('indRemove-'+k);if(!n||!b)continue;const on=r.dataset.active==='true';add(cInd,(on?'Remove ':'Add ')+n,(on?'Scoate ':'Adaugă ')+n,'indicator '+(r.querySelector('small')?.textContent||''),()=>(on&&x&&!x.disabled?x:b).click())}
-    for(const o of $('marketSelect').options){const s=SYM.find(s=>s[0]===o.value);add(cChart,s?s[1]:o.value,s?s[1]:o.value,(s?s[2]:'')+' '+o.textContent,()=>chart(o.value,0))}
+    if(window.ZafaCtWeb)add(cChart,'Connect cTrader','Conectează cTrader','forex indices indici gold aur broker data',()=>window.ZafaCtWeb.open());for(const o of $('marketSelect').options){if(o.value==='connect:ctrader')continue;const s=SYM.find(s=>s[0]===o.value);add(cChart,s?s[1]:o.value,s?s[1]:o.value,(s?s[2]:'')+' '+o.textContent,()=>chart(o.value,0))}
   }else for(const s of SYM)add(cChart,s[1],s[1],s[2],()=>chart(s[0],0));
   for(const [v,,n] of TF)add(cChart,n,n,'timeframe interval',()=>chart('',v));
   if(!framed){

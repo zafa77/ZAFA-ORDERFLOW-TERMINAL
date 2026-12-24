@@ -76,7 +76,7 @@ export default {async fetch(req,env){
 // Cloudflare's free daily allowance; above a few hundred visitors at once, spread the keys over several names in idFromName().
 export class CTraderRelay{
   constructor(ctx,env){this.relay=new Relay({clientId:env.CTRADER_CLIENT_ID,clientSecret:env.CTRADER_CLIENT_SECRET,
-    connect:async kind=>{const r=await fetch(`https://${env.CTRADER_TEST_HOST||HOSTS[kind]+':5036'}/`,{headers:{Upgrade:'websocket'}});if(!r.webSocket)throw Error('cTrader refused the connection');r.webSocket.accept();return r.webSocket}})}
+    connect:async kind=>{const r=await fetch(`https://${HOSTS[kind]}:5036/`,{headers:{Upgrade:'websocket'}});if(!r.webSocket)throw Error('cTrader refused the connection');r.webSocket.accept();return r.webSocket}})}
   async fetch(req){const [client,server]=Object.values(new WebSocketPair());server.accept();const h=req.headers;
     this.relay.attach(server,{key:h.get('x-zafa-key'),token:h.get('x-zafa-token'),account:h.get('x-zafa-account')||''});
     return new Response(null,{status:101,webSocket:client})}
