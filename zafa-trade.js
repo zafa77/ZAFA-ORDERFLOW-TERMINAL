@@ -38,8 +38,9 @@ for(const [root,[tick,pv]] of Object.entries(FUT))X.addMarket('rt:'+root,{name:r
 
 // ------------------------------------------------------------------ local bridge client
 const meta=document.querySelector('meta[name="zafa-bridge"]');
+const WEB=meta?null:window.ZafaCtWeb||null;
 const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',info:null,logged:false,accounts:[],orders:new Map(),positions:new Map(),pnl:new Map(),guards:new Map(),fills:[],cur:null,book:{bids:new Map(),asks:new Map(),snap:false},ct:{logged:false,accounts:[],env:'demo',cur:null,popular:[]},
-  available(){return this.state==='open'},
+  available(kind){return this.state==='open'||kind==='ct'&&!!WEB},
   open(){
     if(!meta)return;const ws=new WebSocket('ws://127.0.0.1:'+meta.dataset.port+'/bridge',['zafa.v1','tok.'+meta.content]);this.ws=ws;
     ws.onopen=async()=>{this.state='open';try{this.info=await this.req('hello');this.ct.remembered=!!this.info.ctrader?.remembered;this.ct.rememberOk=this.info.ctrader?.rememberSupported!==false;if(this.info.snapshot){this.adopt(this.info.snapshot);ui.fillAccounts();if(this.cur)this.startFeed();watchSubscribe()}if(this.info.ctrader?.snapshot){this.ctAdopt(this.info.ctrader.snapshot);ui.fillAccounts();if(this.ct.cur)this.ctStart()}}catch{}ui.render(true)};
@@ -48,7 +49,7 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
       // the bridge answers again but refuses this page: it was restarted with a new key, so only a reload reconnects
       if(!this.stale)fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>{if(r.ok&&this.state!=='open'&&!this.stale){this.stale=true;ui.toast(L('ZAFA Bridge was restarted. Reload the page (F5) to reconnect.','ZAFA Bridge a fost repornit. Reîncarcă pagina (F5) ca să te reconectezi.'),true);ui.render(true)}}).catch(()=>{})};
   },
-  req(op,data={}){if(PANE&&!PANE_OPS.has(op))return Promise.reject(Error(L('Charts in the multi-chart view only read market data.','Graficele din vederea multi-grafic doar citesc date de piață.')));return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'||op==='ctLogin'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
+  req(op,data={}){if(PANE&&!PANE_OPS.has(op))return Promise.reject(Error(L('Charts in the multi-chart view only read market data.','Graficele din vederea multi-grafic doar citesc date de piață.')));if(WEB&&op.startsWith('ct'))return WEB.req(op,data);return new Promise((res,rej)=>{if(this.ws?.readyState!==1){rej(Error(L('The local ZAFA Bridge is not running.','Conectorul local ZAFA Bridge nu rulează.')));return}const id=++this.seq,timer=setTimeout(()=>{this.pending.delete(id);rej(Error(L('No response from the connector (','Fără răspuns de la conector (')+op+').'))},op==='login'||op==='ctLogin'?45000:20000);this.pending.set(id,{res,rej,timer});this.ws.send(JSON.stringify({...data,op,id}))})},
   adopt(s){this.logged=true;this.system=s.system||this.system;this.accounts=s.accounts||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);for(const g of s.guards||[])this.guards.set(g.account,g);if(s.copier)this.copier=s.copier},
   // cTrader (CFDs): accounts, positions and orders share the maps above, keyed by ct:<id> accounts and ct:<NAME> symbols
   ctAdopt(s){const c=this.ct;c.logged=true;c.env=s.env;c.accounts=s.accounts||[];c.popular=s.popular||[];for(const o of s.orders||[])this.orders.set(o.basket,o);for(const p of s.positions||[])this.positions.set(p.account+'|'+p.symbol,p);for(const p of s.pnl||[])this.pnl.set(p.account,p);
@@ -56,7 +57,7 @@ const bridge={ws:null,seq:0,pending:new Map(),state:meta?'connecting':'absent',i
     const add=(n=0)=>{if(T()?.addCTMarkets){T().addCTMarkets(c.popular);ui.render(true)}else if(n<100)setTimeout(()=>add(n+1),150)};add()},
   ctFeed(name,h){const prev=this.ct.cur;this.ct.cur={name,h,info:null,last:null,bbo:{}};
     if(prev?.info&&prev.name!==name)this.req('ctUnsubscribe',{name:prev.name}).catch(()=>{});
-    if(!this.ct.logged){h.error?.(L('connect cTrader from the Trade panel','conectează cTrader din panoul Trade'));return}this.ctStart()},
+    if(!this.ct.logged){h.error?.(WEB?L('connect cTrader','conectează cTrader'):L('connect cTrader from the Trade panel','conectează cTrader din panoul Trade'));return}this.ctStart()},
   async ctStart(){const f=this.ct.cur;if(!f||!this.ct.logged)return;try{const info=await this.req('ctSubscribe',{name:f.name});if(this.ct.cur!==f)return;f.info=info;
       X.addMarket(info.symbol,{name:info.name+' (cTrader CFD)',venue:'cTrader',tick:info.tick,specs:{[info.name]:{label:info.name+' · 1 lot = '+info.lotUnits+L(' units',' unități'),pointValue:info.pv}}});f.h.ready?.(info);ui.render(true)}catch(e){f.h.error?.(e.message)}},
   ctBars(name,minutes,from,to){return this.req('ctBars',{name,minutes,from,to})},
@@ -734,6 +735,6 @@ async function manage(){
   finally{mgState.busy=false;ui.soon();T()?.redraw()}}
 setInterval(()=>{manage().catch(()=>{mgState.busy=false})},500);
 
-if(ui.build()){setupChart();setupDOM();if(meta)bridge.open();const fromHash=()=>{if(location.hash==='#trade'){ui.toggle(true);window.history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',fromHash);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fromHash);else setTimeout(fromHash,0);try{if(sessionStorage.getItem('zafa-trade-open')){const go=()=>ui.toggle(true);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,0)}}catch{}}
+if(ui.build()){setupChart();setupDOM();if(meta)bridge.open();else WEB?.attach({bridge,toast:(t,bad)=>ui.toast(t,bad)});const fromHash=()=>{if(location.hash==='#trade'){ui.toggle(true);window.history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',fromHash);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fromHash);else setTimeout(fromHash,0);try{if(sessionStorage.getItem('zafa-trade-open')){const go=()=>ui.toggle(true);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,0)}}catch{}}
 window.ZafaTrade={draw,onTrade,levels(){const s=sym(),p=acc.position(s);return [p.qty?p.avg:null,...acc.orders(s).flatMap(o=>[o.price,o.sl,o.tp])].filter(pos)},replayLevels:s=>replay.on?rsim.working(s).map(o=>o.price).filter(pos):[],bridge,paper:sim,say:msg,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>{if(!PANE)ui.toggle(on)}};
 })();
