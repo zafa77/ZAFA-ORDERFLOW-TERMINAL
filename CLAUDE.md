@@ -21,6 +21,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Robots (Paper only): menu rules or a user's own .js file, run in a sandbox | `robot.js`, `robot-box.html` (its script hash is in its policy; the build prints the new one), `robot-example.js` (the file format) |
 | Rithmic logos and notices (required while connected or showing Rithmic data) | `rithmic-brand.js`, `brand/` (Rithmic's own artwork, never redraw) |
 | ZAFA logo (master file; where it is drawn: `HANDOFF.md`, "Logo") | `brand/zafa-logo.svg` |
+| Market menu in the platform header: search, favourites, live prices (it replaced the Watchlist) | `market-menu.js`, `market-menu.css` |
 | Quick command, Ctrl+K (site and platform) | `palette.js`, `palette.css` |
 | cTrader on the public site (view only, no bridge) | `ct-web.js` (page), `server/ctrader/` (Cloudflare Worker `zafa-ctrader`, see its README) |
 | Economic calendar (`calendar.html`) | `calendar.js` shows `calendar-data.json`; `scripts/update-calendar.mjs` + `scripts/calendar-sources.mjs` refresh it daily through `.github/workflows/update-calendar.yml` |
