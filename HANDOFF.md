@@ -40,6 +40,11 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
+### Move to zafaterminal.com (2026-12-24, prepared, not done)
+- The owner chose zafaterminal.com on Cloudflare Pages. Steps, checks and what changes afterwards: `docs/MOVE-DOMAIN.md`.
+- Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
+- Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
+
 ### Robots on Paper (2026-12-24)
 - Dock button "Robot" (phone: More) opens the Strategy Builder at "Robot · Paper only". It runs the menu rules, or a robot file the user picks. Bar over the chart with P&L and Stop.
 - `robot.js` holds only the Paper `SimBroker`; there is no path from a robot to Rithmic or cTrader. Keep it so until the owner approves automated orders on real accounts and Rithmic confirms them.

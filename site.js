@@ -1,7 +1,7 @@
 // ZAFA site shell: one nav and footer for every site page, in English or Romanian.
 (()=>{'use strict';
 const tr=(en,ro)=>window.ZafaI18n?ZafaI18n.tr(en,ro):en;
-const page=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+const page=(location.pathname.split('/').pop()||'index').toLowerCase().replace(/(\.html)?$/,'.html');
 const logo='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 3-3 3-3-3zM12 16l3 3-3 3-3-3zM12 8.5l3.5 3.5-3.5 3.5L8.5 12z"/></svg>';
 const links=[['./index.html#platform',tr('Platform','Platformă'),'#'],['./academy.html',tr('Academy','Academie'),'academy.html'],['./evaluation.html',tr('Evaluation','Evaluare'),'evaluation.html'],['./calendar.html','Calendar','calendar.html'],['./community.html',tr('Community','Comunitate'),'community.html']];
 function nav(){const n=document.createElement('nav');n.className='znav'+(page==='index.html'||page===''?'':' always');n.id='znav';n.setAttribute('aria-label',tr('Main navigation','Navigare principală'));

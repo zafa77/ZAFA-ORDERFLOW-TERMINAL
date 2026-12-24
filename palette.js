@@ -2,7 +2,7 @@
 // It moves around, changes the chart and opens windows. It never places, changes or closes an order.
 (()=>{'use strict';
 const $=id=>document.getElementById(id),RO=!!window.ZafaI18n&&ZafaI18n.lang==='ro',tr=(en,ro)=>RO?ro:en;
-const term=!!$('marketSelect')&&!!$('chart'),framed=window.parent!==window,page=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+const term=!!$('marketSelect')&&!!$('chart'),framed=window.parent!==window,page=(location.pathname.split('/').pop()||'index').toLowerCase().replace(/(\.html)?$/,'.html');
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
 // ---- instruments and timeframes, for words such as "nq 5 minute" or "aur 1h"
 const SYM=[['rt:NQ','NQ','nq nasdaq'],['rt:MNQ','MNQ','mnq micro nasdaq'],['rt:ES','ES','es sp500 s&p'],['rt:MES','MES','mes micro sp500'],['rt:YM','YM','ym dow'],['rt:MYM','MYM','mym micro dow'],['rt:RTY','RTY','rty russell'],['rt:M2K','M2K','m2k micro russell'],['rt:GC','GC','gc gold aur'],['rt:MGC','MGC','mgc micro gold aur'],['rt:CL','CL','cl oil crude petrol titei'],['rt:MCL','MCL','mcl micro oil petrol'],['us:QQQ','QQQ','qqq etf'],['BTCUSDT','BTC','btc btcusdt bitcoin'],['ETH','ETH','eth ethereum'],['SOL','SOL','sol solana']];
