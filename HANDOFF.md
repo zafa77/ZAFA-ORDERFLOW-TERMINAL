@@ -17,11 +17,18 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 22 "passed" suites before any push.
+- `node scripts/build.mjs` must print 23 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Chart basics (2026-12-25)
+- New indicators in the catalog: moving averages (three, EMA or SMA), Bollinger, RSI, MACD, ATR, open interest, funding. Formulas in `studies.js`. All panes together take at most half of the chart.
+- Timeframes: 1W, plus any number of whole minutes that divides a day, 2 or 3 days (the + button). They are built in the page from the largest smaller candle the exchange sends (`sourceTf`), so `period` is what the chart shows and `srcP()` is what the loaders ask for and store. Weeks start on Monday; Hyperliquid's own weekly candles start on Thursday. Our 2h and 3d candles matched Hyperliquid's own ones exactly (200 of 200, BTC).
+- Camera button: picture (copy or download) and link `https://zafaterminal.com/terminal#go=BTC,45,ema.rsi`. The link holds market, timeframe and indicators only; opening it adds those indicators and removes none.
+- Open interest: Hyperliquid gives only the present figure. The page records one value a minute while it is open and keeps two days in the browser (`zafa-oi-v1:<market>`). A history for everybody would need a recorder on our server, like the one for XYZ100 trades. Funding has real history from Hyperliquid, about 250 days.
+- Checked live on Hyperliquid only. Rithmic, cTrader and Twelve Data use the same loaders but were not checked with real data on the new timeframes.
 
 ### Real past trades for XYZ100 (2026-12-24)
 - Range, Renko, Tick, Volume and footprint now use recorded trades on XYZ100 (`tape.js`). Two sources: our recorder (Worker `zafa-tape`, one row a minute) and, for older days, Hydromancer Reservoir (CC BY 4.0, credit on the chart and in the terms), imported daily by `update-tape.yml` into the GitHub release `tape-xyz100`. Details: `server/tape/README.md`.
