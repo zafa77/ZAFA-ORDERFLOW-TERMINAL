@@ -15,14 +15,14 @@ Static order-flow trading terminal (GitHub Pages, Paper only) plus a local Node 
 | Theme, toolbar, holo effect | `zen.js`, `zen.css`, `holo.js`, `holo.css` |
 | Other modules | `advanced-flow.js`, `flow-alerts.js`, `strategy.js`, `market-data.js`, `chart-link.js`, `multi.js`, `alpaca.js` (real QQQ, user's own key) |
 | Site effects (hover/click only, never scroll) | `fx.js` (runner and drawing helpers), `home-fx.js`, `play.js`, `globe.js`, `dial.js`, `card.js`, `home.js`, `story.js` |
-| Evaluation simulator page | `evaluation.html`, `evaluation.js`; `journal-data.js` reads the platform's journal (read-only) for it and for the trader card |
+| Evaluation simulator page | `evaluation.html`, `evaluation.js`; `journal-data.js` reads the platform's journal (read-only) for it and for the trader card. `monte-carlo.js` draws a Strategy Builder backtest again under the evaluation rules |
 | Quick command, Ctrl+K (site and platform) | `palette.js`, `palette.css` |
 | Local bridge | `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs` |
 | Tests and tools | `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`, `scripts/conformance-check.mjs` |
 
 ## Commands (run from this folder)
 
-- Build and all tests: `node scripts/build.mjs` — must print 11 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Build and all tests: `node scripts/build.mjs` — must print 12 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
 - Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
 - Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
 - Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.

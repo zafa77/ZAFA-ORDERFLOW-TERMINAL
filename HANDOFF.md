@@ -17,7 +17,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 11 "passed" suites before any push.
+- `node scripts/build.mjs` must print 12 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -39,6 +39,11 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Performance: session profile updates incrementally; Big Trades clusters only the visible range, at most once a second.
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
+
+### Monte Carlo on strategies (2026-12-24)
+- Strategy Builder, button "Chance to pass an evaluation": stores the backtest's closed trades in `zafa-strategy-mc-v1` (this browser only) and opens `evaluation.html#strategy`. Needs 10 closed trades.
+- `monte-carlo.js`: 10+ full days = whole days are drawn (quiet days included); fewer = single trades at the test's pace, with a warning. The loss limit is also checked at each trade's worst point (`mae`, new in `strategy.js`). The likely range comes from drawing the history itself again (middle 80%).
+- Not included: margin, daily loss limit, consistency rule, open profit in a limit that moves after each trade.
 
 ### Real QQQ ETF through Alpaca (2026-12-22)
 - `us:QQQ` = Invesco QQQ from Alpaca's free plan (`alpaca.js`): IEX trades and best bid/offer only, a few percent of US volume, no depth, so no heatmap. Buy/sell is estimated from the quote, then from the price change.
