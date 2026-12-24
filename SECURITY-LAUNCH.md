@@ -21,7 +21,7 @@ free/open tooling; no billing plan, domain or provider account was created.
   permission policy and HTTPS HSTS. Verify actual response headers after deployment.
 - GitHub Pages cannot apply Cloudflare _headers. CSP/referrer meta tags apply there,
   but anti-framing/HSTS and other HTTP headers must be verified on production.
-  GitHub Pages is a development preview, not the commercial SaaS host.
+  Since 2026-12-24 the public host is Cloudflare Pages (zafaterminal.com), which applies them.
 - The script policy forbids inline JS/eval and external JS; inline styles remain
   allowed for current Canvas/UI layouts. connect-src allows only observed public
   market endpoints; Academy/privacy have no network connections. If a data provider
