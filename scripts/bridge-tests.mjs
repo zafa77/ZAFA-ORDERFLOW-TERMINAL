@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {parseProto,loadProtoDir,encode,decode,peekTemplate} from '../bridge/proto.mjs';
-import {missingFields,checkSchema,RithmicSession} from '../bridge/rithmic.mjs';
+import {missingFields,checkSchema,RithmicSession,TID} from '../bridge/rithmic.mjs';
 import {LiveGuard,rootOf,tradingDay,cleanLiveRules} from '../bridge/guard.mjs';
 import {createBridge,transformHtml,resolveStatic,parseArgs} from '../bridge/zafa-bridge.mjs';
 import {createVault} from '../bridge/vault.mjs';
@@ -259,6 +259,13 @@ await bridge.close();
  await b.ops.copier({set:{...c,on:false}});const p0=sent.length;await b.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:1,sl:20990});await wait(20);
  eq(sent.slice(p0).filter(x=>x.name==='RequestBracketOrder').map(x=>x.m.account_id),['ACC1'],'copier off: only the leader');
  await b.ops.logout();control.accounts=[['ACC1','Eval 50K']];}
+
+// ---------- one bad message never ends the bridge ----------
+{const s=new RithmicSession({schema,url:'wss://fake',appName:'T',appVersion:'0',WS:FakeWS}),logs=[],got=[];s.on('log',m=>logs.push(m));s.on('bbo',b=>got.push(JSON.parse(JSON.stringify(b))));
+ await s.login({user:'u',password:'good-pass',system:'Rithmic Test'});const ws=s.plants.ticker.ws,put=(name,o)=>ws.onmessage({data:Uint8Array.from(encode(schema,name,{template_id:TID[name],...o})).buffer});
+ put('BestBidOffer',{symbol:'NQZ6',exchange:'CME',bid_price:1,ask_price:2,bid_size_64:2n**64n-1n,ask_size_64:3});eq([got.length,typeof got[0].bidSize,got[0].askSize],[1,'number',3],'sizes past 2^53 can still be sent to the page');
+ s.once('trade',()=>{throw Error('boom')});put('LastTrade',{symbol:'NQZ6',exchange:'CME',trade_price:1,trade_size_64:1});ok(logs.some(m=>/message skipped · boom/.test(m)),'a handler that fails is reported, not thrown');
+ ws.onmessage({data:Uint8Array.from([1,2,3]).buffer});ok(s.connected,'still connected after unreadable bytes');await s.logout()}
 
 // ---------- optional: real kit on this computer ----------
 if(process.env.ZAFA_RITHMIC_KIT){const real=loadProtoDir(process.env.ZAFA_RITHMIC_KIT);eq(checkSchema(real),true,'real kit has every template');const b=encode(real,'RequestNewOrder',{template_id:312,symbol:'MNQZ6',quantity_64:1,price_type:'MARKET'});eq(decode(real,'RequestNewOrder',b).price_type,'MARKET','real kit roundtrip')}

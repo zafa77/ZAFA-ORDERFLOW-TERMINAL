@@ -45,6 +45,11 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### The ticket belongs to the market on the chart (2026-12-24)
+- Seen by the owner: after ES -> MNQ with the bridge down, the ticket kept ESH7 and its prices. Worse, with a live account an order sent before the new contract arrived would have gone to ES. Now `connect()` clears the contract, `rtFeed()` in `zafa-trade.js` is the only source of Rithmic prices for the ticket, and `notReady()` blocks orders until contract, connection and (Paper) a price exist. An open confirmation is dropped when market, contract or account changes (`orderKey()`).
+- Bridge: an unexpected message from Rithmic could end the whole process (Node crashes when an onmessage handler throws; shown with an oversized quote size). Such messages are now skipped and logged. A real crash prints its reason and saves it to `~/.zafa-bridge/crash.log`. Whether this is what stopped the owner's bridge is not known.
+- `scripts/bridge-qa.mjs`: browser check of the ticket on the demo bridge, also run by the Browser QA workflow.
+
 ### Empty Rithmic chart says why (2026-12-24)
 - `#chartNote` over the chart (`rtNoteText()` in `terminal.js`): bridge off, not logged in, Rithmic error, or logged in but no data. The bridge window also prints "no candles from Rithmic".
 - Seen on the owner's laptop (kit 0.91.0.0, Rithmic Test): ESH7 has candles, MNQH7 has none. The kit and the connection work; MNQ needs a login with live data.
