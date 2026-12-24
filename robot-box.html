@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lkJOHxpiSONJ0Mnb7adPOB01gAx82fZZq/OWylWLOBY=' blob:; worker-src blob:"><title>ZAFA Robot box</title></head><body><script>
+// A robot file somebody wrote runs here, in a worker inside a sandboxed frame with its own empty origin: no network, no storage,
+// no cookies, no access to the platform page, the bridge or a login. It only receives candles and answers with requests, which
+// robot.js checks before anything reaches the Paper simulator. An endless loop is ended by removing the frame.
+const PRELUDE=`(()=>{'use strict';
+let def=null,api=null,acts=[],note='',bad='',store={};const send=self.postMessage.bind(self);
+const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const ny=t=>{const o={};for(const x of fmt.formatToParts(t))o[x.type]=x.value;return {date:o.year+'-'+o.month+'-'+o.day,minute:+o.hour*60+ +o.minute}};
+const reply=()=>{send({type:'reply',acts,note,bad,store:JSON.stringify(store)});acts=[]};
+self.robot=d=>{def=d};
+self.__go=()=>{if(!def||typeof def.onBar!=='function'){send({type:'error',error:'The file has no robot({ onBar }) in it.'});return}
+  const {name,market,minutes,days,maxQty,lossLimit,dataFile,params}=def;send({type:'ready',meta:JSON.stringify({name,market,minutes,days,maxQty,lossLimit,dataFile,params})})};
+self.onmessage=e=>{const d=e.data;try{
+  if(d.type==='warm'){store=d.store||{};api={live:false,params:d.params,market:d.market,data:d.data||'',store,ny,position:null,account:d.account,
+      buy:o=>{acts.push({...o,do:'buy'})},sell:o=>{acts.push({...o,do:'sell'})},exit:r=>{acts.push({do:'exit',reason:String(r||'')})},note:t=>{note=String(t)},fail:t=>{bad=String(t)}};
+    def.onStart?.(api);for(const b of d.bars){def.onBar(b,api);acts=[]}api.live=true;def.onLive?.(api);acts=[];reply()}
+  else if(d.type==='bar'){api.position=d.position;api.account=d.account;def.onBar(d.bar,api);reply()}
+}catch(x){send({type:'error',error:String(x&&x.message||x)})}}})();`;
+let w=null;
+addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data||{};
+  if(d.type!=='code'){w?.postMessage(d);return}
+  w=new Worker(URL.createObjectURL(new Blob([PRELUDE,'\n',String(d.code),'\n;__go()'],{type:'text/javascript'})));
+  w.onmessage=m=>parent.postMessage(m.data,'*');
+  w.onerror=m=>{m.preventDefault();const line=m.lineno-PRELUDE.split('\n').length;parent.postMessage({type:'error',error:(m.message||'The file could not be read.')+(line>0?' (line '+line+')':'')},'*')}});
+parent.postMessage({type:'box'},'*');
+</script></body></html>
