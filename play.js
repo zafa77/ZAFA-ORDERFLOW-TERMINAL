@@ -1,11 +1,11 @@
 // ZAFA home page, two things to play with: a 20-second trading game and the colour workshop.
-// The game price is random, never market data. The workshop writes the platform's own theme key when the visitor asks.
+// The game price is random, never market data; for the leaderboard the server makes it (game-board.js). The workshop writes the platform's own theme key when the visitor asks.
 (()=>{'use strict';
 const F=window.ZafaFx,home=window.ZafaHome,$=id=>document.getElementById(id);if(!F||!$('gameCanvas'))return;
 const {cl,mix,ap,reduce,draw:{T,C,V,I,tr,usd,rgba,font,text,flat,candles,candle}}=F,TAU=Math.PI*2;
 // ---------------------------------------------------------------- beat the market
 {const LEN=200,SEC=20,VAL=20,BEST='zafa-game-best-v1',LOG='zafa-game-history-v1',KEEP=50,cv=$('gameCanvas'),said=$('gameSaid'),B={'1':$('gameBuy'),'-1':$('gameSell'),'0':$('gameClose')};
- let P=[],n=0,on=false,done=false,side=0,entry=0,sum=0,marks=[],best=null,at=0;try{const v=Number(localStorage.getItem(BEST));if(localStorage.getItem(BEST)!==null&&Number.isFinite(v))best=v}catch{}
+ let P=[],n=0,on=false,done=false,side=0,entry=0,sum=0,marks=[],best=null,at=0,net=null,wait=false;try{const v=Number(localStorage.getItem(BEST));if(localStorage.getItem(BEST)!==null&&Number.isFinite(v))best=v}catch{}
  // the player's own rounds, in this browser only: totals since the first saved round and the last KEEP rounds as [time, result, buy and hold]
  const int=v=>Number.isSafeInteger(v)&&v>=0?v:0,load=()=>{try{const o=JSON.parse(localStorage.getItem(LOG))||{},r=(Array.isArray(o.rounds)?o.rounds:[]).filter(x=>Array.isArray(x)&&x.length===3&&x.every(Number.isFinite)&&Math.abs(x[0])<864e13).slice(0,KEEP);const played=Math.max(int(o.played),r.length);return {played,beat:Math.min(played,int(o.beat)),rounds:r}}catch{return {played:0,beat:0,rounds:[]}}};
  const when=new Intl.DateTimeFormat(tr('en-GB','ro-RO'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),el=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e};
@@ -15,11 +15,11 @@ const {cl,mix,ap,reduce,draw:{T,C,V,I,tr,usd,rgba,font,text,flat,candles,candle}
  $('gameWipe').addEventListener('click',()=>{if(!confirm(tr('Delete your game history and best score from this browser?','Ștergi istoricul jocului și recordul din acest browser?')))return;try{localStorage.removeItem(LOG);localStorage.removeItem(BEST)}catch{}best=null;showLog()});
  addEventListener('storage',e=>{if(e.key===LOG||e.key===BEST||e.key===null){try{const v=localStorage.getItem(BEST);best=v!==null&&Number.isFinite(Number(v))?Number(v):null}catch{}showLog()}});showLog();
  const deal=()=>{P=[0];let v=0;for(let i=1;i<=LEN;i++){v=v*.86+(Math.random()-.5)*2.6;P.push(P[i-1]+v+(Math.random()-.5)*1.6)}};deal();
- const price=()=>{const i=Math.floor(n);return i>=LEN?P[LEN]:mix(P[i],P[i+1],n-i)},open=()=>side?(price()-entry)*side*VAL:0;
- const buttons=()=>{for(const k in B)if(k!=='0')B[k].setAttribute('aria-pressed',String(on&&Number(k)===side));B[0].textContent=done?tr('Play again','Încă o dată'):tr('Close','Închide');B[0].disabled=!done&&!side};
- function finish(){sum=Math.round(sum+open());side=0;on=false;done=true;const hold=Math.round(P[LEN]*VAL),top=best===null||sum>best;if(top){best=sum;try{localStorage.setItem(BEST,String(sum))}catch{}}buttons();save(sum,hold);
+ const price=()=>{const i=Math.floor(n);return i>=P.length-1?P[P.length-1]:mix(P[i],P[i+1],n-i)},open=()=>side?(price()-entry)*side*VAL:0;
+ const buttons=()=>{for(const k in B)if(k!=='0')B[k].setAttribute('aria-pressed',String(on&&Number(k)===side));B[0].textContent=done?tr('Play again','Încă o dată'):tr('Close','Închide');B[0].disabled=wait||!done&&!side;B['1'].disabled=B['-1'].disabled=wait};
+ function finish(res,hold){sum=res;side=0;on=false;done=true;net=null;const top=best===null||sum>best;if(top){best=sum;try{localStorage.setItem(BEST,String(sum))}catch{}}buttons();save(sum,hold);
   said.textContent=(sum===hold?tr('Level with the market','La egalitate cu piața'):sum>hold?tr('You beat the market','Ai bătut piața'):tr('The market won this round','Piața a câștigat runda asta'))+tr(`: ${usd(sum)} against ${usd(hold)} for buying and holding.`,`: ${usd(sum)}, față de ${usd(hold)} dacă doar cumpărai și țineai.`)+(top?sum>0?tr(' Your best so far.',' E recordul tău.'):'':tr(` Your best is ${usd(best)}.`,` Recordul tău e ${usd(best)}.`))}
- const s=flat(cv,(g,s)=>{if(on){const now=performance.now();n=Math.min(LEN,n+Math.min(.5,(now-at)/1000)*LEN/SEC);at=now;if(n>=LEN)finish()}
+ const s=flat(cv,(g,s)=>{if(on){const now=performance.now();n=Math.min(LEN,n+Math.min(.5,(now-at)/1000)*LEN/SEC);at=now;if(net){const last=P.length-1;n=Math.min(last,last-n>4?last-2:n)}else if(n>=LEN)finish(Math.round(sum+open()),Math.round(P[LEN]*VAL))}
   const k=Math.floor(n),q=P.slice(0,k+1).concat(price()),lo=Math.min(-8,...q)-4,hi=Math.max(8,...q)+4,L=18,W=s.W-36,X=i=>L+i/LEN*W,Y=v=>70+(1-(v-lo)/(hi-lo))*(s.H-170);
   if(n<=0){for(const [x,c] of [[.12,T],[.5,V],[.88,C]]){const w=g.createRadialGradient(s.W*x,s.H,0,s.W*x,s.H,s.W*.42);w.addColorStop(0,rgba(c,.26));w.addColorStop(1,rgba(c,0));g.fillStyle=w;g.fillRect(0,0,s.W,s.H)}}
   else{const w=g.createLinearGradient(0,60,0,s.H),c=side>0?T:side<0?C:V;w.addColorStop(0,rgba(c,.34));w.addColorStop(1,rgba(c,0));const path=()=>{g.beginPath();for(let i=0;i<=k;i++)g[i?'lineTo':'moveTo'](X(i),Y(P[i]));g.lineTo(X(n),Y(price()))};
@@ -27,12 +27,17 @@ const {cl,mix,ap,reduce,draw:{T,C,V,I,tr,usd,rgba,font,text,flat,candles,candle}
    if(side){g.setLineDash([5,5]);g.lineWidth=1.5;g.strokeStyle=rgba(side>0?T:C,.9);g.beginPath();g.moveTo(L,Y(entry));g.lineTo(L+W,Y(entry));g.stroke();g.setLineDash([])}
    for(const m of marks){g.fillStyle=rgba(m[2]>0?T:m[2]<0?C:I);g.beginPath();g.arc(X(m[0]),Y(m[1]),5.5,0,TAU);g.fill()}if(on){g.fillStyle='#fff';g.beginPath();g.arc(X(n),Y(price()),4,0,TAU);g.fill()}}
   const tot=sum+open(),big=s.W<520?22:30;
-  if(!on&&!done){text(g,tr('Press Buy or Sell','Apasă Buy sau Sell'),s.W/2,s.H*.42,'#EEF1F8',font(big+2,800),'center');text(g,tr('The clock starts with your first order','Cronometrul pornește cu primul ordin'),s.W/2,s.H*.42+36,'#C3CADB',font(16,600),'center')}
+  if(!on&&!done){text(g,wait?tr('Connecting…','Se conectează…'):tr('Press Buy or Sell','Apasă Buy sau Sell'),s.W/2,s.H*.42,'#EEF1F8',font(big+2,800),'center');text(g,tr('The clock starts with your first order','Cronometrul pornește cu primul ordin'),s.W/2,s.H*.42+36,'#C3CADB',font(16,600),'center')}
   else{text(g,usd(tot),L,34,rgba(tot>=0?T:C),font(big,800));text(g,done?tr('Done','Gata'):Math.ceil(SEC-n/LEN*SEC)+' s',L+W,34,'#EEF1F8',font(big-6,800),'right')}
   return on},{always:()=>on});
  // with reduced motion the runner draws single frames, so the game keeps its own clock there
  const tick=()=>{if(on){s.poke();setTimeout(tick,50)}};
- function act(d){if(done){deal();n=sum=side=0;marks=[];done=false;said.textContent='';if(!d){buttons();s.poke();return}}
+ // a leaderboard round: the server sends the price and says at what price each order was filled
+ function join(d){P=[0];n=sum=side=0;marks=[];done=false;wait=true;said.textContent='';buttons();s.poke();
+  net=ZafaBoard.round(d,{prices(i,list){for(const x of list)P[i++]=x;if(on)s.poke()},filled([i,p,dir,total]){if(!on){on=true;wait=false;at=performance.now();if(reduce)tick()}side=dir;entry=p;sum=total;marks.push([i,p,dir]);if(dir)home&&home.lean&&home.lean(dir*.5,.5);buttons();s.poke()},
+   done(a,b){n=LEN;finish(a,b);s.poke()},lost(){net=null;wait=on=done=false;P=[0];n=sum=side=0;marks=[];buttons();s.poke();said.textContent=tr('The connection was lost, so this round does not count.','S-a pierdut conexiunea, runda nu se pune.')}})}
+ function act(d){if(wait)return;if(net){net.then(r=>r.order(d));return}if(!on&&window.ZafaBoard&&ZafaBoard.ranked&&d){join(d);return}
+  if(done){deal();n=sum=side=0;marks=[];done=false;said.textContent='';if(!d){buttons();s.poke();return}}
   if(!on&&!d)return;const first=!on;on=true;if(first)at=performance.now();if(d!==side){sum+=open();side=d;entry=price();marks.push([n,entry,d]);if(d)home&&home.lean&&home.lean(d*.5,.5)}buttons();s.poke();if(first&&reduce)tick()}
  for(const k in B)B[k].addEventListener('click',()=>act(Number(k)));buttons()}
 // ---------------------------------------------------------------- colour workshop
