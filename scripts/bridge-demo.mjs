@@ -3,7 +3,7 @@
 import {createBridge} from '../bridge/zafa-bridge.mjs';
 import {RithmicSession,TID} from '../bridge/rithmic.mjs';
 import {encode} from '../bridge/proto.mjs';
-import {schema,control,FakeWS} from './fake-rithmic.mjs';
+import {schema,control,history,FakeWS} from './fake-rithmic.mjs';
 // DEMO_ACCOUNTS=3 gives the simulated user several accounts (copier testing)
 if(Number(process.env.DEMO_ACCOUNTS)>1)control.accounts=Array.from({length:Math.min(6,Number(process.env.DEMO_ACCOUNTS))},(_,i)=>['ACC'+(i+1),i?'Follow '+i:'Lead 50K']);
 const port=Number(process.argv[2]||8771);
@@ -14,6 +14,7 @@ let px=21000,prevB=[],prevA=[];const lvl=new Map();// price*4 → resting size; 
 const rest=k=>{if(!lvl.has(k))lvl.set(k,k%20===0?120+Math.floor(Math.random()*180):5+Math.floor(Math.random()*35));const v=Math.max(1,Math.round(lvl.get(k)*(0.92+Math.random()*0.16)));lvl.set(k,v);return v};
 setInterval(()=>{for(const ws of control.sockets){if(ws.infra!=='TICKER_PLANT'||ws.readyState!==1)continue;const sym=[...(b.session?.md.values()||[])][0];if(!sym)continue;
   const now=Date.now(),ss=Math.floor(now/1000),us=(now%1000)*1000,drift=Math.round((Math.random()-.5)*3)*.25;px=Math.max(100,px+drift);control.last=px;
+  {const m=ss-ss%60,k=history.get(m);if(k){k.h=Math.max(k.h,px);k.l=Math.min(k.l,px-.25);k.c=px}else history.set(m,{o:px,h:px,l:px-.25,c:px})}
   const n=1+Math.floor(Math.random()*4);for(let i=0;i<n;i++){const side=Math.random()<.5+(drift>0?.15:drift<0?-.15:0)?'BUY':'SELL',big=Math.random()<.04,q=big?25+Math.floor(Math.random()*95):1+Math.floor(Math.random()*6);
     push(ws,'LastTrade',{symbol:sym.symbol,exchange:sym.exchange,trade_price:side==='BUY'?px:px-.25,trade_size_64:q,aggressor:side,ssboe:ss,usecs:us+i})}
   push(ws,'BestBidOffer',{symbol:sym.symbol,exchange:sym.exchange,bid_price:px-.25,ask_price:px,bid_size_64:rest(Math.round((px-.25)*4)),ask_size_64:rest(Math.round(px*4)),ssboe:ss});
