@@ -17,7 +17,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 16 "passed" suites before any push.
+- `node scripts/build.mjs` must print 17 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -75,6 +75,12 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ### History of the 20-second game (2026-12-24)
 - "Your rounds" under the game: rounds played, market beaten, best score and the last 50 rounds. No account; key `zafa-game-history-v1` (`{played, beat, rounds:[[time, result, buy and hold]]}`), cleared by "Clear history" or on the Privacy page, moved by its export and import. The best score stays in `zafa-game-best-v1`. Rounds played before this change were not counted.
+
+### Leaderboard of the 20-second game (2026-12-24)
+- The owner chose a public leaderboard with a nickname and no account. Page: `game-board.js`; server: `server/game/` (Worker `zafa-game` on `zafaterminal.com/api/game/*`, D1 database `zafa-game`). Setup, limits, how to hide or delete an entry: its README. It works only on zafaterminal.com.
+- "For the leaderboard" rounds run on the server: it makes the price step by step and fills the orders, then signs the result for that player's key. The page can only pass on that result, after the player presses Send. A program that plays the round fairly but fast cannot be told from a person.
+- Entry key in `zafa-game-player-v1` (`{name, key}`); moved by the export, and deleting local data on the Privacy page removes the entry first.
+- Checks: `scripts/game-board-tests.mjs` (in the build) and `scripts/game-board-qa.mjs` (real page and Worker; needs miniflare, not in CI).
 
 ### Home page simplified (2026-12-24)
 - At the owner's request these left `index.html`: the Buy / "Push the market" / Sell bar on the hero, the 3D liquidity mountains (`#depth`), and the "Try the chart" and "Alerts" cards. Do not add them back unless he asks. The code is in git before this change (commit f801116).
