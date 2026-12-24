@@ -122,4 +122,7 @@ q(b,26459,26460,26460);eq(b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty
 eq(b.setExit(id,'sl',26460).ok,false,'SL below a sell entry rejected');eq(b.setExit(id,'tp',26475).ok,false,'TP above a sell entry rejected');eq(b.setExit(id,'sl',26485).ok,true,'SL moved before fill');eq(b.working('xyz:XYZ100')[0].sl,26485);
 eq(b.modify(id,26465).ok,true,'entry moved');eq(b.working('xyz:XYZ100')[0].sl,26480,'SL follows the entry');eq(b.working('xyz:XYZ100')[0].tp,26445,'TP follows the entry');
 eq(b.setExit(id,'tp',null).ok,true,'TP removed');eq(b.working('xyz:XYZ100')[0].tp,undefined);}
+// one order that turns a long into a short: the long's SL/TP go away, and the short can get its own SL
+{const b=mk();q(b,26440,26441,26440);b.place({sym:'xyz:XYZ100',side:'buy',type:'market',qty:1,sl:26430,tp:26460});eq(b.working('xyz:XYZ100').length,2);
+b.place({sym:'xyz:XYZ100',side:'sell',type:'market',qty:2});eq(b.position('xyz:XYZ100').qty,-1);eq(b.working('xyz:XYZ100').length,0,'no SL/TP of the old side left');eq(b.attach('xyz:XYZ100','sl',26450).ok,true,'the short gets its own SL');}
 console.log('ZAFA Execution Core: '+n+' assertions passed (simulated only, no network).');

@@ -94,6 +94,8 @@ function build(){
   const wr=$('widgetrail'),syncRail=()=>{const on=!!wr&&!wr.hidden;document.body.classList.toggle('zen-rail',on);const open=!!Z()?.isOpen;trade.setAttribute('aria-pressed',String(open));dTrade.setAttribute('aria-pressed',String(open));requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')))};
   if(wr)new MutationObserver(syncRail).observe(wr,{attributes:true,attributeFilter:['hidden']});syncRail();
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!th.hidden)toggleTheme(false)});
+  // Esc also closes the floating windows (the browser does it only for modal ones); anything else that uses Esc goes first
+  window.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const open=[...document.querySelectorAll('dialog[open]')].filter(d=>!d.matches(':modal'));if(!open.length||document.querySelector('dialog:modal'))return;const d=open.find(x=>x.contains(document.activeElement))||open.at(-1);setTimeout(()=>{if(e.defaultPrevented||!d.open)return;const x=d.querySelector('[data-window-close],#fpClose');x?x.click():d.close()},0)});
   document.addEventListener('pointerdown',e=>{if(!th.hidden&&!th.contains(e.target)&&!dTheme.contains(e.target))toggleTheme(false)});
   if(!localStorage.getItem(INIT)){applyTheme(true);try{localStorage.setItem(INIT,'1')}catch{}}else applyTheme(false);
   chips();
