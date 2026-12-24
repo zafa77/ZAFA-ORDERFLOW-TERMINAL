@@ -61,7 +61,7 @@ function draw(){
     line(ENTRY,INK,plan?(side==='buy'?'BUY ':'SELL ')+sgn+Math.abs(r).toFixed(1)+'R':'?',a*.9)}
   ctx.restore();
 }
-function tick(now){raf=0;const d=Math.min(50,now-last);last=now;if(run<1){run=reduce?1:Math.min(1,run+d/(750+350*Math.abs(target-from)));cur=mix(from,target,ease(run));if(run>=1)cur=target}
+function tick(now){raf=0;const d=Math.min(250,now-last);last=now;if(run<1){run=reduce?1:Math.min(1,run+d/(750+350*Math.abs(target-from)));cur=mix(from,target,ease(run));if(run>=1)cur=target}
   if(side&&out<1){out=reduce?1:Math.min(1,out+d/3200);if(out>=1)finish()}
   draw();if(run<1||(side&&out<1))wake()}
 function wake(){if(!raf&&seen)raf=requestAnimationFrame(tick)}
