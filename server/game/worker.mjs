@@ -1,5 +1,5 @@
 // Cloudflare Worker for https://zafaterminal.com/api/game/* : leaderboard rounds of the home page game and the leaderboard itself.
-// Bindings: DB (D1 database, schema.sql), GAME_SECRET (random, signs results), ROUNDS and WRITES (rate limits per visitor).
+// Bindings: DB (D1 database, schema.sql), GAME_SECRET (random, signs results), ROUNDS and WRITES (rate limits per visitor), TABLE (Durable Object GameTable, runs the rounds).
 import {startRound} from './round.mjs';
 import {checkName} from './names.mjs';
 const SITE='https://zafaterminal.com',BASE='/api/game',DAY=864e5,TOKEN_MS=15*60e3,KEEP_MS=365*DAY,TOP=10,CACHE=SITE+BASE+'/board';
@@ -43,13 +43,16 @@ async function submit(env,o){
 async function remove(env,o){const key=String(o.key||'');if(!HEX64.test(key))return json({error:'key'},400);
   await env.DB.prepare('DELETE FROM players WHERE owner=?').bind(await ownerOf(key)).run();return json({ok:true,board:await (await board(env,true)).json()})}
 
-function play(env,owner){
-  const [client,ws]=Object.values(new WebSocketPair());ws.accept();
-  const shut=(code,why)=>{try{ws.close(code,why)}catch{}},send=o=>{try{ws.send(JSON.stringify(o))}catch{round.end()}};
+// a refusal the page can read: a failed upgrade would not tell it why
+function refuse(code,why){const [client,ws]=Object.values(new WebSocketPair());ws.accept();ws.close(code,why);return new Response(null,{status:101,webSocket:client})}
+
+function play(env,owner,over){
+  const [client,ws]=Object.values(new WebSocketPair());ws.accept();let open=true;const left=()=>{if(open){open=false;over()}};
+  const shut=(code,why)=>{try{ws.close(code,why)}catch{}left()},send=o=>{try{ws.send(JSON.stringify(o))}catch{round.end();left()}};
   const round=startRound({send,stop:why=>shut(1008,why),
     finish:async({score,hold})=>{try{send({end:{s:score,h:hold,token:await sign(env,{o:owner,s:score,h:hold,t:Date.now()})}});shut(1000,'done')}catch{shut(1011,'server')}}});
   setTimeout(()=>{if(!round.started){round.end();shut(1008,'idle')}},10000);
-  ws.addEventListener('message',e=>round.order(e.data));ws.addEventListener('close',()=>{round.end();shut(1000,'')});ws.addEventListener('error',()=>round.end());
+  ws.addEventListener('message',e=>round.order(e.data));ws.addEventListener('close',()=>{round.end();shut(1000,'')});ws.addEventListener('error',()=>{round.end();left()});
   return new Response(null,{status:101,webSocket:client})}
 
 export default {async fetch(req,env){
@@ -60,8 +63,8 @@ export default {async fetch(req,env){
     if(path===BASE+'/round'&&req.method==='GET'){
       if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'websocket expected'},426);
       const owner=url.searchParams.get('o')||'';if(!HEX64.test(owner))return json({error:'key'},400);
-      if(!(await env.ROUNDS.limit({key:ip})).success)return json({error:'busy'},429);
-      return play(env,owner)}
+      if(!(await env.ROUNDS.limit({key:ip})).success)return refuse(4029,'busy');
+      return await env.TABLE.get(env.TABLE.idFromName('main')).fetch('https://table/?o='+owner,{headers:{Upgrade:'websocket'}})}
     if(req.method==='POST'&&(path===BASE+'/submit'||path===BASE+'/remove')){
       if(!(await env.WRITES.limit({key:ip})).success)return json({error:'busy'},429);
       const text=await req.text();if(text.length>2000)return json({error:'size'},413);let o;try{o=JSON.parse(text)}catch{}if(!o||typeof o!=='object')return json({error:'json'},400);
@@ -69,3 +72,16 @@ export default {async fetch(req,env){
     return json({error:'not found'},404)
   }catch(e){console.log('request failed:',path,e.name);return json({error:'server'},500)}
 }};
+
+// One Durable Object runs every round. A round of 200 timed messages needs more than the 10 ms of processor time that a plain Worker gets on the
+// free plan. An object is charged for the time it is awake, the same for 1 round or 40 at once, out of a daily allowance shared with the cTrader
+// relay: the game stops at BUDGET_S awake seconds a day (0.128 GB x 12,000 s = 1,500 of 13,000 GB-s).
+const BUDGET_S=12000,SEATS=40,TAIL_S=10;
+export class GameTable{
+  constructor(ctx,env){this.ctx=ctx;this.env=env;this.busy=0;this.since=0}
+  async fetch(req){const day='day:'+Math.floor(Date.now()/DAY),used=await this.ctx.storage.get(day)||0,now=Date.now();
+    if(this.busy>=SEATS||used+(this.busy?(now-this.since)/1000:0)>=BUDGET_S)return refuse(4003,'full');
+    if(!this.busy++)this.since=now;
+    return play(this.env,new URL(req.url).searchParams.get('o'),()=>{if(--this.busy)return;const spent=(Date.now()-this.since)/1000+TAIL_S;
+      this.ctx.waitUntil((async()=>{const had=await this.ctx.storage.get(day);if(had===undefined)await this.ctx.storage.deleteAll();await this.ctx.storage.put(day,(had||0)+spent)})())})}
+}

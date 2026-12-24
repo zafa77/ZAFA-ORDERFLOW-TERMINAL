@@ -30,10 +30,10 @@ addEventListener('storage',e=>{if(e.key===ME||e.key===null)show()});
 new IntersectionObserver((es,o)=>{if(es.some(e=>e.isIntersecting)){o.disconnect();load()}},{rootMargin:'300px'}).observe(box);show();
 window.ZafaBoard={get ranked(){return ranked},
   // opens a round on the server; on: prices(i,list), filled([step,price,side,sum]), done(score,hold), lost()
-  async round(first,on){busy=true;$('modeOwn').disabled=$('modeBoard').disabled=true;offer=null;say('');show();let over=false,ws=null,q=[String(first)];const free=()=>{busy=false;$('modeOwn').disabled=$('modeBoard').disabled=false},lost=()=>{if(over)return;over=true;free();on.lost()};
+  async round(first,on){busy=true;$('modeOwn').disabled=$('modeBoard').disabled=true;offer=null;say('');show();let over=false,ws=null,q=[String(first)];const free=()=>{busy=false;$('modeOwn').disabled=$('modeBoard').disabled=false},lost=code=>{if(over)return;over=true;free();on.lost(code===4003?tr('The leaderboard is full right now. You can still play just for yourself.','Clasamentul e plin acum. Poți juca în continuare doar pentru tine.'):code===4029?why('busy'):tr('The connection was lost, so this round does not count.','S-a pierdut conexiunea, runda nu se pune.'))};
     try{const me=mine();if(me)key=me.key;else if(!key)key=hex(crypto.getRandomValues(new Uint8Array(32)));owner=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))));
       ws=new WebSocket('wss://'+location.host+API+'round?o='+owner);const slow=setTimeout(()=>{if(ws.readyState===0){ws.close();lost()}},8000);
-      ws.onopen=()=>{clearTimeout(slow);for(const m of q)ws.send(m);q=[]};ws.onclose=ws.onerror=()=>{clearTimeout(slow);lost()};
+      ws.onopen=()=>{clearTimeout(slow);for(const m of q)ws.send(m);q=[]};ws.onclose=e=>{clearTimeout(slow);lost(e.code)};
       ws.onmessage=e=>{if(over)return;const m=JSON.parse(e.data);if(m.p)on.prices(m.i,m.p);if(m.f)on.filled(m.f);if(m.end){over=true;free();on.done(m.end.s,m.end.h);if(m.end.s>0){offer=m.end;const n=$('boardName');if(!n.value&&mine())n.value=mine().name}show()}}}catch{lost()}
     return {order:d=>{if(ws&&ws.readyState===1)ws.send(String(d));else if(ws&&ws.readyState===0)q.push(String(d))}}}}
 })();

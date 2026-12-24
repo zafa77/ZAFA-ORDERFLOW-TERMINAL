@@ -9,7 +9,7 @@ const scripts=['terminal.js','academy-app.js','privacy.js','home.js','fx.js','st
 const styles=['zafa-trade.css','zen.css','site.css','holo.css','palette.css'];
 // Rithmic's own artwork (binary files, copied as they are)
 const brand=['trading-platform-by-rithmic-gray.png','trading-platform-by-rithmic-black.png','powered-by-omne-grey.svg','powered-by-omne-blue.png'].map(f=>'brand/'+f);
-const assets=[...pages,...scripts,...styles,'_headers'];
+const assets=[...pages,...scripts,...styles,'calendar-data.json','_headers'];
 const secretPatterns=[
  /sb_secret_[a-zA-Z0-9_-]{20,}/,
  /gh[pousr]_[a-zA-Z0-9]{30,}/,
@@ -38,6 +38,7 @@ const cvdT=spawnSync(process.execPath,[resolve(root,'scripts/cvd-tests.mjs')],{c
 const alT=spawnSync(process.execPath,[resolve(root,'scripts/alpaca-tests.mjs')],{cwd:root,encoding:'utf8'});if(alT.status!==0)fail('Alpaca feed tests failed: '+alT.stderr);console.log(alT.stdout.trim());
 const cwT=spawnSync(process.execPath,[resolve(root,'scripts/ctrader-web-tests.mjs')],{cwd:root,encoding:'utf8'});if(cwT.status!==0)fail('cTrader web tests failed: '+cwT.stderr);console.log(cwT.stdout.trim());
 const gbT=spawnSync(process.execPath,[resolve(root,'scripts/game-board-tests.mjs')],{cwd:root,encoding:'utf8'});if(gbT.status!==0)fail('Game leaderboard tests failed: '+gbT.stderr);console.log(gbT.stdout.trim());
+const caT=spawnSync(process.execPath,[resolve(root,'scripts/calendar-tests.mjs')],{cwd:root,encoding:'utf8'});if(caT.status!==0)fail('Calendar tests failed: '+caT.stderr);console.log(caT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
 mkdirSync(resolve(out,'brand'));for(const file of brand)copyFileSync(resolve(root,file),resolve(out,file));
 console.log('ZAFA: verified '+assets.length+' public assets. Deployment output: dist/. No server code, secrets or SQL copied.');

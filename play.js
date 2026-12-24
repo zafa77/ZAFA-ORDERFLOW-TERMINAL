@@ -35,7 +35,7 @@ const {cl,mix,ap,reduce,draw:{T,C,V,I,tr,usd,rgba,font,text,flat,candles,candle}
  // a leaderboard round: the server sends the price and says at what price each order was filled
  function join(d){P=[0];n=sum=side=0;marks=[];done=false;wait=true;said.textContent='';buttons();s.poke();
   net=ZafaBoard.round(d,{prices(i,list){for(const x of list)P[i++]=x;if(on)s.poke()},filled([i,p,dir,total]){if(!on){on=true;wait=false;at=performance.now();if(reduce)tick()}side=dir;entry=p;sum=total;marks.push([i,p,dir]);if(dir)home&&home.lean&&home.lean(dir*.5,.5);buttons();s.poke()},
-   done(a,b){n=LEN;finish(a,b);s.poke()},lost(){net=null;wait=on=done=false;P=[0];n=sum=side=0;marks=[];buttons();s.poke();said.textContent=tr('The connection was lost, so this round does not count.','S-a pierdut conexiunea, runda nu se pune.')}})}
+   done(a,b){n=LEN;finish(a,b);s.poke()},lost(text){net=null;wait=on=done=false;P=[0];n=sum=side=0;marks=[];buttons();s.poke();said.textContent=text}})}
  function act(d){if(wait)return;if(net){net.then(r=>r.order(d));return}if(!on&&window.ZafaBoard&&ZafaBoard.ranked&&d){join(d);return}
   if(done){deal();n=sum=side=0;marks=[];done=false;said.textContent='';if(!d){buttons();s.poke();return}}
   if(!on&&!d)return;const first=!on;on=true;if(first)at=performance.now();if(d!==side){sum+=open();side=d;entry=price();marks.push([n,entry,d]);if(d)home&&home.lean&&home.lean(d*.5,.5)}buttons();s.poke();if(first&&reduce)tick()}

@@ -16,8 +16,8 @@ Public leaderboard of the 20-second game on the home page of https://zafatermina
 
 ## Cloudflare
 - Worker `zafa-game`, main module `worker.mjs`, compatibility date 2026-06-01, route `zafaterminal.com/api/game/*`.
-- Bindings: `DB` (D1 database `zafa-game`), `ROUNDS` (rate limit, namespace 7301, 6 per 60 s), `WRITES` (rate limit, namespace 7302, 10 per 60 s), `GAME_SECRET` (random secret made at the first deployment, seen by nobody). Keep `keep_bindings: ["secret_text"]` when uploading again; a new secret only makes unsent results invalid.
-- Everything fits the free plan. Rounds run in the Worker itself, not in a Durable Object, because the cTrader relay needs that daily allowance. The board is cached for 30 seconds.
+- Bindings: `TABLE` (Durable Object class `GameTable`, SQLite migration `v1`), `DB` (D1 database `zafa-game`), `ROUNDS` (rate limit, namespace 7301, 6 per 60 s), `WRITES` (rate limit, namespace 7302, 10 per 60 s), `GAME_SECRET` (random secret made at the first deployment, seen by nobody). Keep `keep_bindings: ["secret_text"]` when uploading again; a new secret only makes unsent results invalid.
+- The account is on the free Workers plan, so exceeding a limit stops the service and never costs money. Rounds run in one Durable Object because a plain Worker gets only 10 ms of processor time (a round takes about 40). The daily allowance for objects is shared with the cTrader relay, so the game stops itself at 12,000 awake seconds a day and 40 rounds at once; the page then says that the leaderboard is full. Requests (100,000 a day) are shared with every Worker of the account. The board is cached for 30 seconds.
 
 ## Looking after the list (D1 console, database `zafa-game`)
 - Hide a nickname the filter missed: `UPDATE players SET hidden=1 WHERE name='…'` (stays hidden when that player sends again; add the word to `names.mjs`).
