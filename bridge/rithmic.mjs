@@ -22,6 +22,10 @@ export function checkSchema(schema){
   return true;
 }
 
+// Fields the chart is drawn from. A newer kit that renames one would otherwise give an empty chart without a word.
+const CHART_FIELDS={ResponseTimeBarReplay:['marker','open_price','high_price','low_price','close_price','volume'],LastTrade:['symbol','trade_price','aggressor','ssboe'],BestBidOffer:['symbol','bid_price','ask_price'],RequestTimeBarReplay:['symbol','exchange','bar_type','bar_type_period','start_index','finish_index'],RequestMarketDataUpdate:['symbol','exchange','request','update_bits']};
+export const missingFields=schema=>Object.entries(CHART_FIELDS).flatMap(([n,fs])=>fs.filter(f=>!schema[n]?.fields[f]).map(f=>n+'.'+f));
+
 const ok=m=>Array.isArray(m.rp_code)&&m.rp_code[0]==='0';
 const rpText=m=>(m.rp_code||[]).join(' ')||'no response code';
 
@@ -185,8 +189,9 @@ export class RithmicSession extends EventEmitter{
   async unsubscribe(symbol,exchange){const k=symbol+'.'+exchange;if(!this.md.has(k))return;this.md.delete(k);await this.plants.ticker.request('RequestMarketDataUpdate',{symbol,exchange,request:'UNSUBSCRIBE',update_bits:1|2|4}).catch(()=>{})}
   async bars(symbol,exchange,minutes,fromSec,toSec){
     if(!this.plants.history)throw Error('history plant not connected');
-    const r=await this.plants.history.request('RequestTimeBarReplay',{symbol,exchange,bar_type:minutes>=1440?'DAILY_BAR':'MINUTE_BAR',bar_type_period:minutes>=1440?1:minutes,start_index:fromSec,finish_index:toSec,direction:'LAST',time_order:'FORWARDS',user_max_count:2000});
-    return r.rows.filter(b=>b.marker).map(b=>({t:b.marker*1000,o:b.open_price,h:b.high_price,l:b.low_price,c:b.close_price,v:Number(b.volume||0),buy:Number(b.ask_volume||0),sell:Number(b.bid_volume||0),n:Number(b.num_trades||0)}));
+    const r=await this.plants.history.request('RequestTimeBarReplay',{symbol,exchange,bar_type:minutes>=1440?'DAILY_BAR':'MINUTE_BAR',bar_type_period:minutes>=1440?1:minutes,start_index:fromSec,finish_index:toSec,direction:'LAST',time_order:'FORWARDS',user_max_count:2000}).catch(e=>{if(e.rp?.[0]==='7')return {rows:[]};throw e});// 7 = no data: an empty answer, not a failure
+    const good=r.rows.filter(b=>b.marker&&b.close_price>0);if(r.rows.length&&!good.length)throw Error('Rithmic sent '+r.rows.length+' candles this version cannot read');
+    return good.map(b=>({t:b.marker*1000,o:b.open_price,h:b.high_price,l:b.low_price,c:b.close_price,v:Number(b.volume||0),buy:Number(b.ask_volume||0),sell:Number(b.bid_volume||0),n:Number(b.num_trades||0)}));
   }
 
   // Trade-by-trade history: Rithmic 1-tick bars. Each one is a single print; the volume at the ask was bought, at the bid sold.
