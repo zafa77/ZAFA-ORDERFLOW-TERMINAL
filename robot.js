@@ -40,7 +40,10 @@ class Robot{
   step(s){const r=this.r;if(!this.running)return;
     if(s.replay){this.stop('replay');return}if(s.key!==r.key){this.stop('chart');return}
     if(this.pnl()<=-r.maxLoss){this.stop('loss');return}
-    const over=r.rule.exit.sessionEnd&&s.sessionOver;if(over&&r.pos)this.b.flatten(r.sym,'Session end');
+    // futures trade without a pause for hours, so silence means a closed market or a lost connection: do not sit in the position
+    if(r.pos&&s.quietMs&&this.now()-this.b.market[r.sym].t>s.quietMs){this.stop('quiet');return}
+    // a file robot is always taken out before its market closes, on short holiday sessions too (it may be waiting for a candle that never comes)
+    const over=r.script?(r.pos||s.lastT>r.lastT?r.over=!!s.closing:r.over):r.rule.exit.sessionEnd&&s.sessionOver;if(over&&r.pos)this.b.flatten(r.sym,'Session end');
     if(!this.running||!(s.lastT>r.lastT))return;
     if(r.script){const from=r.lastT;r.lastT=s.lastT;this.feed(r,s.bars().filter(b=>!b.empty&&b.t>=from&&b.t<s.lastT),s.lastT);return}
     const B=s.bars(),n=B.length-1;if(n<1||B[n].t!==s.lastT)return;
@@ -56,7 +59,7 @@ class Robot{
       for(const x of a.acts){if(!this.running)return;if(x.do==='exit'){if(r.pos)this.b.flatten(r.sym,'Robot')}else if(b===B.at(-1)&&!r.pos)this.request(x,openT)}this.onChange()}}).catch(e=>{if(this.r===r&&this.running){r.err=String(e?.message||e);this.stop('file')}})}
   account(){const b=this.b;return {balance:b.s.balance,dayPnl:b.dayPnL(),robotPnl:this.r?this.r.realized:0}}
   // whatever the file asks for is untrusted: whole contracts up to its limit, always with a stop loss
-  request(x,openT){const r=this.r,qty=Number(x.qty),stop=Number(x.stop),target=Number(x.target)||0;
+  request(x,openT){const r=this.r,qty=Number(x.qty),stop=Number(x.stop),target=Number(x.target)||0;if(r.over){r.note=['closing'];return}
     if(this.now()-openT>LATE){r.note=['late'];return}if(!Number.isInteger(qty)||qty<1||qty>r.maxQty){r.note=['badQty'];return}if(!(stop>0)||!Number.isFinite(stop)||!(target>=0)){r.note=['noStop'];return}
     const step=this.M[r.sym].tick,snap=d=>Math.max(1,Math.round(d/step))*step;this.enter({side:x.do==='buy'?'buy':'sell',qty,stop:snap(stop),target:target?snap(target):0})}
   enter({side,qty,stop,target}){const r=this.r,b=this.b;if(b.position(r.sym).qty||b.working(r.sym).length){r.note=['busy'];this.onChange();return}
@@ -70,7 +73,15 @@ function align(rows,ticks,step=60000){const m=new Map();for(const [t,p] of ticks
   const keys=[...m.keys()].slice(1,-1),by=new Map(rows.map(r=>[r.t,r]));
   const [a,b]=[0,-step].map(shift=>{let n=0,e=0;for(const k of keys){const r=by.get(k-shift),v=m.get(k);if(r){n++;e+=Math.abs(r.h-v[0])+Math.abs(r.l-v[1])}}return n>=5?e/n:Infinity});
   return a<b*.6?0:b<a*.6?-step:null}
-const api={Robot,LATE,align};
+// New York minute at which US index futures stop trading on a date (17:00 on a normal day). Computed from the usual US rules, not from an exchange feed:
+// 13:15 on short days, 13:00 on holidays with a half session, 9:15 on Good Friday. A one-off change is caught by quietMs above.
+function closeMinute(y,mo,d){const wd=(m,x)=>new Date(Date.UTC(y,m-1,x)).getUTCDay(),w=wd(mo,d),nth=(m,day,n)=>1+(day-wd(m,1)+7)%7+(n-1)*7,is=(m,x)=>mo===m&&d===x;
+  const observed=(m,x)=>{const v=wd(m,x);return is(m,v===6?x-1:v===0?x+1:x)},thanks=nth(11,4,4);
+  if(is(11,thanks+1)||is(12,24)&&w>0&&w<5||is(7,3)&&w>0&&w<5)return 795;
+  if(is(1,nth(1,1,3))||is(2,nth(2,1,3))||mo===5&&w===1&&d>24||observed(6,19)||observed(7,4)||is(9,nth(9,1,1))||is(11,thanks))return 780;
+  const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,q=h+l-7*Math.floor((a+11*h+22*l)/451)+114;
+  const gf=new Date(Date.UTC(y,Math.floor(q/31)-1,q%31+1-2));return is(gf.getUTCMonth()+1,gf.getUTCDate())?555:1020}
+const api={Robot,LATE,align,closeMinute};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.ZafaRobotCore=api;
 
 // ------------------------------------------------------------------ page: settings in the Strategy Builder and a small bar over the chart
@@ -99,10 +110,12 @@ const TEXT={
   maxQtyFile:v=>tr('This robot may use up to '+v[0]+' contracts, but your Paper rules allow '+v[1]+'. Raise "Max contracts" in the Trade panel.','Robotul ăsta poate folosi până la '+v[0]+' contracte, dar regulile tale Paper permit '+v[1]+'. Mărește „Max contracte” în panoul Trade.'),
   align:()=>tr('Could not check the Rithmic history against live trades yet. Try again in a few minutes.','Încă nu pot verifica istoricul Rithmic cu tranzacțiile live. Încearcă din nou în câteva minute.'),
   file:v=>v,badQty:()=>tr('Refused: the robot asked for a wrong number of contracts.','Refuzat: robotul a cerut un număr greșit de contracte.'),
+  closing:()=>tr('The market is about to close: no new trades.','Piața se închide imediat: fără tranzacții noi.'),
   late:()=>tr('Skipped a signal: prices came too late.','Am sărit un semnal: prețurile au venit prea târziu.'),
   refused:e=>tr('Paper refused the order: ','Paper a refuzat ordinul: ')+(root.ZafaTrade.say?.(e)??e)};
 const ENDED={user:()=>tr('Stopped by you','Oprit de tine'),loss:()=>tr('Stopped: loss limit reached','Oprit: limita de pierdere atinsă'),chart:()=>tr('Stopped: the chart was changed','Oprit: graficul a fost schimbat'),
   replay:()=>tr('Stopped: Replay started','Oprit: a pornit Replay'),locked:()=>tr('Stopped: Paper is locked','Oprit: contul Paper e blocat'),reset:()=>tr('Stopped: Paper was reset','Oprit: contul Paper a fost resetat'),
+  quiet:()=>tr('Stopped: no prices for 5 minutes, position closed at the last price','Oprit: fără prețuri de 5 minute, poziția închisă la ultimul preț'),
   file:()=>tr('Stopped: ','Oprit: ')+(bot.r?.err||'').slice(0,140),
   manual:()=>tr('Stopped: you traded this market yourself','Oprit: ai tranzacționat tu pe piața asta')};
 const say=a=>TEXT[a[0]](a[1]);

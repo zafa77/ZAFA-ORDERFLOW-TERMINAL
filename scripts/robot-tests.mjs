@@ -13,7 +13,7 @@ const SYM='xyz:XYZ100',MIN=60000,T0=Date.UTC(2026,11,23,15,0);// tick 1, MNQ-sty
 const always={name:'t',side:'long',conds:[{a:{kind:'delta'},op:'>',b:{kind:'value',v:0}}],exit:{sl:10,tp:20}};
 function rig(rules={}){const w={now:T0,bars:[],over:false,replay:false,key:'k'};
   w.b=new X.SimBroker({now:()=>w.now,rules:{dailyLossLimit:0,maxDrawdown:0,tradeThrough:false,...rules}});w.bot=new Robot({broker:w.b,strategy:S,markets:X.MARKETS,now:()=>w.now});
-  w.snap=()=>({key:w.key,sym:SYM,tick:1,lastT:w.bars.at(-1)?.t||0,replay:w.replay,sessionOver:w.over,bars:()=>w.bars});
+  w.snap=()=>({key:w.key,sym:SYM,tick:1,lastT:w.bars.at(-1)?.t||0,replay:w.replay,sessionOver:w.over,closing:w.closing,quietMs:w.quietMs,bars:()=>w.bars});
   w.tick=(t,p,side='buy',q=1)=>{w.now=t;const bt=t-t%MIN;let b=w.bars.at(-1);if(!b||b.t!==bt){b={t:bt,o:p,h:p,l:p,c:p,buy:0,sell:0,day:1};w.bars.push(b)}b.h=Math.max(b.h,p);b.l=Math.min(b.l,p);b.c=p;b[side]+=q;w.b.quote(SYM,{bid:p,ask:p,last:p,t});w.b.trade(SYM,{p,t});w.bot.step(w.snap())};
   w.go=(rule=always,o={})=>w.bot.start(w.snap(),{rule,qty:1,maxLoss:500,...o});return w}
 
@@ -83,5 +83,16 @@ eq((await fileRig([],{minutes:5})).no,['chartTf',5]);eq((await fileRig([],{maxQt
  c.__go();eq(sent.pop().type,'error','a file without a robot');vm.runInContext(readFileSync(resolve(root,'robot-example.js'),'utf8'),c);c.__go();const meta=JSON.parse(sent.pop().meta);eq([meta.minutes,meta.maxQty],[5,1]);
  const bar=(i,h,l,cl)=>({t:T0+i*5*MIN,o:cl,h,l,c:cl,v:1}),acc={balance:1,dayPnl:0,robotPnl:0};c.onmessage({data:{type:'warm',params:meta.params,store:{},account:acc,market:{tick:1,pointValue:2},bars:Array.from({length:30},(_,i)=>bar(i,101,99,i>20?103:100))}});eq(sent.pop().acts,[],'old candles never trade');
  c.onmessage({data:{type:'bar',bar:bar(30,110,99,109),position:null,account:acc}});const a=sent.pop().acts;eq([a.length,a[0].do,a[0].qty],[1,'buy',1],'a breakout asks for one contract');ok(a[0].stop>0,'with a stop');}
+
+// ---------- the market closes, also earlier than usual ----------
+{const c=ctx.ZafaRobotCore.closeMinute,at=s=>c(...s.split('-').map(Number));
+ for(const d of ['2026-12-24','2026-11-27','2025-07-03','2025-12-24','2027-11-26'])eq(at(d),795,d+' is a short day');
+ for(const d of ['2026-01-19','2026-02-16','2026-05-25','2026-06-19','2026-07-03','2026-09-07','2026-11-26','2027-07-05','2027-06-18'])eq(at(d),780,d+' is a holiday');
+ for(const d of ['2026-04-03','2027-03-26','2025-04-18'])eq(at(d),555,d+' is Good Friday');
+ for(const d of ['2026-12-23','2026-12-28','2026-11-20','2026-07-02','2026-05-18','2026-04-02','2027-12-23'])eq(at(d),1020,d+' is a normal day');}
+{const w=await fileRig([{acts:[{do:'buy',qty:1,stop:50}]},{acts:[{do:'buy',qty:1,stop:50}]}]);await w.next(1);eq(w.b.position(SYM).qty,1);w.closing=true;w.bot.step(w.snap());eq([w.b.position(SYM).qty,w.b.working(SYM).length,w.bot.running],[0,0,true],'a file robot is flat before the close, without a new candle');
+ await w.next(2);eq([w.b.position(SYM).qty,w.bot.r.note[0]],[0,'closing'],'and opens nothing in the last minute');}
+{const w=await fileRig([{acts:[{do:'buy',qty:1,stop:50}]}]);w.quietMs=300000;await w.next(1);w.now+=299000;w.bot.step(w.snap());eq(w.b.position(SYM).qty,1,'a short silence is fine');w.now+=2000;w.bot.step(w.snap());eq([w.b.position(SYM).qty,w.bot.r.ended.why],[0,'quiet'],'an unexpected close: flat at the last price and stopped');}
+{const w=await fileRig([{}]);w.quietMs=300000;await w.next(1);w.now+=3600000;w.bot.step(w.snap());eq(w.bot.running,true,'silence without a position does not stop it');}
 
 console.log('ZAFA Robot: '+n+' tests passed ('+compared+' trades compared with the backtest, Paper only)');
