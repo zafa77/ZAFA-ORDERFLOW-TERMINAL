@@ -101,7 +101,9 @@ export class CTraderSession extends EventEmitter{
     const pm=/^(sl|tp):(\d+)$/.exec(id);if(pm){const p=this.positions.get(a.raw+'|'+pm[2]);if(!p)throw Error('The position is no longer open.');const d=await this.detail(p.symbolId);
       return await this.req(PT.AMEND_SLTP,{ctidTraderAccountId:Number(a.raw),positionId:Number(pm[2]),...(pm[1]==='sl'?{stopLoss:round(price,d.digits)}:p.sl!=null?{stopLoss:p.sl}:{}),...(pm[1]==='tp'?{takeProfit:round(price,d.digits)}:p.tp!=null?{takeProfit:p.tp}:{})},PT.EXECUTION)}
     const o=this.orders.get(id);if(!o)throw Error('The order is no longer working.');const d=await this.detail(o.symbolId);
-    return await this.req(PT.AMEND_ORDER,{ctidTraderAccountId:Number(a.raw),orderId:Number(id),volume:o.volume,...(o.type==='limit'?{limitPrice:round(price,d.digits)}:{stopPrice:round(price,d.digits)})},PT.EXECUTION)}
+    // the SL/TP of a waiting order are sent again with every move, at the same distance from the new entry
+    const exits={};if(o.price>0)for(const [k,f] of [['sl','stopLoss'],['tp','takeProfit']])if(o[k]!=null)exits[f]=round(o[k]+price-o.price,d.digits);
+    return await this.req(PT.AMEND_ORDER,{ctidTraderAccountId:Number(a.raw),orderId:Number(id),volume:o.volume,...(o.type==='limit'?{limitPrice:round(price,d.digits)}:{stopPrice:round(price,d.digits)}),...exits},PT.EXECUTION)}
   async cancel({account,basket}){const a=this.account(account),id=String(basket);
     const pm=/^(sl|tp):(\d+)$/.exec(id);if(pm){const p=this.positions.get(a.raw+'|'+pm[2]);if(!p)throw Error('The position is no longer open.');
       return await this.req(PT.AMEND_SLTP,{ctidTraderAccountId:Number(a.raw),positionId:Number(pm[2]),...(pm[1]==='sl'?{}:p.sl!=null?{stopLoss:p.sl}:{}),...(pm[1]==='tp'?{}:p.tp!=null?{takeProfit:p.tp}:{})},PT.EXECUTION)}
@@ -114,7 +116,7 @@ export class CTraderSession extends EventEmitter{
   positionOf(acct,p){const td=p.tradeData||{};return {raw:acct,account:'ct:'+acct,positionId:String(p.positionId),symbolId:Number(td.symbolId),volume:Number(td.volume||0),side:Number(td.tradeSide)===1?'buy':'sell',price:num(p.price),sl:num(p.stopLoss),tp:num(p.takeProfit),moneyDigits:Number(p.moneyDigits??2),swap:num(p.swap),commission:num(p.commission)}}
   orderOf(acct,o){const td=o.tradeData||{},type={1:'market',2:'limit',3:'stop'}[Number(o.orderType)]||'other',sid=Number(td.symbolId);
     return {raw:acct,account:'ct:'+acct,basket:String(o.orderId),symbolId:sid,symbol:'ct:'+(this.symbols.get(sid)?.name||sid),exchange:'cTrader',side:Number(td.tradeSide)===1?'buy':'sell',type,volume:Number(td.volume||0),
-      qty:null,price:type==='limit'?num(o.limitPrice):type==='stop'?num(o.stopPrice):num(o.executionPrice),status:{1:'open',2:'filled',3:'rejected',4:'expired',5:'cancelled'}[Number(o.orderStatus)]||'open',working:Number(o.orderStatus)===1&&type!=='market',filled:0,t:Date.now()}}
+      qty:null,price:type==='limit'?num(o.limitPrice):type==='stop'?num(o.stopPrice):num(o.executionPrice),sl:num(o.stopLoss)||null,tp:num(o.takeProfit)||null,status:{1:'open',2:'filled',3:'rejected',4:'expired',5:'cancelled'}[Number(o.orderStatus)]||'open',working:Number(o.orderStatus)===1&&type!=='market',filled:0,t:Date.now()}}
   lotsOf(symbolId,volume){const d=this.details.get(symbolId);return d?round(volume/d.lotSize,4):volume/100}
   view(o){return {...o,qty:this.lotsOf(o.symbolId,o.volume)}}
   netPosition(acct,symbolId){let units=0,cost=0,open=0,any=false;const d=this.details.get(symbolId),q=this.spots.get(symbolId);

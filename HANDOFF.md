@@ -45,6 +45,13 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### SL/TP of waiting orders on real accounts (2026-12-24)
+- The bridge adds `sl`/`tp` to a waiting entry (`withExits` in `zafa-bridge.mjs`, `orderOf` in `ctrader.mjs`), and the chart draws them like Paper does. They are display only: no drag, no ✕ (`fixed` rows in `zafa-trade.js`). To change one, cancel the order and send it again, or move it after the fill.
+- Moving a waiting entry moves its SL/TP by the same distance. Before, on Rithmic the legs went back to the old prices after the fill; on cTrader the amend was sent without SL/TP.
+- Rithmic: the prices live in the bridge's memory. After a bridge restart, or for orders placed in another program, the entry shows without SL/TP (the Rithmic bracket itself still works, at tick distances from the fill).
+- The automatic price scale includes the open position and orders near the candles (`ZafaTrade.levels`).
+- Tested only on the fake Rithmic and cTrader gateways.
+
 ### Functional sweep (2026-12-24)
 Every control was tried in a browser on simulated Binance data and on the demo bridge. Fixed:
 - Price scale: the visible candles always fit until the user moves the price axis or pans; Fit, Alt+R or a double-click turns it back on (`autoY`, `autoScale` in `terminal.js`).
@@ -152,7 +159,7 @@ Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, t
 - `holospin` runs only on hover/focus (paused otherwise). Ghost buttons in the header have a shared hover.
 
 ### Open items, in the owner's order of interest
-1. SL/TP of pending orders on real accounts (Rithmic, cTrader) are not drawn on the chart yet; only Paper has them.
+1. SL/TP of waiting orders on real accounts are drawn but cannot be dragged yet; not seen on a real account.
 2. Not verified by eye: the +SL/+TP chips' new distance; the NY lunch shading; the + button for alerts.
 3. Indicator icons sit left of the names; the owner once said "in the right"; offer to move them.
 4. FIN Dashboard: optional secrets the owner may add later (BarentsWatch for Norway ships, `SEC_USER_AGENT` for SEC data).
