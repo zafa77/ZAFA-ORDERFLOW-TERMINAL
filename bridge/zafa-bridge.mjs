@@ -10,7 +10,7 @@ import {resolve,dirname,extname,join,sep} from 'node:path';
 import {homedir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {loadProtoDir} from './proto.mjs';
-import {checkSchema,listSystems,RithmicSession} from './rithmic.mjs';
+import {checkSchema,missingFields,listSystems,RithmicSession} from './rithmic.mjs';
 import {FUTURES,LiveGuard,cleanLiveRules,rootOf} from './guard.mjs';
 import {CTraderSession} from './ctrader.mjs';
 import {createIcebergDetector} from './iceberg.mjs';
@@ -237,7 +237,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       if(m.on===false){if(release('mbo',sym+'|'+ex,who))await s.unsubscribeMbo(sym,ex);return {on:false}}hold('mbo',sym+'|'+ex,who);
       try{const r=await s.subscribeMbo(sym,ex);log('order-by-order depth on for',sym,'('+r.rows+' resting orders)');return {on:true,rows:r.rows}}
       catch(e){log('order-by-order depth not available for',sym+':',e.message);return {on:false,error:e.message}}},
-    async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);return await s.bars(String(m.symbol),String(m.exchange),min,from,to)},
+    async bars(m){const s=need(),min=Math.max(1,Math.min(1440,Math.floor(Number(m.minutes)||1))),to=Math.floor(Number(m.to)||now()/1000),from=Math.floor(Number(m.from)||to-min*60*600);const rows=await s.bars(String(m.symbol),String(m.exchange),min,from,to);if(!rows.length)log('no candles from Rithmic for',String(m.symbol),min+'m');return rows},
     // trade-by-trade history for footprint and range/tick/volume/renko charts (max 24 h, max 10 000 prints)
     async ticks(m){const s=need(),to=Math.floor(Number(m.to)||now()/1000),from=Math.max(to-86400,Math.floor(Number(m.from)||to-14400));return await s.ticks(String(m.symbol),String(m.exchange),from,to,10000)},
     async rules(m){if(isCt(m))throw Error('The cTrader guard is fixed: max '+ctRules.maxLots+' lots per order, '+ctRules.maxDeviationPct+'% fat-finger distance, fresh quote.');const a=String(m.account);const g=guard(a);if(g.s.lock)throw Error('Regulile nu pot fi schimbate cât timp contul e blocat.');g.setRules(cleanLiveRules({...g.rules,...m.rules}));for(const x of guards.values())if(x!==g&&!x.s.lock)x.setRules(g.rules);persist();return guardView(a)},
@@ -317,7 +317,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   let opts;try{opts=parseArgs(process.argv.slice(2))}catch(e){console.error(e.message);process.exit(2)}
   if(opts.help||(!opts.kit&&!opts.ctrader)){console.log('ZAFA Bridge\n  node bridge/zafa-bridge.mjs --kit "<R|Protocol kit>/proto" [--port 8770] [--gateway wss://rituz00100.rithmic.com:443] [--app-name "ZAFA Terminal"]\n    [--log session.jsonl]  write every Rithmic request/response (user and password redacted); add --log-md for market data too\n    [--approved]           allow production systems, only after Rithmic has approved the app\n    [--ctrader-live]       allow live cTrader accounts (cTrader demo accounts are always allowed)\n  cTrader only, without the Rithmic kit: node bridge/zafa-bridge.mjs --ctrader\n  The kit stays on your computer; it is not part of this repository.');process.exit(opts.help?0:2)}
-  let schema=null;if(opts.kit){try{schema=loadProtoDir(resolve(opts.kit));checkSchema(schema)}catch(e){console.error('Kit error:',e.message);process.exit(2)}}
+  let schema=null;if(opts.kit){try{schema=loadProtoDir(resolve(opts.kit));checkSchema(schema);const miss=missingFields(schema);if(miss.length)console.error('Warning: this kit names some fields differently, the chart may stay empty: '+miss.join(', '))}catch(e){console.error('Kit error:',e.message);process.exit(2)}}
   const b=createBridge(opts,{schema});await b.listen();
   console.log(`\nZAFA Bridge started · ${schema?'Rithmic gateway '+opts.gateway:'Rithmic off (no kit)'}${opts.ctrader||!schema?' · cTrader '+(opts.ctraderLive?'demo + live':'demo'):''} · app "${opts.appName}" ${opts.appVersion}${opts.approved?' · production allowed':' · test systems only'}${opts.log?' · session log '+opts.log:''}\nOpen the local terminal: http://127.0.0.1:${opts.port}/terminal.html\n(This computer only. Ctrl+C stops the bridge and logs out.)\n`);
   b.autoCtLogin();

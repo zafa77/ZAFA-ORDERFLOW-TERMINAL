@@ -45,6 +45,11 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### Empty Rithmic chart says why (2026-12-24)
+- `#chartNote` over the chart (`rtNoteText()` in `terminal.js`): bridge off, not logged in, Rithmic error, or logged in but no data. The bridge window also prints "no candles from Rithmic".
+- Seen on the owner's laptop (kit 0.91.0.0, Rithmic Test): ESH7 has candles, MNQH7 has none. The kit and the connection work; MNQ needs a login with live data.
+- At start the bridge warns if the kit renamed a field the chart needs (`missingFields`).
+
 ### Robots on Paper (2026-12-24)
 - Dock button "Robot" (phone: More) opens the Strategy Builder at "Robot · Paper only". It runs the menu rules, or a robot file the user picks. Bar over the chart with P&L and Stop.
 - `robot.js` holds only the Paper `SimBroker`; there is no path from a robot to Rithmic or cTrader. Keep it so until the owner approves automated orders on real accounts and Rithmic confirms them.
