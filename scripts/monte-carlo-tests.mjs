@@ -41,4 +41,10 @@ eq(M.simulate(coin,O,500,0,9),JSON.parse(JSON.stringify(M.simulate(coin,O,500,0,
 // ---------- uncertainty ----------
 {const mk=k=>flat([...Array(k*6).fill([300,0]),...Array(k*6).fill([-200,-200])],k*6),w=h=>{const r=M.range(h,{...O,days:60},5);return r.hi-r.lo},small=mk(1),big=mk(40),r=M.range(small,{...O,days:60},5),p=M.simulate(small,{...O,days:60},3000,0,5).pass;
  ok(r.lo<p&&p<r.hi,'the estimate is inside its range');ok(w(small)>2*w(big),'more trades, narrower range: '+w(small)+' vs '+w(big));}
+// ---------- ready-made strategies side by side ----------
+{const b=Array.from({length:960},(_,i)=>{const c=100+5*Math.sin(i/9)+i*.004,o=100+5*Math.sin((i-1)/9)+(i-1)*.004;return {t:i*H/2,day:Math.floor(i/48),o,c,h:Math.max(o,c)+.2,l:Math.min(o,c)-.2,buy:c>o?30:10,sell:c>o?10:30}});
+ const f=M.fitExit(S.cleanRule(S.PRESETS.emaCross),b,.25);ok(f.exit.sl>=4&&f.exit.tp===2*f.exit.sl,'stop follows the candles, reward keeps its ratio');
+ const none={...f,name:'never',conds:[{a:{kind:'close'},op:'>',b:{kind:'value',v:1e9}}]},r=M.rank(S,b,[none,f,S.cleanRule(S.PRESETS.breakdown)],O,{tick:.25,pv:20,dayMs:DAY,contract:true});
+ eq([r.length,r.at(-1).rule.name,r.at(-1).pass],[3,'never',null],'too few trades goes last');ok(r[0].pass>=(r[1].pass??-1)&&Number.isInteger(r[0].size)&&r[0].size>=1,'best first, whole contracts');
+ eq(M.sizes({avgLoss:100},2000,1,true),[1,2,3,4,5,6,8,10],'sizes follow the loss limit');}
 console.log('ZAFA Monte Carlo on strategies: '+n+' tests passed');

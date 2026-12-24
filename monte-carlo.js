@@ -40,5 +40,16 @@ function range(h,o,seed,{reps=60,n=300}={}){const out=[],pool=h.days.flat();
     const g=h.mode==='days'?{...h,days:h.days.map(()=>pick(h.days))}:{...h,days:[Array.from({length:poisson(pool.length,rnd)},()=>pick(pool))]};
     out.push(simulate(g,o,n,0,seed+r).pass)}
   out.sort((a,b)=>a-b);return {lo:out[Math.floor(reps*.1)],hi:out[Math.min(reps-1,Math.floor(reps*.9))]}}
-root.ZafaMonteCarlo={KEY,MIN,history,clean,stats,simulate,range};
+// sizes to try: the average loss goes from 2.5% to 50% of the loss limit. qty is the size the trades were tested with.
+function sizes(s,loss,qty,contract){const one=(s.avgLoss||s.avgWin||1)/qty,fit=q=>contract?Math.max(1,Math.round(q)):Number(q.toPrecision(q<1?1:2));
+  return [...new Set([.025,.05,.075,.1,.125,.15,.2,.25,.3,.4,.5].map(x=>fit(loss*x/one)))]}
+// a ready-made rule gets a stop of 1.5 average candles, so it fits any market and timeframe; the reward stays in proportion
+function fitExit(rule,bars,tick){const b=bars.filter(x=>!x.empty);if(!b.length||!rule.exit.sl)return rule;const sl=Math.max(4,Math.round(1.5*b.reduce((s,x)=>s+x.h-x.l,0)/b.length/tick));
+  return {...rule,exit:{...rule.exit,sl,tp:Math.round(sl*rule.exit.tp/rule.exit.sl)}}}
+// every rule tested on the same candles, each with its best size, best chance first; rules with too few trades go last
+function rank(S,bars,rules,o,{tick,pv=1,commission=0,slippage=0,dayMs,contract,n=600,seed=7}){
+  return rules.map(rule=>{const r=S.backtest(bars,rule,{tick,pv,qty:1,commission,slippage}),h=history(bars,r.trades,dayMs),s=stats(h);if(!clean(h))return {rule,h,s,pass:null,size:1};
+    const cap=Math.max(100,Math.min(n,Math.floor(1e6/(o.days*Math.max(1,s.perDay)))));let best={pass:-1,size:1};for(const q of sizes(s,o.loss,1,contract)){const pass=simulate(h,{...o,size:q},cap,0,seed).pass;if(pass>best.pass)best={pass,size:q}}
+    return {rule,h,s,...best}}).sort((a,b)=>(b.pass??-1)-(a.pass??-1))}
+root.ZafaMonteCarlo={KEY,MIN,history,clean,stats,simulate,range,sizes,fitExit,rank};
 })(typeof window!=='undefined'?window:globalThis);

@@ -43,6 +43,8 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 ### Monte Carlo on strategies (2026-12-24)
 - Strategy Builder, button "Chance to pass an evaluation": stores the backtest's closed trades in `zafa-strategy-mc-v1` (this browser only) and opens `evaluation.html#strategy`. Needs 10 closed trades.
 - `monte-carlo.js`: 10+ full days = whole days are drawn (quiet days included); fewer = single trades at the test's pace, with a warning. The loss limit is also checked at each trade's worst point (`mae`, new in `strategy.js`). The likely range comes from drawing the history itself again (middle 80%).
+- Simple entry (after the owner said it was too complicated): dock button "Evaluation" (phone: More), quick command, or `terminal.html#pass`. It ranks saved strategies and the presets on the loaded candles, each at its best size, under example rules; a tap opens the details. Preset stops are set to 1.5 average candles (`fitExit`).
+- Backtest volume fix: `stBars()` now takes volume and buy volume from the exchange candles (`stVol`). Before, history candles had zero volume, so every volume, delta, CVD and VWAP rule was wrong outside the live trades. Feeds without a buy/sell split (QQQ, HIP-3, Rithmic history) count half and half, so delta rules stay quiet there.
 - Not included: margin, daily loss limit, consistency rule, open profit in a limit that moves after each trade.
 
 ### Real QQQ ETF through Alpaca (2026-12-22)
