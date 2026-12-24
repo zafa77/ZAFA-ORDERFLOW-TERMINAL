@@ -56,16 +56,19 @@ function build(){
   const dRobot=item('robot','Robot',()=>{window.ZafaTerminal?.strategy?.();setTimeout(()=>$('rbSec')?.scrollIntoView({block:'center'}),60)});dRobot.id='zenDockRobot';
   item('space',tr('Layouts','Spații'),()=>$('workspaceOpen')?.click());
   item('grid',tr('Multi-chart','Multi-grafic'),'./multi.html');
-  dock.append(el('span',{class:'zen-dsep'}));
   item('cal','Calendar','./calendar.html');
   const dTheme=item('theme',tr('Theme','Temă'),()=>toggleTheme());dTheme.id='zenDockTheme';
   // phone: the dock keeps Home, Indicators, Journal, Alerts and More; the rest opens in a sheet from the bottom. Trade is in the header, on every screen
   const extra=[dDraw,...[...dock.children].filter(b=>/^(Replay|Evaluation|Evaluare|Robot|Layouts|Spații|Multi-chart|Multi-grafic|Calendar)$/.test(b.title)),dTheme];extra.forEach(b=>b.classList.add('zen-dx'));
+  // on every screen: the rarely used ones live only under More (class zen-dm); take a title out of this list to put its button back in the dock
+  const rare=[tr('Layouts','Spații'),tr('Multi-chart','Multi-grafic'),'Calendar',tr('Theme','Temă')];extra.forEach(b=>{if(rare.includes(b.title))b.classList.add('zen-dm')});
   const sheet=el('div',{id:'zenSheet',class:'zen-glass',role:'menu','aria-label':tr('More','Mai mult'),hidden:''});
-  for(const b of extra){const c=el(b.tagName==='A'?'a':'button',b.tagName==='A'?{href:b.getAttribute('href'),role:'menuitem'}:{type:'button',role:'menuitem'});c.innerHTML=b.innerHTML;c.onclick=e=>{sheet.hidden=true;dMore.setAttribute('aria-expanded','false');if(b.tagName!=='A'){e.stopPropagation();b.click()}};sheet.append(c)}
+  for(const b of extra){const c=el(b.tagName==='A'?'a':'button',b.tagName==='A'?{href:b.getAttribute('href'),role:'menuitem'}:{type:'button',role:'menuitem'});c.innerHTML=b.innerHTML;if(!b.classList.contains('zen-dm'))c.className='zen-phone';c.onclick=e=>{sheet.hidden=true;dMore.setAttribute('aria-expanded','false');if(b.tagName!=='A'){e.stopPropagation();b.click()}};sheet.append(c)}
   const dMore=item('more',tr('More','Mai mult'),e=>{e.stopPropagation();sheet.hidden=!sheet.hidden;dMore.setAttribute('aria-expanded',String(!sheet.hidden))});dMore.id='zenDockMore';dMore.setAttribute('aria-expanded','false');dock.append(dMore);
-  document.addEventListener('pointerdown',e=>{if(!sheet.hidden&&!sheet.contains(e.target)&&!dMore.contains(e.target)){sheet.hidden=true;dMore.setAttribute('aria-expanded','false')}});
+  document.addEventListener('pointerdown',e=>{if(!sheet.hidden&&!sheet.contains(e.target)&&!dMore.contains(e.target)){sheet.hidden=true;dMore.setAttribute('aria-expanded','false')}const t=$('zenTheme');if(t&&!t.hidden&&!t.contains(e.target))toggleTheme(false)});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden){sheet.hidden=true;dMore.setAttribute('aria-expanded','false');dMore.focus()}});
   document.body.append(dock,sheet);
+  const placeSheet=()=>{const r=dMore.getBoundingClientRect();sheet.style.setProperty('--mx',Math.round(Math.max(8,innerWidth-r.right-7))+'px')};dMore.addEventListener('click',placeSheet);addEventListener('resize',placeSheet);
   // phone: the instrument list shows only the symbol; the venue stays in the list's group names
   const ms=$('marketSelect'),phone=matchMedia('(max-width:760px)'),shortOpts=()=>{for(const o of ms.options){o.dataset.full??=o.textContent;o.textContent=phone.matches?o.dataset.full.split(' · ')[0]:o.dataset.full}};phone.addEventListener('change',shortOpts);shortOpts();
   // drawing rail: proxies the terminal's own tool buttons
