@@ -60,6 +60,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 
+### Bottom dock simplified, market menu (2026-12-24)
+- At the owner's request Trade, Search, Watchlist and Academy left the dock. Trade is in the header on every screen, Ctrl+K still opens the quick command, Academy is on the home page and in Ctrl+K. Do not add them back unless he asks. On phones the dock keeps Home, Indicators, Journal, Alerts and More.
+- `market-menu.js` replaces the Watchlist window: the instrument button in the header opens a list with search, stars (`zafa-fav-v1`) and prices. The pin (`zafa-market-pin-v1`, from 1100 px) keeps it open beside the chart. `#marketSelect` stays in the page, visually hidden, and is still the source of the list and of every switch; multi-chart panes show it as before.
+- Prices: Hyperliquid through one socket that is open only with the menu (change since 24 h ago); futures only for the starred contracts, after the Rithmic login (ticks since login; `ZafaTrade.watch`, saved in `zafa-watch-v1`). cTrader markets show a price only for the market on the chart.
+
 ### Layout audit, phone and PC (2026-12-24)
 - Site and terminal checked in EN and RO at 9-10 sizes (320 to 1920 wide, phone on its side) with fonts measured like Segoe UI (Windows) and Roboto (Android). Manrope is not shipped, so visitors see their system font: check text with those, not only with the fonts of the cloud machine.
 - Site `h2` paints its gradient only inside its own box: keep the `padding-bottom` in `holo.css`, or the tails of g, y, p are cut.
@@ -201,7 +206,7 @@ Not checkable from the cloud: real Rithmic data (MNQ/NQ), cTrader, Alpaca QQQ, t
 ### UI audit fixes (2026-12-21, branch `claude/project-thread-ly8axn`)
 - Header fits from 1100 px: connection badge is a coloured dot below 1600 px (text in tooltip), EN/RO moved into the Theme panel, zoom/fit/live/clean fold into a `⋯` menu below 1366 px.
 - Phone: two-row header, instrument names without venue, dock = Home, Indicators, Trade, Journal, More (sheet with the rest).
-- Panels: drawers on the right (Trade, Watchlist), centred windows below the header (Indicators, Journal, Alerts, Replay, Layouts), bottom sheets on phones. Motion tokens `--t-fast/--t-panel/--t-modal` in `zen.css`.
+- Panels: drawer on the right (Trade), centred windows below the header (Indicators, Journal, Alerts, Replay, Layouts), bottom sheets on phones. Motion tokens `--t-fast/--t-panel/--t-modal` in `zen.css`.
 - `holospin` runs only on hover/focus (paused otherwise). Ghost buttons in the header have a shared hover.
 
 ### Open items, in the owner's order of interest

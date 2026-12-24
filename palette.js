@@ -19,7 +19,7 @@ function commands(){const L=[],add=(kind,en,ro,words,run,hot)=>L.push({kind,t:tr
   const cChart=tr('Chart','Grafic'),cOpen=tr('Open','Deschide'),cPage=tr('Page','Pagină'),cInd=tr('Indicator','Indicator');
   if(term){const T=window.ZafaTerminal,Z=window.ZafaTrade;
     add(cOpen,'Price alerts','Alerte de preț','alert alerta alarm alarma notification',press('alertOpen'),1);add(cOpen,'Indicators','Indicatori','study list',press('indicatorOpen'),1);
-    add(cOpen,'Journal','Jurnal','trades tranzactii history istoric',()=>Z?.journal(),1);add(cOpen,'Trade panel','Panoul Trade','order ordin buy sell cumpara vinde',()=>Z?.open(true),1);add(cOpen,'Watchlist','Watchlist','instruments lista preturi',()=>Z?.watchlist());
+    add(cOpen,'Journal','Jurnal','trades tranzactii history istoric',()=>Z?.journal(),1);add(cOpen,'Trade panel','Panoul Trade','order ordin buy sell cumpara vinde',()=>Z?.open(true),1);add(cOpen,'Markets and prices','Piețe și prețuri','watchlist markets instruments favourites favorite piete lista preturi',()=>window.ZafaMarkets?.open());
     add(cOpen,'Chance to pass an evaluation','Șansa să trec evaluarea','monte carlo strategy strategie prop firm evaluare backtest',()=>window.ZafaTerminal?.odds?.(),1);add(cOpen,'Robot (Paper)','Robot (Paper)','strategy strategie automat auto trade ninjatrader bot builder',()=>window.ZafaTerminal?.strategy?.(),1);add(cOpen,'Replay','Replay','practice exersare history',press('replayOpen'),1);add(cOpen,'Layouts','Spații de lucru','workspace layout save salveaza',press('workspaceOpen'));add(cOpen,'Chart settings','Setările graficului','appearance colors culori grid grila',press('appearanceOpen'));
     add(cChart,'Fit the chart','Încadrează graficul','zoom reset fit',press('fit'));add(cChart,'Back to the live price','Înapoi la prețul live','now acum follow',press('goLive'));add(cChart,'Clean chart on or off','Grafic curat, pornit sau oprit','hide grid ascunde grila',()=>T?.setClean(!T.clean));
     for(const [id,en,ro,w] of [['zenDockTheme','Theme and colors','Temă și culori','accent background fundal'],['zenDockDraw','Drawing tools','Unelte de desen','line linie trend fibonacci']])if($(id))add(cOpen,en,ro,w,()=>setTimeout(()=>$(id).click()));
@@ -50,7 +50,7 @@ function list(){hits=find(inp.value,all);box.textContent='';hits.forEach((c,i)=>
 function mark(keys){[...box.querySelectorAll('[data-i]')].forEach((b,i)=>{b.setAttribute('aria-selected',String(i===sel));if(i===sel&&keys)b.scrollIntoView({block:'nearest'})});if(hits.length)inp.setAttribute('aria-activedescendant','zp-'+sel);else inp.removeAttribute('aria-activedescendant')}
 function run(i){const c=hits[i];if(!c)return;d.close();c.run()}
 function open(){if(!d)build();if(d.open)return;all=commands();inp.value='';sel=0;list();d.showModal();inp.focus()}
-window.ZafaPalette={open,find:q=>find(q,commands()).map(c=>c.t)};
+window.ZafaPalette={open,words:v=>SYM.find(s=>s[0]===v)?.[2]||'',find:q=>find(q,commands()).map(c=>c.t)};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();e.stopPropagation();open()}},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-palette]')){e.preventDefault();open()}});
 // ---- old address: say where the site went; saved data stays reachable there, so there is no automatic redirect
