@@ -6,7 +6,7 @@ Written 2026-12-21, when work moved from the owner's PC to cloud sessions (proje
 
 | Piece | Where | Works from the cloud? |
 |---|---|---|
-| Platform front end (`terminal.html`, `terminal.js`, trade panel, indicators) | This repo, published by GitHub Pages: https://zafa77.github.io/ZAFA-ORDERFLOW-TERMINAL/terminal.html | Yes: edit, run `node scripts/build.mjs`, push `main` |
+| Platform front end (`terminal.html`, `terminal.js`, trade panel, indicators) | This repo, published by Cloudflare Pages: https://zafaterminal.com/terminal (project `zafaterminal`, builds `main` by itself). The old GitHub Pages address still works and says that the site moved | Yes: edit, run `node scripts/build.mjs`, push `main` |
 | Local bridge (`bridge/`) to Rithmic and cTrader | Owner's PC only, http://127.0.0.1:8770 | No. Code can be edited and its tests run, but nothing can connect to Rithmic or cTrader |
 | FIN Dashboard (separate site) | Repo `zafa77/FIN-DASHBOARD`, https://zafa77.github.io/FIN-DASHBOARD/ | Yes; it has its own `HANDOFF.md` |
 
@@ -16,7 +16,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
-- Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
+- Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
 - `node scripts/build.mjs` must print 14 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
@@ -40,8 +40,10 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
 
-### Move to zafaterminal.com (2026-12-24, prepared, not done)
-- The owner chose zafaterminal.com on Cloudflare Pages. Steps, checks and what changes afterwards: `docs/MOVE-DOMAIN.md`.
+### Move to zafaterminal.com (2026-12-24, done)
+- The site runs on Cloudflare Pages at zafaterminal.com; `www` and `zafaterminal.pages.dev` redirect there (account-level bulk redirect `zafaterminal_redirects`). Setup and what depends on the address: `docs/MOVE-DOMAIN.md`.
+- On the old address `palette.js` shows a "we moved" note with a link to the export. Do not redirect it: data saved there could no longer be exported.
+- That Cloudflare account also holds other live sites of the owner: touch only this project and zone.
 - Ready in the code: import next to export on the Privacy page (the export now takes every `zafa-*` key, journal included, except the Alpaca key), page names without `.html`, `404.html`, browser checks in Cloudflare mode.
 - Known: the phone check of the home page sometimes times out at the bull/bear click on a slow machine; it does so on the code before this change too.
 

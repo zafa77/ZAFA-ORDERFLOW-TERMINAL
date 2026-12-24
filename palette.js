@@ -53,6 +53,12 @@ function open(){if(!d)build();if(d.open)return;all=commands();inp.value='';sel=0
 window.ZafaPalette={open,find:q=>find(q,commands()).map(c=>c.t)};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();e.stopPropagation();open()}},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-palette]')){e.preventDefault();open()}});
+// ---- old address: say where the site went; saved data stays reachable there, so there is no automatic redirect
+function moved(){if(location.hostname!=='zafa77.github.io'||framed)return;try{if(sessionStorage.getItem('zafa-moved-seen'))return}catch{}
+  const n=document.createElement('aside');n.className='zafa-moved';n.setAttribute('aria-label',tr('New address','Adresă nouă'));
+  n.innerHTML='<b>'+tr('We moved to','Ne-am mutat pe')+' <a href="https://zafaterminal.com/">zafaterminal.com</a></b><span>'+(page==='privacy.html'?tr('Export your data below, then import it on the','Exportă datele de mai jos, apoi importă-le pe')+' <a href="https://zafaterminal.com/privacy">'+tr('same page there','aceeași pagină de acolo')+'</a>.':tr('Your settings and journal are saved at this address.','Setările și jurnalul sunt salvate pe adresa aceasta.')+' <a href="./privacy.html#export">'+tr('Move them','Mută-le')+'</a>')+'</span><button type="button" aria-label="'+tr('Close','Închide')+'">✕</button>';
+  n.querySelector('button').onclick=()=>{try{sessionStorage.setItem('zafa-moved-seen','1')}catch{}n.remove()};document.body.append(n)}
+if(document.body)moved();else addEventListener('DOMContentLoaded',moved);
 // ---- links that arrive with something to do
 function arrive(){let m=location.hash.match(/^#go=([A-Za-z0-9:]*),(\d*)$/);if(m&&term){window.history.replaceState(null,'',location.pathname+location.search);const s=SYM.find(x=>x[0]===m[1]),tf=Number(m[2]);chart(s?s[0]:'',TF.some(t=>t[0]===tf)?tf:0);return}}
 addEventListener('hashchange',arrive);if(document.readyState==='complete')arrive();else addEventListener('load',arrive);

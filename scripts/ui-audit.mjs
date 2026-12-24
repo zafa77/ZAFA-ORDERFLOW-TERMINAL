@@ -35,7 +35,7 @@ await mkdir(shots, {recursive: true});
 
 const mime = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml'};
 let server, base;
-if (live) base = 'https://zafa77.github.io/ZAFA-ORDERFLOW-TERMINAL/';
+if (live) base = 'https://zafaterminal.com/';
 else {
   const root = resolve('dist');
   server = createServer(async (req, res) => {
