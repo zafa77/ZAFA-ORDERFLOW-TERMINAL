@@ -38,6 +38,7 @@ const cvdT=spawnSync(process.execPath,[resolve(root,'scripts/cvd-tests.mjs')],{c
 const alT=spawnSync(process.execPath,[resolve(root,'scripts/alpaca-tests.mjs')],{cwd:root,encoding:'utf8'});if(alT.status!==0)fail('Alpaca feed tests failed: '+alT.stderr);console.log(alT.stdout.trim());
 const cwT=spawnSync(process.execPath,[resolve(root,'scripts/ctrader-web-tests.mjs')],{cwd:root,encoding:'utf8'});if(cwT.status!==0)fail('cTrader web tests failed: '+cwT.stderr);console.log(cwT.stdout.trim());
 const caT=spawnSync(process.execPath,[resolve(root,'scripts/calendar-tests.mjs')],{cwd:root,encoding:'utf8'});if(caT.status!==0)fail('Calendar tests failed: '+caT.stderr);console.log(caT.stdout.trim());
+const fbT=spawnSync(process.execPath,[resolve(root,'scripts/feedback-tests.mjs')],{cwd:root,encoding:'utf8'});if(fbT.status!==0)fail('Community messages tests failed: '+fbT.stderr);console.log(fbT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));
 mkdirSync(resolve(out,'brand'));for(const file of brand)copyFileSync(resolve(root,file),resolve(out,file));
 console.log('ZAFA: verified '+assets.length+' public assets. Deployment output: dist/. No server code, secrets or SQL copied.');

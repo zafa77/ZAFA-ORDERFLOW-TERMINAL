@@ -17,7 +17,7 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 16 "passed" suites before any push.
+- `node scripts/build.mjs` must print 17 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -39,6 +39,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Performance: session profile updates incrementally; Big Trades clusters only the visible range, at most once a second.
 - Sessions Marker: OPEN/CLOSE labels per session, optional shaded New York lunch.
 - Alerts: one click from the + by the price scale or right-click; ✕ on the alert line deletes it; simple Alerts window (order-flow alerts hidden).
+
+### Community messages (2026-12-24)
+- The two forms on `community.html` now work: `POST /api/feedback`, Worker `zafa-feedback`, D1 database in the EU. How to read, close or delete a message: `server/feedback/README.md`.
+- No email field, on purpose: the site does not name its operator or a privacy contact yet. No notification is sent when a message arrives.
+- Only on zafaterminal.com. The old address and the local platform show a link to it.
 
 ### Economic calendar (2026-12-24)
 - `calendar-data.json` holds the dates; a GitHub Actions job refreshes it daily and commits to `main`. Official sources only (BLS schedule pages, BEA machine-readable file, Fed FOMC page and news calendar), no logos, no forecasts, nothing from private calendars.

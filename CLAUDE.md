@@ -24,13 +24,14 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Market menu in the platform header: search, favourites, live prices (it replaced the Watchlist) | `market-menu.js`, `market-menu.css` |
 | Quick command, Ctrl+K (site and platform) | `palette.js`, `palette.css` |
 | cTrader on the public site (view only, no bridge) | `ct-web.js` (page), `server/ctrader/` (Cloudflare Worker `zafa-ctrader`, see its README) |
+| Community messages (`community.html`) | `community.js` (page), `server/feedback/` (Cloudflare Worker `zafa-feedback`, see its README for reading them) |
 | Economic calendar (`calendar.html`) | `calendar.js` shows `calendar-data.json`; `scripts/update-calendar.mjs` + `scripts/calendar-sources.mjs` refresh it daily through `.github/workflows/update-calendar.yml` |
 | Local bridge | `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs` |
 | Tests and tools | `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`, `scripts/conformance-check.mjs` |
 
 ## Commands (run from this folder)
 
-- Build and all tests: `node scripts/build.mjs` — must print 16 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Build and all tests: `node scripts/build.mjs` — must print 17 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
 - Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
 - Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
 - Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.
