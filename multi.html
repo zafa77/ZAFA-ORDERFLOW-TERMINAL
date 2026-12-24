@@ -8,6 +8,8 @@ button,select{font:inherit;color:inherit}a{color:inherit;text-decoration:none}
 .mc-layouts{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
 .mc-layouts button{background:none;border:0;border-radius:9px;padding:5px 9px;cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:6px;font-weight:700}
 .mc-layouts button[aria-pressed=true]{background:var(--accent);color:#fff}
+[hidden]{display:none!important}button.mc-back{background:none;cursor:pointer}#mcReplay[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#0E1220}
+.mc-run{display:flex;align-items:center;gap:8px;min-width:0}.mc-run select{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 9px;cursor:pointer}#mcTime{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:190px}.mc-exit{border-color:var(--accent)!important}.mc-replaying .mc-cell{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .mc-note{color:var(--muted);font-size:12px;margin-left:auto;max-width:520px;text-align:right}
 #mcGrid{position:absolute;top:48px;left:0;right:0;bottom:0;display:grid;gap:4px;padding:4px}
 #mcGrid.l-2h{grid-template-columns:1fr 1fr}#mcGrid.l-2v{grid-template-rows:1fr 1fr}
@@ -24,13 +26,17 @@ button,select{font:inherit;color:inherit}a{color:inherit;text-decoration:none}
 .mc-bar button:hover{border-color:var(--text);color:var(--text)}
 .mc-link[data-g=A]{color:#0E1220;background:var(--a);border-color:var(--a)}.mc-link[data-g=B]{color:#0E1220;background:var(--b);border-color:var(--b)}
 .mc-cell iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+@media(max-width:1000px){#mcTop{height:auto;min-height:48px;flex-wrap:wrap;padding:6px 10px;gap:8px}.mc-run{flex-wrap:wrap}body{display:flex;flex-direction:column}#mcGrid{position:static;flex:1;min-height:0}}
 @media(max-width:760px){.mc-note{display:none}#mcGrid,#mcGrid.l-2h,#mcGrid.l-3,#mcGrid.l-4{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(420px,1fr);overflow:auto}#mcGrid.l-3 .mc-cell:first-child{grid-row:auto}}
 </style></head><body>
 <header id="mcTop"><a class="mc-brand" href="./index.html" title="ZAFA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 3-3 3-3-3zM12 16l3 3-3 3-3-3zM12 8.5l3.5 3.5-3.5 3.5L8.5 12z"/></svg><span>ZAFA</span></a>
 <a class="mc-back" id="mcBack" href="./terminal.html">← Terminal</a>
 <div class="mc-layouts" id="mcLayouts" role="group" aria-label="Layout"></div>
+<button type="button" class="mc-back" id="mcReplay" aria-pressed="false"></button>
+<div class="mc-run" id="mcRun" role="group" aria-label="Replay" hidden><button type="button" class="mc-back" id="mcPlay"></button><button type="button" class="mc-back" id="mcStep"></button><select id="mcSpeed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option></select><span id="mcTime" role="status"></span><button type="button" class="mc-back" id="mcPick"></button><button type="button" class="mc-back mc-exit" id="mcExit"></button></div>
 <p class="mc-note" id="mcNote"></p></header>
 <main id="mcGrid" aria-label="Charts"></main>
 <script src="./i18n.js?v=1"></script>
-<script src="./multi.js?v=1"></script>
+<script src="./candle-replay.js?v=1"></script>
+<script src="./multi.js?v=2"></script>
 </body></html>
