@@ -15,9 +15,9 @@ const MARKETS={
  'QQQUSDT':{name:'QQQUSDT',venue:'Binance Futures',tick:.01,specs:{QQQ10:{label:'10 QQQ / contract',pointValue:10},QQQ:{label:'1 QQQ / contract',pointValue:1},QQQ100:{label:'100 QQQ / contract',pointValue:100}}},
  'ETH':{name:'ETH',venue:'Hyperliquid',tick:.1,specs:{ETH:{label:'1 ETH / contract',pointValue:1},MET:{label:'0,1 ETH / contract',pointValue:.1}}},
  'SOL':{name:'SOL',venue:'Hyperliquid',tick:.01,specs:{SOL:{label:'10 SOL / contract',pointValue:10},MSOL:{label:'1 SOL / contract',pointValue:1}}},
- 'xyz:XYZ100':{name:'XYZ100',venue:'Hyperliquid HIP-3',tick:1,specs:{MNQ:{label:'MNQ-style · 2 $/point',pointValue:2},NQ:{label:'NQ-style · 20 $/point',pointValue:20}}},
- 'xyz:SP500':{name:'SP500',venue:'Hyperliquid HIP-3',tick:.1,specs:{MES:{label:'MES-style · 5 $/point',pointValue:5},ES:{label:'ES-style · 50 $/point',pointValue:50}}},
- 'xyz:GOLD':{name:'GOLD',venue:'Hyperliquid HIP-3',tick:.1,specs:{MGC:{label:'MGC-style · 10 $/point',pointValue:10},GC:{label:'GC-style · 100 $/point',pointValue:100}}}
+ 'xyz:XYZ100':{name:'XYZ100',venue:'Hyperliquid HIP-3',tick:1,specs:{MNQ:{label:'MNQ size · 2 $/point',pointValue:2},NQ:{label:'NQ size · 20 $/point',pointValue:20}}},
+ 'xyz:SP500':{name:'SP500',venue:'Hyperliquid HIP-3',tick:.1,specs:{MES:{label:'MES size · 5 $/point',pointValue:5},ES:{label:'ES size · 50 $/point',pointValue:50}}},
+ 'xyz:GOLD':{name:'GOLD',venue:'Hyperliquid HIP-3',tick:.1,specs:{MGC:{label:'MGC size · 10 $/point',pointValue:10},GC:{label:'GC size · 100 $/point',pointValue:100}}}
 };
 // decimals of the tick itself: 0.25 → 2, 0.1 → 1, 1 → 0 (log10 would give 1 for 0.25 and break quarter ticks)
 const decimals=tick=>{const t=String(Number(tick));if(/e-/i.test(t))return Number(t.split('e-')[1]);return t.includes('.')?t.split('.')[1].length:0};
