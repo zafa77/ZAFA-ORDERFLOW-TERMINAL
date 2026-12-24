@@ -1,0 +1,34 @@
+name: XYZ100 trade history
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/update-tape.py', '.github/workflows/update-tape.yml']
+permissions:
+  contents: write
+concurrency:
+  group: zafa-tape
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: tape-xyz100
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install duckdb==2.0.1
+      - name: Read the new days from the Reservoir archive
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title 'XYZ100 trade history' --notes 'Trades of xyz:XYZ100 on Hyperliquid, one text file a day, made by scripts/update-tape.py. Source: Hydromancer, Reservoir (https://hydromancer.xyz/docs/reservoir), CC BY 4.0, regrouped by minute.'
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -E '^20.*\.txt$' | sed 's/\.txt$//' > have.txt || true
+          mkdir -p out && python scripts/update-tape.py out $(cat have.txt)
+      - name: Publish them
+        run: |
+          ls out/*.txt >/dev/null 2>&1 || exit 0
+          gh release upload "$TAG" out/*.txt --clobber
+          { cat have.txt; ls out/*.txt | xargs -n1 basename | sed 's/\.txt$//'; } | sort -u > days.txt
+          gh release upload "$TAG" days.txt --clobber

@@ -17,11 +17,17 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 21 "passed" suites before any push.
+- `node scripts/build.mjs` must print 22 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Real past trades for XYZ100 (2026-12-24)
+- Range, Renko, Tick, Volume and footprint now use recorded trades on XYZ100 (`tape.js`). Two sources: our recorder (Worker `zafa-tape`, one row a minute) and, for older days, Hydromancer Reservoir (CC BY 4.0, credit on the chart and in the terms), imported daily by `update-tape.yml` into the GitHub release `tape-xyz100`. Details: `server/tape/README.md`.
+- The page loads up to 160,000 rows. Before them, and inside holes, Range and Renko are still estimated from 1 minute candles, between dotted lines; Tick and Volume skip the hole and mark it.
+- First hole: 21 December until the recorder started on 24 December. It closes when Reservoir publishes those days.
+- Other markets work as before.
 
 ### Range and Renko show history (2026-12-24)
 - Before: these bars were built only from trades received since the page opened, so a quiet market showed one candle.
