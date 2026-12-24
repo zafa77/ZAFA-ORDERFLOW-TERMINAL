@@ -17,7 +17,7 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Pages publishes. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 13 "passed" suites before any push.
+- `node scripts/build.mjs` must print 14 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
@@ -50,6 +50,17 @@ Public pages work on Paper with live Binance USD-M futures data (BTCUSDT); that 
 - Live `rt:` trades now also go into the candle map, so candles no longer vanish after 40,000 trades.
 - Bridge fix: a refused WebSocket client that reset its connection ended the whole bridge process. The owner's bridge needs the new code and a restart.
 - Tested on simulated data only (demo bridge), never on a live Rithmic feed.
+
+### Replay from any candle (2026-12-24)
+- Start: Replay window (choose on the chart, or a date in Romania time), or right-click a candle. Works on every source; `crFetch()` in `terminal.js` asks each one for candles by time range.
+- No look-ahead: `candle-replay.js` shows a candle only once it has closed at the replay time; the open one is built from smaller closed candles (`FINER`). Keep that rule and its tests.
+- One step = the next candle close. Speed = candles per second. Changing the timeframe keeps the replay time.
+- Replay account: each candle is played open, low/high, close (low first when it rose) through the smaller candles; waiting orders fill at their own price. Which side was hit first inside the smallest candle is an estimate.
+- Multi-chart: `multi.js` owns the clock and moves to the nearest close on any chart, after every chart has answered. No orders there.
+- Candles only: no footprint, delta by price, heatmap or session volume profile. The older recorded-session replay (last 4 hours) still has them.
+- Limits: Hyperliquid keeps only its last 5,000 candles per timeframe (about 3.5 days at 1m).
+- Tested with made-up Binance and Hyperliquid candles and the demo Rithmic bridge. Still to confirm on real Binance, Rithmic, cTrader and Alpaca data.
+- Also fixed: Multi-chart opened all charts at 1m for someone who had never saved a layout.
 
 ### Rithmic commercial conformance (2026-12-24)
 - Rithmic answered: the `anza:ZAFA Terminal` approval covers the owner only. A public product needs commercial conformance (3-4 weeks or more): 15 answers, attribution, then a check of screenshots by rapi@rithmic.com. No fee for the developer; commercial app names have no `anza:` prefix. Keep the current `--app-name` until they confirm the new one.
