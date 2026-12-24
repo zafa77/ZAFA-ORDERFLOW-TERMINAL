@@ -35,7 +35,7 @@ ok(A.isOpen(Date.UTC(2026,11,22,15))&&!A.isOpen(Date.UTC(2026,11,22,14,29))&&!A.
 // sources.js: on a public page (no zafa-bridge meta) nothing is sent to a source that has not approved it; the local page keeps all of them
 {const S=createRequire(import.meta.url)('../sources.js'),page=meta=>({querySelector:s=>meta&&s==='meta[name="zafa-bridge"]'?{}:null}),pub=page(false),loc=page(true);
  ok(!S.on('alpaca',pub)&&!S.on('binance',pub)&&S.on('alpaca',loc)&&S.on('binance',loc),'Alpaca and Binance only on the local page');
- ok(['us:QQQ','BTCUSDT','QQQUSDT'].every(k=>S.use(k,pub)==='BTC'&&S.use(k,loc)===k)&&['BTC','ETH','SOL','rt:NQ','ct:EURUSD'].every(k=>S.use(k,pub)===k),'closed instruments fall back to BTC on Hyperliquid, the others stay');
+ ok(['us:QQQ','BTCUSDT','QQQUSDT'].every(k=>S.use(k,pub)===(k==='BTCUSDT'?'BTC':'xyz:XYZ100')&&S.use(k,loc)===k)&&['xyz:GOLD','BTC','ETH','SOL','rt:NQ','ct:EURUSD'].every(k=>S.use(k,pub)===k),'closed instruments fall back to BTC or, for QQQ, the Nasdaq-100 contract on Hyperliquid, the others stay');
  ok(S.home(pub)==='BTC'&&S.home(loc)==='rt:MNQ','first chart');
  S.PUBLIC.binance=true;ok(S.home(pub)==='BTCUSDT'&&S.open('QQQUSDT',pub)&&!S.open('us:QQQ',pub),'one switch turns a source back on');S.PUBLIC.binance=false;
  const vm=await import('node:vm'),{readFileSync}=await import('node:fs'),code=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');

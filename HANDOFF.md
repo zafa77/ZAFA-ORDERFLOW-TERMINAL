@@ -10,7 +10,7 @@ Written 2026-12-21, when work moved from the owner's PC to cloud sessions (proje
 | Local bridge (`bridge/`) to Rithmic and cTrader | Owner's PC only, http://127.0.0.1:8770 | No. Code can be edited and its tests run, but nothing can connect to Rithmic or cTrader |
 | FIN Dashboard (separate site) | Repo `zafa77/FIN-DASHBOARD`, https://zafa77.github.io/FIN-DASHBOARD/ | Yes; it has its own `HANDOFF.md` |
 
-Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL); that is the place to check chart and indicator changes from the cloud.
+Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP500, GOLD); that is the place to check chart and indicator changes from the cloud.
 
 ## Working rules in the cloud
 
@@ -43,7 +43,8 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL); that is t
 ### Alpaca and Binance off on the public sites (2026-12-24)
 - Alpaca answered that a public app needs their written approval first, even with each user's own key. Binance was asked and has not answered. The owner chose to hide both on the public sites; Hyperliquid stays.
 - `sources.js` decides. A page with the `zafa-bridge` meta (served by ZAFA Bridge) keeps every source; any other page uses the `PUBLIC` switches. **After an approval: set `alpaca` or `binance` to `true` in `PUBLIC`, bump `sources.js?v=` in every page, and put the source back in the privacy text.** The connect-src lists in `terminal.html` and `_headers` still name their hosts.
-- New instrument `BTC` (Hyperliquid, tick 1) is the first chart on the public sites. A saved BTCUSDT, QQQUSDT or QQQ chart opens on it with the same timeframe and a note; drawings, alerts and layouts of the old instrument stay stored. The note and the Privacy page can delete a saved Alpaca key.
+- New instrument `BTC` (Hyperliquid, tick 1) is the first chart on the public sites. A saved BTCUSDT chart opens on it, QQQUSDT and QQQ open on `xyz:XYZ100`, with the same timeframe and a note; drawings, alerts and layouts of the old instrument stay stored. The note and the Privacy page can delete a saved Alpaca key.
+- `xyz:XYZ100`, `xyz:SP500` and `xyz:GOLD` (Hyperliquid HIP-3) are back in the list. They left on 2026-12-07 with the "futures only" redesign (23f0641); crypto came back a day later without them. They follow the index or gold and are labelled as not CME prices.
 - A Paper position left on a hidden instrument cannot be closed on the public site (no price); the note names it.
 - `scripts/ui-audit.mjs` switches Binance on for its synthetic feed.
 
