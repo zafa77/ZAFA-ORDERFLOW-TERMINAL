@@ -76,7 +76,10 @@ function backtest(bars,rule,{tick=1,pv=1,qty=1,commission=0,slippage=0,closedAll
       if(r.exit.maxBars&&j-ei+1>=r.exit.maxBars){x={i:j,price:b.c,reason:'Time'};break}}
     if(!x){trades.push(mk(s,ei,entry,{i:N-1,price:bars[N-1].c,reason:'Open'},true));break}
     trades.push(mk(s,ei,entry,x,false));k++;while(k<sig.length&&sig[k]<=x.i)k++;}
-  function mk(s,ei,entry,x,open){const pts=(x.price-entry)*dir,pnl=pts*pv*qty-2*commission*qty;return {signal:s,entryI:ei,exitI:x.i,side:r.side,entry,exit:x.price,ticks:Math.round(pts/tick*100)/100,pnl:Math.round(pnl*100)/100,reason:x.reason,both:!!x.both,open}}
+  function mk(s,ei,entry,x,open){const pts=(x.price-entry)*dir,cost=2*commission*qty,pnl=pts*pv*qty-cost;
+    // mae: worst open result inside the trade; after a stop the rest of that bar no longer counts
+    let bad=pts;for(let j=ei;j<=x.i;j++)if(j<x.i||x.reason!=='SL')bad=Math.min(bad,((dir>0?bars[j].l:bars[j].h)-entry)*dir);
+    return {mae:Math.round((bad*pv*qty-cost)*100)/100,signal:s,entryI:ei,exitI:x.i,side:r.side,entry,exit:x.price,ticks:Math.round(pts/tick*100)/100,pnl:Math.round(pnl*100)/100,reason:x.reason,both:!!x.both,open}}
   return {rule:r,signals:sig,trades,stats:stats(trades.filter(t=>!t.open))}}
 
 function stats(ts){let eq=0,peak=0,dd=0,gw=0,gl=0,w=0,l=0,streak=0,maxStreak=0;const curve=[];
