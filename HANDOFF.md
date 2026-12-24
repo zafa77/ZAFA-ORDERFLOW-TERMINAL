@@ -30,7 +30,6 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Footprint: rows about 15 px, candle beside its cells, bright cell = 3:1 diagonal imbalance, side mark = three in a row, gold frame = POC, delta and volume strip under the chart (setting "Delta and volume under the chart"). One giant print saturates instead of flattening the others (`barScale`). Profile modes keep no cell boxes. The price scale follows only the candles that have trades.
 - `zafa-flow-look` in localStorage marks the one-time move of saved settings to this look.
 - Footprint on Hyperliquid still starts when the page opens: the exchange gives no trade history to browsers.
-- `scripts/browser-qa.mjs` fails on `main` too (its market list does not know the Twelve Data entries); not caused by this change.
 
 ### Rithmic and Lucid
 - Rithmic conformance PASSED for app name `anza:ZAFA Terminal` (version 0.1.0). The bridge sends that name.
@@ -53,6 +52,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - The two forms on `community.html` now work: `POST /api/feedback`, Worker `zafa-feedback`, D1 database in the EU. How to read, close or delete a message: `server/feedback/README.md`.
 - No email field, on purpose: the site does not name its operator or a privacy contact yet. No notification is sent when a message arrives.
 - Only on zafaterminal.com. The old address and the local platform show a link to it.
+
+### Terms rewritten, questions and answers page (2026-12-24)
+- `terms.html` and `faq.html` say only what works today, in English and Romanian (two `data-lang` blocks: change both). When a source opens or closes, or real orders, accounts or payments reach the public site, change them in the same commit as `privacy.html`.
+- The owner asked for pages as professional as Senzoukria's. Their text may not be copied; ours is written from scratch. There are no sales terms, because nothing is sold: a paid plan needs its own terms first (price, renewal, cancellation, withdrawal, refunds, seller's details).
+- The Terms promise an answer within one month and a person's review when a leaderboard nickname is removed; the owner does this by hand. Keep the Rithmic notices in section 9. Not reviewed by a lawyer.
 
 ### "How it works" page and new footer (2026-12-24)
 - `how.html` explains ZAFA with diagrams: the way of each data source, what works today, the tools, the way of a Paper order, questions. Own layout and words.
