@@ -1,10 +1,10 @@
 # ZAFA Orderflow Terminal
 
-Static order-flow trading terminal (GitHub Pages, Paper only) plus a local Node bridge that connects it to Rithmic (R | Protocol API) and cTrader.
+Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages, Paper only) plus a local Node bridge that connects it to Rithmic (R | Protocol API) and cTrader.
 
 - Talk to the user in Romanian, short and plain.
 - For any browser work use Claude in Chrome (`mcp__claude-in-chrome__*`), never the built-in browser.
-- In a cloud session the owner's PC is off: read `HANDOFF.md` first, work on the public Pages site, never try the local bridge.
+- In a cloud session the owner's PC is off: read `HANDOFF.md` first, work on the public site, never try the local bridge.
 
 ## Layout
 
