@@ -100,12 +100,17 @@ body.zsite .xp-i.on,body.zsite .xp-i:hover{background:rgba(255,255,255,.06)}
 .herd-stage{height:420px}body.zsite button.stage{display:block;width:100%;border:0;background:none;padding:0;color:inherit}
 .final .stage{height:380px;margin:0 auto 6px;max-width:620px}
 @media (max-width:900px){.shop{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:52px}.shop-view canvas{height:320px}.game-box canvas{height:400px}.inside{padding-top:80px}.in-grid,.xp,.herd{grid-template-columns:minmax(0,1fr);gap:24px}.in-stage{height:54vh;min-height:360px}.in-step p{font-size:17px}.side{min-width:78px;padding:0 14px}.xp-stage{height:380px;order:-1}.xp-list{margin-left:0}.herd-stage{height:300px}.in-text{display:flex;flex-direction:column-reverse;gap:22px}.in-nav{margin:0}.in-nav .btn{padding:0 20px}.final .stage{height:300px}}
-@media (max-width:480px){.stat strong{font-size:25px}}
+@media (max-width:480px){.wrap{padding:0 20px}.stat{padding:20px 18px}.stat strong{font-size:22px}.in-nav{gap:10px}.xp-stage{height:320px}.hero-copy .eyebrow{font-size:11px;letter-spacing:.08em;padding:7px 12px;white-space:nowrap}}
+@media (min-width:481px) and (max-width:900px){.xp-stage{height:560px}}
+@media (max-width:374px){.hero{min-height:710px}}
+@media (max-width:345px){.stats{grid-template-columns:1fr}.hero-copy .eyebrow{letter-spacing:.02em}}
 /* short screens: the buttons stay above the balance */
-@media (max-height:860px) and (min-width:760px){.hero-copy{top:12vh}}
+@media (max-height:860px) and (min-width:760px){.hero-copy{top:max(92px,12vh)}}
+/* low screens (small laptops, phones on their side): a smaller headline, so the text stays clear of the bar and the beam */
+@media (max-height:700px) and (min-width:560px){h1{font-size:clamp(42px,min(7vw,11vh),92px);margin:16px 0 14px}.hero-copy p{margin-bottom:22px;max-width:560px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.hero-copy>*{opacity:1;transform:none}}
 body.zsite main.home{padding-top:0}
-</style><link rel="stylesheet" href="./site.css?v=4"><link rel="stylesheet" href="./holo.css?v=9"><link rel="stylesheet" href="./palette.css?v=2"></head><body>
+</style><link rel="stylesheet" href="./site.css?v=4"><link rel="stylesheet" href="./holo.css?v=10"><link rel="stylesheet" href="./palette.css?v=3"></head><body>
 <canvas id="aura" aria-hidden="true"></canvas>
 <main class="home">
 <section class="hero" aria-label="ZAFA"><canvas id="scene" aria-hidden="true"></canvas>
@@ -133,4 +138,4 @@ body.zsite main.home{padding-top:0}
 <div class="learn"><a data-herd="0" href="./academy.html"><h3><span data-ro="Academie">Academy</span> <span>→</span></h3><p data-ro="Lecții despre order flow, risc și execuție, plus exercițiul zilnic.">Lessons on order flow, risk and execution, plus a daily exercise.</p></a><a data-herd="2" href="./calendar.html"><h3>Calendar <span>→</span></h3><p data-ro="Știrile care mișcă piața, cu ora ta locală.">The news that moves the market, in your local time.</p></a><a data-herd="3" href="./community.html"><h3><span data-ro="Comunitate">Community</span> <span>→</span></h3><p data-ro="Feedback, idei și suport.">Feedback, ideas and support.</p></a></div></div></section>
 <section class="final"><div class="wrap"><button type="button" class="stage" aria-label="Move the ZAFA mark" data-ro-aria-label="Mișcă semnul ZAFA"><canvas id="mark" aria-hidden="true"></canvas></button><h2 data-ro="Gata de piață?">Ready for the market?</h2><p class="lead" style="margin:auto" data-ro="Deschide platforma și pune primul ordin în Paper, fără risc.">Open the platform and place your first order in Paper, with no risk.</p><div class="cta"><a class="btn primary" href="./terminal.html" data-ro="Deschide platforma →">Open platform →</a><a class="btn ghost" href="./academy.html" data-ro="Începe cu Academia">Start with the Academy</a></div></div></section>
 </main>
-<script src="./i18n.js?v=1"></script><script src="./sources.js?v=2"></script><script src="./site.js?v=5"></script><script src="./holo.js?v=7"></script><script src="./home.js?v=068"></script><script src="./fx.js?v=2"></script><script src="./story.js?v=3"></script><script src="./home-fx.js?v=4"></script><script src="./play.js?v=1"></script><script src="./palette.js?v=9"></script></body></html>
+<script src="./i18n.js?v=1"></script><script src="./sources.js?v=2"></script><script src="./site.js?v=5"></script><script src="./holo.js?v=7"></script><script src="./home.js?v=069"></script><script src="./fx.js?v=2"></script><script src="./story.js?v=3"></script><script src="./home-fx.js?v=4"></script><script src="./play.js?v=1"></script><script src="./palette.js?v=9"></script></body></html>

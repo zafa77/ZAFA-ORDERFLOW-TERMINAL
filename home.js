@@ -46,7 +46,7 @@ function buildMesh(def,edgeGap,innerGap){const w=def.w,h=def.h,cv=document.creat
   return {V,T,E:[...E.values()]}}
 // ---- scene
 const cv=$('scene'),ctx=cv.getContext('2d');const copy=document.querySelector('.hero-copy'),cta=copy.querySelector('.cta');let W=0,H=0,VH=0,dpr=1,low=0;
-function resize(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;VH=Math.min(H,innerHeight);low=copy.offsetTop+cta.offsetTop+cta.offsetHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+function resize(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;low=copy.offsetTop+cta.offsetTop+cta.offsetHeight;VH=Math.min(H,Math.max(innerHeight,low+180));cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize();
 let mx=0,my=0,MX=-9999,MY=-9999,heroVis=true;
 let moved=0,drawn=0;
