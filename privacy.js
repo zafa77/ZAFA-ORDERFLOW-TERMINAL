@@ -8,7 +8,7 @@ async function archives(){try{return [...new Set([...DBS,...(await indexedDB.dat
 function localKeys(){return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&isZafa(k))}
 // The export takes every ZAFA setting and journal; the import accepts only those. Never the Alpaca or Twelve Data key
 // (secrets, added again by hand) or the depth archive (market data).
-const SKIP=new Set(['zafa-btcusdt-usdm-depth-v1','zafa-alpaca-key-v1','zafa-twelve-key-v1','zafa-twelve-use-v1']),movable=k=>/^zafa-[a-z0-9]/.test(k)&&!SKIP.has(k),MAX=20e6;
+const SKIP=new Set(['zafa-btcusdt-usdm-depth-v1','zafa-alpaca-key-v1','zafa-twelve-key-v1','zafa-twelve-use-v1','zafa-ai-key-v1','zafa-ai-on-v1']),movable=k=>/^zafa-[a-z0-9]/.test(k)&&!SKIP.has(k),MAX=20e6;
 function movableKeys(){return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&movable(k))}
 function parseImport(text){const o=JSON.parse(text);if(o?.format!=='ZAFA_LOCAL_DATA_1'||!o.data||typeof o.data!=='object'||Array.isArray(o.data))throw Error('format');return Object.entries(o.data).filter(([k,v])=>movable(k)&&typeof v==='string')}
 function refresh(){$('alpacaKey').hidden=!ZafaSources.hasKey();try{$('localCount').textContent=String(localKeys().length)}catch{$('localCount').textContent=L('unavailable','indisponibil')}}
