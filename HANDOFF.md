@@ -45,6 +45,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - No email field, on purpose: the site does not name its operator or a privacy contact yet. No notification is sent when a message arrives.
 - Only on zafaterminal.com. The old address and the local platform show a link to it.
 
+### Terms rewritten, questions and answers page (2026-12-24)
+- `terms.html` and `faq.html` say only what works today, in English and Romanian (two `data-lang` blocks: change both). When a source opens or closes, or real orders, accounts or payments reach the public site, change them in the same commit as `privacy.html`.
+- The owner asked for pages as professional as Senzoukria's. Their text may not be copied; ours is written from scratch. There are no sales terms, because nothing is sold: a paid plan needs its own terms first (price, renewal, cancellation, withdrawal, refunds, seller's details).
+- The Terms promise an answer within one month and a person's review when a leaderboard nickname is removed; the owner does this by hand. Keep the Rithmic notices in section 9. Not reviewed by a lawyer.
+
 ### Privacy page rewritten (2026-12-24)
 - `privacy.html` says, for each kind of data, what, why and how long, in English and Romanian (two `data-lang` blocks: change both). It must match the code: update it in the same change as any new data, cookie, server or price source.
 - The owner chose to show their name (24 Dec 2026). contact@zafaterminal.com is forwarded by Cloudflare Email Routing to the owner's ZAFA Gmail. The page promises an answer within a month and deletion 12 months after a request is solved: the owner does this by hand. Not reviewed by a lawyer.

@@ -27,6 +27,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | cTrader on the public site (view only, no bridge) | `ct-web.js` (page), `server/ctrader/` (Cloudflare Worker `zafa-ctrader`, see its README) |
 | Community messages (`community.html`) | `community.js` (page), `server/feedback/` (Cloudflare Worker `zafa-feedback`, see its README for reading them) |
 | Game leaderboard on the home page | `game-board.js` (page), `server/game/` (Cloudflare Worker `zafa-game`, see its README) |
+| Terms, questions and answers, privacy: each must match what works today, EN and RO | `terms.html`, `faq.html`, `privacy.html` |
 | Economic calendar (`calendar.html`) | `calendar.js` shows `calendar-data.json`; `scripts/update-calendar.mjs` + `scripts/calendar-sources.mjs` refresh it daily through `.github/workflows/update-calendar.yml` |
 | Local bridge | `bridge/zafa-bridge.mjs`, `bridge/rithmic.mjs`, `bridge/proto.mjs`, `bridge/vault.mjs` |
 | Tests and tools | `scripts/*-tests.mjs`, `scripts/build.mjs`, `scripts/fake-rithmic.mjs`, `scripts/bridge-demo.mjs`, `scripts/conformance-check.mjs` |
