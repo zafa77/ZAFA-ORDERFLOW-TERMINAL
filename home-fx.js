@@ -1,5 +1,5 @@
 // ZAFA home effects, all original and synthetic: the fading background that follows the market, the glass candle, the
-// liquidity landscape, the terminal in layers, the bull that turns into a bear and the liquid metal mark.
+// terminal in layers, the bull that turns into a bear and the liquid metal mark.
 // They answer to the pointer and to clicks, never to scrolling (see fx.js).
 (()=>{'use strict';
 const F=window.ZafaFx,home=window.ZafaHome;if(!F||!home)return;
@@ -20,7 +20,7 @@ o+=(m>0.?T:C)*k*.5*exp(-3.*length(vec2((u.x-.5)*R.x/R.y,u.y-.02)));o+=(h(gl_Frag
   {hit:document.documentElement,px:460,fps:30,move:1.2,always:home.seen,gl:true,clock:14});
 function lean(d,f=.8){push=cl(push+d,-1.2,1.2);flash=f;aura.poke()}
 home.lean=lean;
-document.querySelectorAll('[data-push],[data-side]').forEach(b=>b.addEventListener('click',()=>lean((b.dataset.push==='1'||b.dataset.side==='buy')?.7:-.7)));
+document.querySelectorAll('[data-side]').forEach(b=>b.addEventListener('click',()=>lean(b.dataset.side==='buy'?.7:-.7)));
 
 // ---- glass candle: turns under the pointer; a click spins it open and story.js shows the footprint inside
 {const sec=$('inside'),cv=$('glassCanvas');if(sec&&cv){let open=0,to=0;
@@ -42,38 +42,6 @@ vec3 gw=mix(T,C,smoothstep(-.9,.3,p.x))*(.26+.5*k)*exp(-length(p*vec2(1.,.75))*1
  // the 2D chart hands over to the glass only once WebGL is known to work
  const probe=document.createElement('canvas').getContext('webgl');if(probe){sec.classList.add('glass');probe.getExtension('WEBGL_lose_context')?.loseContext()}
  sec.addEventListener('zafa:step',e=>{to=e.detail>0?1:0;ready();s.kick(1.2)});if(+sec.dataset.step>0){to=open=1}}}
-
-// ---- liquidity landscape: resting orders as mountains, price as the lit path between them
-{const cv=$('landCanvas'),sec=$('depth'),tag=$('landTag');if(cv&&sec){const walls=[];let hov=0,ground=null,side=1,lastA=0;const Z0=.7;
- const pr=(z)=>{let x=.55*Math.sin(z*.55)+.28*Math.sin(z*1.3+1);for(const w of walls)x-=Math.sign(w.x-w.p0)*.55*cl(w.a/1.9)*Math.exp(-((z-w.z)**2)*.5);return x};
- const HF=`uniform vec4 Wl[4];uniform vec3 P;
-float pr(float z){float x=.55*sin(z*.55)+.28*sin(z*1.3+1.);for(int i=0;i<4;i++)x-=sign(Wl[i].x)*.55*clamp(Wl[i].z/1.9,0.,1.)*exp(-(z-Wl[i].y)*(z-Wl[i].y)*.5);return x;}
-float hg(vec2 w,float c){float d=abs(w.x-c);float e=pow(n(vec2(floor(w.x*3.)*7.3,w.y*.35))*.6+n(vec2(w.x*3.2,w.y*.7))*.5,2.6)*1.9;e*=smoothstep(.12,.9,d)*(1.-smoothstep(3.6,6.,abs(w.x))*.55);
-for(int i=0;i<4;i++){vec2 q=w-vec2(Wl[i].x+sign(Wl[i].x)*.35,Wl[i].y);float r=length(q);e+=Wl[i].z*exp(-dot(q*vec2(1.5,1.1),q*vec2(1.5,1.1))*3.2)*smoothstep(.05,.5,d);float g=Wl[i].w;e+=.28*exp(-(r-g*3.4)*(r-g*3.4)*9.)*exp(-g*1.7)*step(.001,g)*smoothstep(.05,.4,d);}
-vec2 q=w-P.xy;e+=P.z*.5*exp(-dot(q,q)*2.6)*smoothstep(.1,.6,d);return e;}`;
- const s=stage(cv,st=>{const g=F.gl(cv);if(!g)return null;
-  const P=F.program(g,'precision highp float;attribute vec2 a;uniform float t,asp;uniform vec2 M;'+F.NOISE+HF+`varying vec3 v;varying vec2 w;
-vec4 pj(vec3 p){float a=(M.x-.5)*.34;p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;p.y-=1.75;p.z-=4.3;p.yz=mat2(cos(.36),sin(.36),-sin(.36),cos(.36))*p.yz;return vec4(p.x*1.55/asp,p.y*1.55,-p.z*1.002-.1,-p.z);}
-void main(){w=vec2(a.x,a.y-t*.7);float c=pr(w.y),y=hg(w,c)*(1.-smoothstep(1.2,3.,a.y)*.85);v=vec3(a.x-c,y,a.y);gl_Position=pj(vec3(a.x,y,a.y));}`,
-  'precision highp float;varying vec3 v;varying vec2 w;uniform vec2 R;uniform vec3 P;'+F.NOISE+`void main(){float y=v.y;vec3 s=mix(T,C,step(0.,v.x));vec3 c=mix(B*1.1,mix(s,V,.45)*.55,smoothstep(0.,.45,y));c=mix(c,s,smoothstep(.3,.9,y));c=mix(c,G*1.15,smoothstep(1.05,1.9,y));
-float g=smoothstep(.93,1.,fract(w.y*4.)),x=smoothstep(.9,1.,fract(w.x*6.));c+=s*(g*.26+x*.12)*(.25+min(y,1.5));vec2 q=w-P.xy;c+=s*P.z*.35*exp(-dot(q,q)*2.);
-float f=smoothstep(2.,-7.8,v.z);c+=smoothstep(.07,.0,abs(v.x))*(1.-f)*.95+s*.25*exp(-abs(v.x)*5.)*(1.-f);
-float al=(1.-pow(f,2.2))*(1.-smoothstep(5.2,8.,abs(w.x)))*smoothstep(0.,.16,gl_FragCoord.y/R.y);gl_FragColor=vec4(min(c,1.)*al,al);}`);
-  const X=230,Z=170,a=[],ix=[];for(let j=0;j<Z;j++)for(let i=0;i<X;i++)a.push(-8+16*i/(X-1),-9+12.5*j/(Z-1));for(let j=0;j<Z-1;j++)for(let i=0;i<X-1;i++){const q=j*X+i;ix.push(q,q+1,q+X,q+1,q+X+1,q+X)}
-  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(a),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);g.enable(g.DEPTH_TEST);g.useProgram(P.p);
-  const W=new Float32Array(16);
-  return (st,dt)=>{lastA=(st.x-.5)*.34;let busy=false;if(st.over)aim(st);else ground=null;const hp=ground?1:0;hov=ap(hov,hp,6,dt);if(hov!==hp)busy=true;
-   W.fill(0);walls.forEach((w,i)=>{w.age+=reduce?9:dt;w.a=w.amp*(1-Math.exp(-4.5*w.age)*Math.cos(8*w.age));if(w.age<2.5)busy=true;W.set([w.x,w.z,w.a,w.age],i*4)});
-   g.viewport(0,0,cv.width,cv.height);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.uniform1f(P.u('t'),st.clock);g.uniform1f(P.u('asp'),cv.width/cv.height);g.uniform2f(P.u('M'),st.x,st.y);g.uniform2f(P.u('R'),cv.width,cv.height);g.uniform4fv(P.u('Wl[0]'),W);
-   const h=ground||s.lastG||[0,-99];if(ground)s.lastG=ground;g.uniform3f(P.u('P'),h[0],h[1],hov);g.drawElements(g.TRIANGLES,ix.length,g.UNSIGNED_SHORT,0);return busy}},{hit:sec,gl:true,clock:6});
- // where the pointer meets the ground: undo the projection of the shader above
- function aim(st){const asp=st.W/st.H,nx=(st.px*2-1)*asp/1.55,ny=(1-st.py*2)/1.55,c=Math.cos(.36),q=Math.sin(.36);let y=c*ny-q,z=-q*ny-c,k=-1.75/y;if(y>=-.02||k<0||k>16){ground=null;tag.hidden=true;return}
-  const X=nx*k,Z=z*k+4.3,a=lastA,ca=Math.cos(a),sa=Math.sin(a),x=ca*X-sa*Z,zz=sa*X+ca*Z,wz=zz-st.clock*Z0;if(Math.abs(x)>6||zz>2.4){ground=null;tag.hidden=true;return}
-  ground=[x,wz];side=x>pr(wz)?-1:1;tag.hidden=false;tag.style.transform=`translate(${cl(st.px*st.W+18,8,Math.max(8,st.W-tag.offsetWidth-8))}px,${cv.offsetTop+st.py*st.H-46}px)`;tag.className='land-tag '+(side>0?'buy':'sell');
-  tag.textContent=(side>0?tr('Add a buy wall','Pune un zid de cumpărare'):tr('Add a sell wall','Pune un zid de vânzare'))+' · '+(Math.round((26480+x*6)*4)/4).toFixed(2)}
- function wall(x,z){const p0=0;x=Math.sign(x)*Math.max(.5,Math.abs(x));walls.push({x,z,p0,amp:1.55+Math.random()*.5,a:0,age:0});if(walls.length>4)walls.shift();lean(x<0?.55:-.55,.5);s.kick(3.2)}
- s.left=()=>{tag.hidden=true;ground=null};
- sec.addEventListener('click',e=>{const b=e.target.closest('[data-wall]');if(b){wall(+b.dataset.wall>0?-1.5-Math.random():1.5+Math.random(),-1.2-s.clock*Z0-Math.random()*1.5);return}if(e.target.closest('a,button')||!s.paint)return;s.point(e);aim(s);if(ground)wall(...ground);if(e.pointerType==='touch'){tag.hidden=true;ground=null}})}}
 
 // ---- the terminal in layers: hover spreads it, a click keeps it open, each feature lights its own layer
 {const box=$('xp'),root=$('xpStack'),items=[...document.querySelectorAll('.xp-i')],btn=$('xpToggle');if(box&&root){
