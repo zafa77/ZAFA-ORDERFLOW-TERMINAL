@@ -128,6 +128,18 @@ const br=sent.filter(s=>s.name==='RequestBracketOrder').at(-1).m;eq([br.bracket_
  const at=sent.filter(x=>x.name==='RequestNewOrder').at(-1).m;eq([at.transaction_type,at.price_type,at.trigger_price,Number(at.quantity_64)],['SELL','STOP_MARKET',20980,2],'SL attached as a sell stop for the whole position');
  await rejects(bridge.ops.attach({account:'ACC1',symbol:'MNQZ6',exchange:'CME',kind:'sl',price:20970}),/already has a SL/,'one SL per position');
  control.last=21000;}
+// a waiting entry tells the page its SL/TP; moving the entry moves them, and the legs after the fill use the moved prices
+{bridge.session.route('order','InstrumentPnLPositionUpdate',{account_id:'ACC1',symbol:'MNQZ6',exchange:'CME',net_quantity:0});await wait(20);
+ const seen=[],c={open:true,send:x=>{if(x.ev==='order')seen.push(x.data)}};bridge.clients.add(c);
+ const {basket}=await bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'limit',qty:1,price:20980,sl:20970,tp:21000});await wait(20);
+ const at=()=>{const o=seen.filter(x=>x.basket===basket).at(-1);return [o.price,o.sl,o.tp]};eq(at(),[20980,20970,21000],'waiting entry carries its SL/TP');
+ await bridge.ops.modify({account:'ACC1',basket,price:20960});await wait(20);eq(at(),[20960,20950,20980],'SL/TP follow the moved entry');
+ eq((await bridge.ops.hello()).snapshot.orders.filter(o=>o.basket===basket).map(o=>[o.sl,o.tp]),[[20950,20980]],'a reloaded page gets them too');
+ const m0=sent.filter(x=>x.name==='RequestModifyOrder').length,n=x=>bridge.session.route('order','RithmicOrderNotification',{account_id:'ACC1',symbol:'MNQZ6',exchange:'CME',...x});
+ n({basket_id:basket,status:'complete',completion_reason:'Fill',total_fill_size_64:1});eq(seen.filter(x=>x.basket===basket).at(-1).sl,undefined,'gone from the entry once it filled');
+ bridge.last.set('MNQZ6',{p:20959,t:Date.now()});n({basket_id:basket+'S',original_basket_id:basket,transaction_type:'SELL',price_type:'STOP_MARKET',quantity_64:1,trigger_price:20949,status:'open'});await wait(20);
+ eq(sent.filter(x=>x.name==='RequestModifyOrder').slice(m0).map(x=>x.m.trigger_price),[20950],'the SL leg goes to the moved price, not the old one');
+ bridge.session.route('order','InstrumentPnLPositionUpdate',{account_id:'ACC1',symbol:'MNQZ6',exchange:'CME',net_quantity:0});await wait(20);bridge.clients.delete(c);bridge.last.set('MNQZ6',{p:21000,t:Date.now()})}
 control.fail=true;await rejects(bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'sell',type:'limit',qty:1,price:21010,sl:21030}),/RMS/,'broker reject surfaces');control.fail=false;
 await rejects(bridge.ops.rules({account:'ACC1',rules:{maxContracts:2}}).then(()=>bridge.ops.order({account:'ACC1',symbol:'MNQZ6',exchange:'CME',side:'buy',type:'market',qty:3,sl:20990})),/2 contracte/,'rules update applies');
 const k=await bridge.ops.kill({account:'ACC1'});eq(k.lock.kind,'kill');ok(sent.some(s=>s.name==='RequestCancelAllOrders'),'kill cancels all');
@@ -194,6 +206,8 @@ await bridge.close();
  await b.ops.cancel({account:'ct:111',basket:'tp:501'});eq(ctSent.at(-1).payload,{ctidTraderAccountId:111,positionId:501,stopLoss:1.0785},'removing TP keeps SL');
  await b.ops.ctSubscribe({name:'XAUUSD'});await wait(10);await b.ops.order({account:'ct:111',symbol:'ct:XAUUSD',side:'sell',type:'limit',qty:0.1,price:2655,sl:2665,tp:2640});
  const lo=ctSent.filter(m=>m.payloadType===2106).at(-1).payload;eq([lo.orderType,lo.volume,lo.limitPrice,lo.stopLoss,lo.takeProfit],[2,1000,2655,2665,2640],'limit order with absolute SL/TP');
+ await wait(10);{const w=()=>evs.filter(e=>e.ev==='order'&&e.data.type==='limit'&&e.data.working&&!String(e.data.basket).includes(':')).at(-1).data,o=w();eq([o.price,o.sl,o.tp],[2655,2665,2640],'waiting cTrader order carries its SL/TP');
+  await b.ops.modify({account:'ct:111',basket:o.basket,price:2657});const am=ctSent.filter(m=>m.payloadType===2109).at(-1).payload;eq([am.limitPrice,am.stopLoss,am.takeProfit],[2657,2667,2642],'moving it sends the SL/TP again, moved with it')}
  ctControl.reject=true;await rejects(b.ops.order({account:'ct:111',symbol:'ct:EURUSD',side:'sell',type:'market',qty:0.1}),/NOT_ENOUGH_MONEY/,'broker error surfaces');ctControl.reject=false;
  await b.ops.flatten({account:'ct:111',symbol:'ct:EURUSD'});await wait(10);eq(ctSent.filter(m=>m.payloadType===2111).at(-1).payload,{ctidTraderAccountId:111,positionId:501,volume:5000000},'flatten closes the position');
  eq(evs.filter(e=>e.ev==='position').at(-1).data.qty,0,'flat after close');{const cf=evs.filter(e=>e.ev==='fill').at(-1).data;eq([cf.closed,cf.pnl],[true,-4.5],'closing fill carries realised P&L (gross + commission)');eq(evs.filter(e=>e.ev==='pnl'&&e.data.account==='ct:111').at(-1).data.balance,9995.5,'balance updated from the closing deal')}ok(evs.filter(e=>e.ev==='order'&&e.data.basket==='sl:501').at(-1).data.working===false,'SL line removed after close');

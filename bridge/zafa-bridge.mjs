@@ -120,7 +120,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     s.on('trade',t=>{last.set(t.symbol,{p:t.p,t:now()});broadcast('trade',t)});
     s.on('bbo',b=>{const l=last.get(b.symbol);if(l)l.t=now();else if(b.bid>0&&b.ask>0)last.set(b.symbol,{p:(b.bid+b.ask)/2,t:now()});broadcast('bbo',b)});
     s.on('book',b=>{const l=last.get(b.symbol);if(l)l.t=now();broadcast('book',b)});
-    s.on('order',o=>{broadcast('order',o);snapBracket(s,o)});s.on('fill',f=>{log('fill',f.side,f.qty,f.symbol,'@',f.price);broadcast('fill',f)});
+    s.on('order',o=>{broadcast('order',withExits(o));snapBracket(s,o)});s.on('fill',f=>{log('fill',f.side,f.qty,f.symbol,'@',f.price);broadcast('fill',f)});
     s.on('reject',r=>{log('reject',r.symbol,r.text);broadcast('reject',r)});
     s.on('position',p=>{broadcast('position',p);if(!p.qty)cleanupFlat(s,p)});
     s.on('pnl',p=>{broadcast('pnl',p);const g=guard(p.account),lk=g.observe(p);if(lk){log('RISK LOCK',p.account,lk.reason);persist();flattenAll(p.account,'risk lock').catch(e=>log('flatten failed:',e.message));broadcast('lock',{account:p.account,lock:lk})}});
@@ -172,6 +172,13 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     async ctFlatten(m){const s=needCt(),account=String(m.account);log('cTrader flatten',m.symbol||'all');await s.cancelAll({account,symbol:m.symbol}).catch(()=>{});await s.flatten({account,symbol:m.symbol});return true},
     async ctKill(m){const account=String(m.account);ctKilled.add(account);if(ct?.connected){await ct.cancelAll({account}).catch(e=>log('cancel all failed:',e.message));await ct.flatten({account}).catch(e=>log('flatten failed:',e.message))}const lk={kind:'kill',reason:'STOP TOTAL · until the bridge restarts'};broadcast('lock',{account,lock:lk});return {account,lock:lk}}
   };
+  // an entry that is still waiting carries the SL/TP it will get after the fill, so the chart can draw them
+  const withExits=o=>{const w=wanted.get(o.basket);return w&&o.working&&!o.filled?{...o,sl:w.sl,tp:w.tp}:o};
+  const snapshotOf=s=>{const v=s.snapshot();return {...v,orders:v.orders.map(withExits)}};
+  // moves an order; the SL/TP of a waiting entry keep their distance (Rithmic measures them from the fill, the exact prices here must follow)
+  async function moveOrder(s,account,basket,price){const o=s.orders.get(basket),from=o?.price,w=wanted.get(basket);await s.modify({account,basket,price});
+    if(!w||!(from>0)||wanted.get(basket)!==w)return;const tick=FUTURES[rootOf(o.symbol)]?.tick;if(!tick)return;
+    for(const k of ['sl','tp'])if(w[k]!=null)w[k]=Math.round((w[k]+price-from)/tick)*tick;const cur=s.orders.get(basket);if(cur)broadcast('order',withExits(cur))}
   function snapBracket(s,o){
     const w=o.parent&&wanted.get(o.parent);if(!w||!o.working||!/^(open|trigger pending)$/i.test(String(o.status||''))||o.price==null)return;
     const k=o.type==='stop'?'sl':o.type==='limit'?'tp':null;if(!k||w[k]==null||w.done.has(k))return;w.done.add(k);if(w.done.size>=(w.sl!=null)+(w.tp!=null))wanted.delete(o.parent);
@@ -203,7 +210,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       log('order',account,o.side,o.qty,symbol,o.type,o.price??'',o.sl?'SL '+o.sl:'',o.tp?'TP '+o.tp:'');
       if(o.sl!=null||o.tp!=null){const st=o.sl!=null?Math.max(1,g.ticks(symbol,ref,o.sl)):0,tt=o.tp!=null?Math.max(1,g.ticks(symbol,ref,o.tp)):0;
         const r=await s.bracketOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,stopTicks:st,targetTicks:tt,tag:'zafa'});
-        if(r?.basket){wanted.set(r.basket,{account,sl:o.sl??null,tp:o.tp??null,done:new Set()});for(const x of s.orders.values())if(x.parent===r.basket)snapBracket(s,x)}return r}
+        if(r?.basket){wanted.set(r.basket,{account,sl:o.sl??null,tp:o.tp??null,done:new Set()});for(const x of s.orders.values())if(x.parent===r.basket)snapBracket(s,x);const e=s.orders.get(r.basket);if(e?.working)broadcast('order',withExits(e))}return r}
       return await s.newOrder({account,symbol,exchange,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:'zafa'})}}
   const copyQty=(f,q)=>{const n=f.mode==='fixed'?f.value:Math.floor(q*f.value+1e-9);return Math.max(0,Math.min(f.max,n))};
   const copyNote=(account,symbol,text)=>{log('copier skipped',account+':',text);broadcast('reject',{account,symbol:String(symbol||''),text:'Copier: '+text})};
@@ -215,7 +222,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     if(attached.has(o.basket))for(const a of following(o.account))for(const x of s.orders.values())if(x.working&&x.account===a&&x.symbol===o.symbol&&x.side===o.side&&x.type===o.type&&attached.has(x.basket))out.push({account:a,basket:x.basket});
     return out}
   const ops={
-    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),ctrader:{enabled:true,remembered:vault.has(),rememberSupported:!!vault.enabled,live:!!opts.ctraderLive,connected:!!ct?.connected,snapshot:ct?.connected?ct.snapshot():null},rithmic:!!schema,connected:!!session?.connected,snapshot:session?.connected?{...session.snapshot(),guards:session.accounts.map(a=>guardView(a.id)),copier}:null}},
+    async hello(){return {gateway:opts.gateway,app:opts.appName,approved:!!opts.approved,reconnecting:!!session?.reconnecting,contracts:Object.entries(FUTURES).map(([root,f])=>({root,...f})),ctrader:{enabled:true,remembered:vault.has(),rememberSupported:!!vault.enabled,live:!!opts.ctraderLive,connected:!!ct?.connected,snapshot:ct?.connected?ct.snapshot():null},rithmic:!!schema,connected:!!session?.connected,snapshot:session?.connected?{...snapshotOf(session),guards:session.accounts.map(a=>guardView(a.id)),copier}:null}},
     async systems(){if(!schema)return [];return await systems(schema,opts.gateway)},
     ...ctOps,
     async login(m){
@@ -225,7 +232,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
       if(session?.connected||session?.reconnecting){password=null;throw Error('Ești deja conectat.')}
       const s=new Session({schema,url:opts.gateway,appName:opts.appName,appVersion:opts.appVersion});wire(s);
       try{log('login',system,keep?'(auto-reconnect on; credentials kept in memory only, never logged)':'(credentials not logged)');trace('bridge','note','UserLogin',{system,auto_reconnect:keep});const snap=await s.login({user,password,system,keep});session=s;broadcast('status',{state:'logged-in',system,autoReconnect:keep});
-        return {...snap,guards:snap.accounts.map(a=>guardView(a.id))}}
+        return {...snap,orders:(snap.orders||[]).map(withExits),guards:snap.accounts.map(a=>guardView(a.id))}}
       catch(e){s.removeAllListeners();const msg=String(e.message);throw Error(password?msg.split(password).join('***'):msg)}
       finally{password=null}
     },
@@ -255,7 +262,7 @@ export function createBridge(opts,{schema,Session=RithmicSession,CTSession=CTrad
     async modify(m){if(isCt(m))return await ctOps.ctModify(m);const s=need(),account=String(m.account),o=s.orders.get(String(m.basket));if(!o)throw Error('Ordin necunoscut.');const price=Number(m.price),spec=FUTURES[rootOf(o.symbol)],l=last.get(o.symbol);
       if(!(price>0)||!spec||Math.abs(price/spec.tick-Math.round(price/spec.tick))>1e-6)throw Error('Preț invalid pentru tick-ul contractului.');
       if(!l||Math.abs(price-l.p)/l.p*100>guard(account).rules.maxDeviationPct)throw Error('Preț prea departe de piață.');
-      log('modify',o.basket,price);await s.modify({account,basket:o.basket,price});if(account===copier.leader&&copier.on)for(const c of counterparts(o)){log('copier modify',c.account,c.basket,price);s.modify({account:c.account,basket:c.basket,price}).catch(e=>copyNote(c.account,o.symbol,'could not move the copy: '+e.message))}return true},
+      log('modify',o.basket,price);await moveOrder(s,account,o.basket,price);if(account===copier.leader&&copier.on)for(const c of counterparts(o)){log('copier modify',c.account,c.basket,price);moveOrder(s,c.account,c.basket,price).catch(e=>copyNote(c.account,o.symbol,'could not move the copy: '+e.message))}return true},
     // add a SL or TP to an open position (no bracket): a closing stop/limit for the whole position
     async attach(m){const kind=m.kind==='tp'?'tp':'sl',price=Number(m.price);if(!(price>0))throw Error('Invalid price.');if(!isCt(m)&&!m.noCopy&&String(m.account)===copier.leader&&copier.on){const r=await ops._attachOne(m);for(const a of following(String(m.account)))if(session&&positionOf(a,String(m.symbol)))ops._attachOne({...m,account:a}).catch(e=>copyNote(a,m.symbol,'could not add the '+kind.toUpperCase()+': '+e.message));return r}return await ops._attachOne(m)},
     async _attachOne(m){const kind=m.kind==='tp'?'tp':'sl',price=Number(m.price);if(!(price>0))throw Error('Invalid price.');

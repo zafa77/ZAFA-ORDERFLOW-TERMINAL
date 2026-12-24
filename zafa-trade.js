@@ -144,7 +144,7 @@ function liveAcc(a){
     cancelAll(){return res(bridge.req('cancelAll',{account:a.id}))},
     flatten(){const k=c();return res(k?bridge.req('flatten',{account:a.id,symbol:k.symbol,exchange:k.exchange}):bridge.req('flatten',{account:a.id}))},
     kill(){return res(bridge.req('kill',{account:a.id}).then(g=>{bridge.guards.set(a.id,g)}))},
-    orders(){const k=c();if(!k)return [];return [...bridge.orders.values()].filter(o=>o.working&&o.account===a.id&&o.symbol===k.symbol).map(o=>({id:o.basket,side:o.side,type:o.type,qty:Math.max(0,(o.qty||0)-(o.filled||0)),price:o.price,tag:o.bracket?'bracket':''}))},
+    orders(){const k=c();if(!k)return [];return [...bridge.orders.values()].filter(o=>o.working&&o.account===a.id&&o.symbol===k.symbol).map(o=>({id:o.basket,side:o.side,type:o.type,qty:Math.max(0,(o.qty||0)-(o.filled||0)),price:o.price,tag:o.bracket?'bracket':'',...pendExits(o)}))},
     position(){const k=c(),p=k&&bridge.positions.get(a.id+'|'+k.symbol);return {qty:p?.qty||0,avg:p?.avg||0,open:p?.openPnL??0}},
     metrics(){const p=bridge.pnl.get(a.id),g=bridge.guards.get(a.id);return {balance:p?.balance,day:p?.dayPnL,open:p?.openPnL,threshold:g?.threshold,lock:g?.lock}},
     fills(){return bridge.fills.filter(f=>f.account===a.id).slice(0,60).map(f=>({t:f.t,sym:f.symbol,side:f.side,qty:f.qty,price:f.price,pnl:null}))},
@@ -164,7 +164,7 @@ function ctAcc(a){
     cancelAll(){return res(bridge.req('cancelAll',{account:a.id}))},
     flatten(){const k=c();return res(bridge.req('flatten',{account:a.id,symbol:k?.symbol}))},
     kill(){return res(bridge.req('kill',{account:a.id}).then(g=>{bridge.guards.set(a.id,g)}))},
-    orders(){const k=c();if(!k)return [];return [...bridge.orders.values()].filter(o=>o.working&&o.account===a.id&&o.symbol===k.symbol&&o.price!=null).map(o=>({id:o.basket,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:o.bracket?'bracket':''}))},
+    orders(){const k=c();if(!k)return [];return [...bridge.orders.values()].filter(o=>o.working&&o.account===a.id&&o.symbol===k.symbol&&o.price!=null).map(o=>({id:o.basket,side:o.side,type:o.type,qty:o.qty,price:o.price,tag:o.bracket?'bracket':'',...pendExits(o)}))},
     position(){const k=c(),p=k&&bridge.positions.get(a.id+'|'+k.symbol);return {qty:p?.qty||0,avg:p?.avg||0,open:p?.openPnL??0}},
     metrics(){const p=bridge.pnl.get(a.id),g=bridge.guards.get(a.id);return {balance:p?.balance,day:p?.dayPnL,open:p?.openPnL,threshold:null,lock:g?.lock}},
     fills(){return bridge.fills.filter(f=>f.account===a.id).slice(0,60).map(f=>({t:f.t,sym:f.symbol,side:f.side,qty:f.qty,price:f.price,pnl:null}))},
@@ -304,6 +304,8 @@ function previewRows(s,g){
         :{kind:'pv',id,price:p,color:k==='tp'?COL.tp:COL.sl,pill:'+'+k.toUpperCase(),text:L('drag to add','trage ca să adaugi'),ghost:true,off:true})}}
   return rows;
 }
+// SL/TP the bridge reports on a waiting entry of a real account
+function pendExits(o){return pos(o.sl)||pos(o.tp)?{sl:o.sl,tp:o.tp,entry:true}:{}}
 function pill(ctx,g,r,y){
   // [ qty | text ] [ ✕ ]  — like TradingView's chart-trading labels
   ctx.font='700 11px system-ui,Arial,sans-serif';const pw=Math.max(18,ctx.measureText(r.pill).width+12);ctx.font='600 11px system-ui,Arial,sans-serif';const tw=ctx.measureText(r.text).width+14,xw=r.kind==='order'||r.kind==='pos'||r.x?20:0;
@@ -322,13 +324,13 @@ function draw(ctx,g){
     const rows=[];if(p.qty&&pos(p.avg))rows.push({kind:'pos',price:p.avg,color:COL.pos,pill:String(Math.abs(p.qty)),text:(p.qty>0?'Long':'Short')+' · '+money(p.open)+(mg.be.on||mg.trail.on?' · '+[mg.be.on?'BE':'',mg.trail.on?'TRAIL':''].filter(Boolean).join('+'):''),id:'pos'});
     for(const o of acc.orders(s)){const moving=ticket.drag?.id===o.id;const price=moving?ticket.drag.price:o.price;if(!pos(price))continue;const tag=o.tag==='bracket'?'':o.tag;const closing=p.qty&&pos(p.avg)&&(o.side==='buy')===(p.qty<0),pvv=acc.pv(s),q2=Math.min(o.qty,Math.abs(p.qty)),res=closing&&pos(pvv)?(price-p.avg)*Math.sign(p.qty)*q2*pvv:null,tk=closing?Math.round(Math.abs(price-p.avg)/tickOf()):0;rows.push({kind:'order',id:o.id,price,color:COL[o.side],pill:String(o.qty),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':o.type==='limit'?'Limit':'Market')+(tag?' · '+tag:'')+(res!==null?' · '+(res>=0?'+':'−')+Math.abs(res).toFixed(2)+' $ · '+tk+' ticks':''),moving});
       /* SL/TP waiting on a pending entry: drawn now so they can be moved before the fill; they follow the entry when it moves */
-      if(o.entry&&acc.setExit){const pvv2=acc.pv(s);for(const k of ['sl','tp']){const xid=o.id+':'+k,mv=ticket.drag?.id===xid;let xp=mv?ticket.drag.price:o[k];if(!mv&&moving&&pos(xp))xp=xp+price-o.price;if(!pos(xp))continue;const n2=Math.round(Math.abs(xp-price)/tickOf()),usd=pos(pvv2)?' · '+(k==='tp'?'+':'−')+(Math.abs(xp-price)*o.qty*pvv2).toFixed(2)+' $':'';rows.push({kind:'att',id:xid,price:xp,color:k==='tp'?COL.tp:COL.sl,pill:k.toUpperCase(),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':'Limit')+' · '+n2+' ticks'+usd,moving:mv,x:true})}}}
+      if(o.entry){const pvv2=acc.pv(s);for(const k of ['sl','tp']){const xid=o.id+':'+k,mv=ticket.drag?.id===xid;let xp=mv?ticket.drag.price:o[k];if(!mv&&moving&&pos(xp))xp=xp+price-o.price;if(!pos(xp))continue;const n2=Math.round(Math.abs(xp-price)/tickOf()),usd=pos(pvv2)?' · '+(k==='tp'?'+':'−')+(Math.abs(xp-price)*o.qty*pvv2).toFixed(2)+' $':'';rows.push({kind:'att',id:xid,price:xp,color:k==='tp'?COL.tp:COL.sl,pill:k.toUpperCase(),text:(o.side==='buy'?'Buy ':'Sell ')+(o.type==='stop'?'Stop':'Limit')+' · '+n2+' ticks'+usd,moving:mv,x:!!acc.setExit,fixed:!acc.setExit})}}}
     if(!closed)rows.push(...previewRows(s,g));
     ticket.ask=null;if(s.startsWith('ct:')){const q=quoteNow();if(q.ok&&pos(q.ask)&&q.ask>q.bid){const y=g.Y(q.ask);if(y>=g.top&&y<=g.bottom){ticket.ask={y,price:q.ask};ctx.strokeStyle='#ff8a9a';ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.setLineDash([1,3]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}}}
     // labels at (nearly) the same price go side by side, leftwards, instead of covering each other
     const placed=[],put=(r,y)=>{let right=g.right-EDGE;for(const q of placed)if(Math.abs(q.y-y)<18&&right>q.x0-6)right=q.x0-6;r.right=right;const h=pill(ctx,g,r,y);placed.push({y,x0:h.x0});return h};
     for(const r of rows){const y=g.Y(r.price);if(!(y>=g.top&&y<=g.bottom))continue;if(r.off){ctx.strokeStyle=r.color;ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;ticket.hits.push(put(r,y));continue}ctx.strokeStyle=r.color;ctx.globalAlpha=r.ghost?.7:1;ctx.lineWidth=r.moving?2:1;ctx.setLineDash(r.kind==='pos'?[]:r.ghost?[2,3]:[6,4]);ctx.beginPath();ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(g.right,Math.round(y)+.5);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
-      ticket.hits.push(put(r,y))}
+      ticket.hits.push({...put(r,y),fixed:!!r.fixed})}
     ctx.restore();
   }else{
     ctx.save();ctx.font='700 10px system-ui,Arial,sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
@@ -337,7 +339,7 @@ function draw(ctx,g){
     ctx.restore();
   }
 }
-function hitAt(x,y){for(const h of ticket.hits){if(h.kind==='pos'){if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};continue}if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(!h.off&&Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
+function hitAt(x,y){for(const h of ticket.hits){if(h.fixed)continue;if(h.kind==='pos'){if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};continue}if(h.cx&&Math.abs(x-h.cx)<=10&&Math.abs(y-h.y)<=9)return {...h,part:'x'};if(!h.off&&Math.abs(y-h.y)<=4||x>=h.x0&&x<=h.x1&&Math.abs(y-h.y)<=9)return {...h,part:'line'}}return null}
 // dragging a preview line edits the ticket (no order is sent)
 function applyPreview(id,price){const t=tickOf(),sg=ticket.side==='buy'?1:-1;
   if(id==='pv-entry'){const old=entryRef();$('ztPrice').value=fmtP(price);ticket.type=kindAt(ticket.side,price);if(pos(old))for(const k of ['sl','tp'])if(pos(ticket.anchor[k]))setExit(k,ticket.anchor[k]+price-old)}
@@ -733,5 +735,5 @@ async function manage(){
 setInterval(()=>{manage().catch(()=>{mgState.busy=false})},500);
 
 if(ui.build()){setupChart();setupDOM();if(meta)bridge.open();const fromHash=()=>{if(location.hash==='#trade'){ui.toggle(true);window.history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',fromHash);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fromHash);else setTimeout(fromHash,0);try{if(sessionStorage.getItem('zafa-trade-open')){const go=()=>ui.toggle(true);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,0)}}catch{}}
-window.ZafaTrade={draw,onTrade,replayLevels:s=>replay.on?rsim.working(s).map(o=>o.price).filter(pos):[],bridge,paper:sim,say:msg,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>{if(!PANE)ui.toggle(on)}};
+window.ZafaTrade={draw,onTrade,levels(){const s=sym(),p=acc.position(s);return [p.qty?p.avg:null,...acc.orders(s).flatMap(o=>[o.price,o.sl,o.tp])].filter(pos)},replayLevels:s=>replay.on?rsim.working(s).map(o=>o.price).filter(pos):[],bridge,paper:sim,say:msg,get _chart(){return {anchor:{...ticket.anchor},hits:ticket.hits.map(h=>({id:h.id,y:h.y,x0:h.x0,x1:h.x1,price:h.price,off:h.off}))}},journal:()=>journal.open(),watchlist:on=>watchToggle(on),hit:(x,y)=>!!hitAt(x,y),get account(){return acc.kind},get isOpen(){return ui.open},open:on=>{if(!PANE)ui.toggle(on)}};
 })();
