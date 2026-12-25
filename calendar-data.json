@@ -1,4 +1,4 @@
-{"version":1,"sources":{"BLS":{"checked":"2026-12-24T14:01Z"},"BEA":{"checked":"2026-12-24T14:01Z"},"Fed":{"checked":"2026-12-24T14:01Z"}},"events":[
+{"version":1,"sources":{"BLS":{"checked":"2026-12-25T17:16Z"},"BEA":{"checked":"2026-12-25T17:16Z"},"Fed":{"checked":"2026-12-25T17:16Z"}},"events":[
 {"d":"2026-11-10","t":"2026-11-10T13:30Z","k":"cpi","p":"October 2026","s":"BLS"},
 {"d":"2026-11-13","t":"2026-11-13T13:30Z","k":"ppi","p":"October 2026","s":"BLS"},
 {"d":"2026-11-18","t":"2026-11-18T19:00Z","k":"minutes","p":"October 27-28","s":"Fed"},
