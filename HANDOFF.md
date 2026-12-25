@@ -23,6 +23,12 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ## State on 2026-12-21
 
+### Heatmap: same look at every zoom (2026-12-26)
+- Owner's ask: "La zoom in se vede cumva, la zoom out altfel". The colours were scaled by what was on screen, so one wall of 250 BTC made the rest nearly black when zoomed out.
+- Now the automatic scale comes from the last 15 minutes of the whole book (`usualSize` in `flow-render.js`, `heatUsual` in `terminal.js`), without the largest tenth, so a wall keeps its colour at any zoom and only walls go to white. A maximum typed by hand still wins. When the row size changes (finer book), the scale follows the rows.
+- Circles are scaled by the large orders of the last 30 minutes (`heatFullSize`), not by those on screen, and are a little smaller.
+- The empty stripe between the recording and the live book was the unfinished minute: `zafa-book` now writes it every 10 s, and the page asks again after 12 s instead of about 66.
+
 ### Heatmap history (2026-12-26)
 - Owner's ask: does the heatmap have history. Worker `zafa-book` (`server/book/`) records BTC and ETH all day since 2026-12-25 22:44 UTC; nothing exists from before. Hyperliquid's support allowed storing and showing its data (ticket of 2026-12-25).
 - The page loads it hour by hour when the heatmap is open: the last 15 minutes at the start, older hours as the view moves back, at most a day (hours older than three are thinned to one sample per 30 s). Kept on the server for 21 days.
