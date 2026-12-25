@@ -26,6 +26,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Rithmic logos and notices (required while connected or showing Rithmic data) | `rithmic-brand.js`, `brand/` (Rithmic's own artwork, never redraw) |
 | ZAFA logo (master file; where it is drawn: `HANDOFF.md`, "Logo") | `brand/zafa-logo.svg` |
 | Classic indicators (moving averages, Bollinger, RSI, MACD, ATR), the panes for them, open interest and funding, and bars of any size built from smaller candles | `studies.js` (formulas, tested), called from the `study*`, `oi*` and `fund*` functions in `terminal.js` |
+| Order book in 3D (cube button): surface maths (tested in `scripts/depth3d-tests.mjs`) and its window | `depth3d.js`, samples from `book3d` in `terminal.js` |
 | Another timeframe (+), picture and link of the chart (`#go=market,minutes,indicators`, opened by `palette.js`) | `chart-tools.js` |
 | Market menu in the platform header: search, favourites, live prices (it replaced the Watchlist) | `market-menu.js`, `market-menu.css` |
 | Quick command, Ctrl+K (site and platform) | `palette.js`, `palette.css` |
@@ -40,7 +41,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 
 ## Commands (run from this folder)
 
-- Build and all tests: `node scripts/build.mjs` — must print 24 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Build and all tests: `node scripts/build.mjs` — must print 25 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
 - Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
 - Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
 - Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.
