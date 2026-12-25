@@ -20,6 +20,7 @@ ok(F.bookSteps(0),null,'no price yet');
 // heat scale
 {const L={low:0,high:100};ok(F.heatLevel(0,L),0,'nothing resting');ok(F.heatLevel(100,L),1,'top');ok(F.heatLevel(900,L),1,'above the top');
  assert.ok(F.heatLevel(20,L)<F.heatLevel(60,L)&&F.heatLevel(30,L)<.3,'small size stays dark');n++;ok(F.heatLevel(5,{low:10,high:100}),0,'below the cutoff');
+ const W={low:0,high:300,ref:100};ok([F.heatLevel(100,W),F.heatLevel(300,W),F.heatLevel(900,W)],[.75,1,1],'own colour at the usual large size, white for walls');ok(F.usualSize([10,10,10,10,10,10,10,10,10,500]),30,'one wall does not change the scale');ok(F.usualSize([]),0,'no sizes');
  const lut=F.heatLut(1,'#000000');let up=true;const lum=i=>lut[i*3]*.3+lut[i*3+1]*.59+lut[i*3+2]*.11;for(let i=1;i<256;i++)if(lum(i)<lum(i-1)-13)up=false;assert.ok(up,'more size never looks much darker');n++}
 
 // trade circles: sides are never netted, volume is kept, only the largest slices stay

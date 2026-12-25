@@ -27,8 +27,13 @@ function wideBins(bids,asks,step,unit){
 // ---- heat scale: 0 = nothing resting there, 1 = at or above the 99th percentile on screen. Small size stays dark.
 function heatLevel(q,limits){
   if(!(q>0)||q<limits.low)return 0;
+  // with a usual size (ref): the chart's own colour at that size, and only real walls, up to three times larger, go on to white
+  if(limits.ref){const x=(q-limits.low)/Math.max(1e-12,limits.ref-limits.low);return x<1?.75*Math.pow(x,1.25):Math.min(1,.75+.125*(x-1))}
   return Math.pow(clamp((q-limits.low)/Math.max(1e-12,limits.high-limits.low),0,1),1.25);
 }
+// The size that counts as large: three times the average order size per row, without the largest tenth. It comes from the recent book and
+// not from what is on screen, so the same wall keeps the same colour at any zoom.
+function usualSize(list){const q=list.filter(v=>v>0).sort((a,b)=>a-b);if(!q.length)return 0;const n=Math.max(1,Math.ceil(q.length*.9));let sum=0;for(let i=0;i<n;i++)sum+=q[i];return 3*sum/n}
 const lutCache=new Map();
 function heatLut(opacity,bg){
   const key=opacity+'|'+bg;let lut=lutCache.get(key);if(lut)return lut;
@@ -114,9 +119,9 @@ function autoMinimum(list,most,whole){
 function drawOrders(ctx,o){
   const {list,min,tx,Y,right,top,bottom,up,down,label}=o,big=[];let max=0;
   for(const g of list){if(g.q<min)continue;const x=tx(g.start),y=Y(g.p);if(x<-24||x>right+24||y<top-24||y>bottom+24)continue;max=Math.max(max,g.q);big.push({g,x,y})}
-  big.sort((a,b)=>b.g.q-a.g.q);const shown=big.slice(0,500),R=o.radius||24,few=shown.length<=60;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  if(o.full>0)max=o.full;big.sort((a,b)=>b.g.q-a.g.q);const shown=big.slice(0,500),R=o.radius||24,few=shown.length<=60;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
   for(const v of shown){const c=rgb(v.g.side==='buy'?up:down),text=label(v.g.q);let r=clamp(R*Math.sqrt(v.g.q/max),3,R);ctx.font='700 '+(r>=17?12:10)+'px '+MONO;const need=ctx.measureText(text).width/2+3;if(few&&need<=13)r=Math.max(r,need);v.r=r;
-    ctx.beginPath();ctx.arc(v.x,v.y,r,0,7);ctx.fillStyle=rgba(c,.93);ctx.fill();ctx.strokeStyle='rgba(5,7,14,.95)';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.beginPath();ctx.arc(v.x,v.y,r,0,7);ctx.fillStyle=rgba(c,.88);ctx.fill();ctx.strokeStyle='rgba(5,7,14,.95)';ctx.lineWidth=1.5;ctx.stroke();
     if(r>=need-.5){ctx.fillStyle=c[0]*.3+c[1]*.59+c[2]*.11>105?'#070A12':'#FFFFFF';ctx.fillText(text,v.x,v.y+.5)}}
   ctx.restore();return shown;
 }
@@ -207,6 +212,6 @@ function drawCard(ctx,o){
   ctx.fillStyle='rgba(9,13,26,.95)';ctx.strokeStyle='rgba(148,163,184,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(xx+.5,yy+.5,w,h,6);ctx.fill();ctx.stroke();ctx.textBaseline='middle';
   lines.forEach(([k,v,c],i)=>{const ly=yy+15+i*17;ctx.textAlign='left';ctx.fillStyle='#8D97B2';ctx.fillText(k,xx+10,ly);ctx.textAlign='right';ctx.fillStyle=c||'#EEF1F8';ctx.fillText(v,xx+w-10,ly)});ctx.restore();
 }
-const api={bookSteps,barScale,tiny,wideBins,heatLevel,heatLut,heatAt,tradeDots,footColumn,drawHeat,drawTrades,sideLut,orders,niceSize,autoMinimum,drawOrders,tradedRows,drawTraded,drawCross,drawBook,drawLegend,drawFootprint,drawStrip,drawCard};
+const api={usualSize,bookSteps,barScale,tiny,wideBins,heatLevel,heatLut,heatAt,tradeDots,footColumn,drawHeat,drawTrades,sideLut,orders,niceSize,autoMinimum,drawOrders,tradedRows,drawTraded,drawCross,drawBook,drawLegend,drawFootprint,drawStrip,drawCard};
 if(typeof window!=='undefined')window.ZafaFlowRender=api;if(typeof globalThis!=='undefined')globalThis.ZafaFlowRender=api;
 })();

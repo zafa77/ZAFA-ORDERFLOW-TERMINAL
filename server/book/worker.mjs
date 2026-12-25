@@ -1,6 +1,6 @@
 // zafa-book: records the public Hyperliquid order book and big trades of BTC and ETH, minute by minute, for the past of the heatmap. See README.md.
 export const COINS={btc:'BTC',eth:'ETH'};
-const MIN=60000,HOUR=3600000,EVERY=5000,KEEP=21*86400000,MOST=20;
+const MIN=60000,HOUR=3600000,EVERY=5000,PART=10000,KEEP=21*86400000,MOST=20;
 
 // Same rule as bookSteps in flow-render.js: the wide book is one price figure coarser than the finest one.
 export function wideStep(price){const e=Math.floor(Math.log10(price)+1e-9),figures=price<1e5?4:5;return {figures,step:Number((10**(e+1-figures)).toPrecision(6))}}
@@ -25,14 +25,17 @@ export async function record(env,key,start,{open=connect,now=Date.now,sleep=ms=>
     const lost=()=>{if(ws===s){ws=null;if(now()<end)drops++}};s.addEventListener('close',lost);s.addEventListener('error',lost);s.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin}}));ws=s;ready||=now()};
   // connect a few seconds early: what comes before the minute only costs processor time
   if(now()<start-7000)await sleep(start-7000-now());
-  let next=start-3000;while(now()<end+1500){
+  const save=async whole=>{const traded=new Map();for(const t of trades){const i=Math.floor(t.p/wide.step+1e-8),v=traded.get(i)||{buy:0,sell:0};v[t.side]+=t.q;traded.set(i,v)}
+    await env.DB.prepare('INSERT OR REPLACE INTO book(c,m,whole,d) VALUES(?,?,?,?)').bind(key,start,whole,encode({step:wide.step,samples,orders:bigOrders(trades,start),traded})).run()};
+  // the unfinished minute is written every 10 s too (whole = 0), so that a page opened now misses only a few seconds
+  let next=start-3000,part=start+PART;while(now()<end+1500){
     if(!ws)try{await dial();if(!price)ask()}catch{ws=null;await sleep(1500);continue}
     const t=now();if(t>=next&&t<end){try{ask()}catch{ws=null;continue}next=t<start?start+150:start+150+(Math.floor((t-start-150)/EVERY)+1)*EVERY}
+    if(t>=part&&t<end-3000&&samples.length){part+=PART;try{await save(0)}catch{}}
     await sleep(Math.max(50,Math.min(EVERY,(next<end?next:end+1500)-now())))}
   try{const s=ws;ws=null;s?.close(1000)}catch{}
   if(!wide||!samples.length&&!trades.length)return null;
-  const whole=ready<=start&&!drops&&samples.length>=11?1:0,traded=new Map();for(const t of trades){const i=Math.floor(t.p/wide.step+1e-8),v=traded.get(i)||{buy:0,sell:0};v[t.side]+=t.q;traded.set(i,v)}
-  await env.DB.prepare('INSERT OR REPLACE INTO book(c,m,whole,d) VALUES(?,?,?,?)').bind(key,start,whole,encode({step:wide.step,samples,orders:bigOrders(trades,start),traded})).run();
+  const whole=ready<=start&&!drops&&samples.length>=11?1:0;await save(whole);
   return {samples:samples.length,trades:trades.length,whole}}
 async function connect(){const r=await fetch('https://api.hyperliquid.xyz/ws',{headers:{Upgrade:'websocket'}});if(!r.webSocket)throw Error('no socket '+r.status);r.webSocket.accept();return r.webSocket}
 
@@ -49,4 +52,4 @@ export default {
     // the cache key drops the query, so that nobody can force a new read
     const key=new Request(u.origin+u.pathname),hit=await caches.default.match(key);if(hit)return hit;
     let rows;try{rows=(await env.DB.prepare("SELECT m||'|'||whole||'|'||d x FROM book WHERE c=? AND m>=? AND m<? ORDER BY m").bind(h[1],from,from+HOUR).all()).results}catch{return text('Unavailable','no-store',503)}
-    const res=text(rows.map(r=>r.x).join('\n'),from+HOUR+180000<now?'public, max-age=86400':'public, max-age=15');ctx.waitUntil(caches.default.put(key,res.clone()));return res}};
+    const res=text(rows.map(r=>r.x).join('\n'),from+HOUR+180000<now?'public, max-age=86400':'public, max-age=5');ctx.waitUntil(caches.default.put(key,res.clone()));return res}};
