@@ -23,6 +23,15 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ## State on 2026-12-21
 
+### Heatmap with big trades (2026-12-26)
+- Owner's ask: a heatmap "of this kind" (Senzoukria screenshots). Own design and colours; nothing copied.
+- Colours: resting buy orders and resting sell orders in the chart's own two colours (`sideLut`), small size almost black, walls bright. Settings > Colours brings back the single scale. The "How it works" page still draws the single scale.
+- Circles are whole orders, not time slices: on Hyperliquid all trades of one exchange transaction (`h`, from the trade's `hash`) are one circle. Checked on the live feed: each such group had one time and one taker. Where there is no transaction id (Rithmic, past trades from our recorder) same-side trades within 100 ms are joined and the card says "estimate".
+- Smallest size: the chip at the bottom left (minus, automatic or fixed, plus; steps 1-2-5) or Settings > Trade circles. Automatic picks the smallest round size that leaves few circles for the screen width. Saved per market.
+- Column "Traded" beside the book: what traded at each price in the time on screen. Setting to hide it.
+- Tap on a phone (or hover on a PC) shows the card of a circle or of a heat cell.
+- Not possible with this data: single resting orders with their ids (MBO), icebergs or stops proven by order id. The Hyperliquid book gives totals per price, 20 levels a side. The new parts were not checked on real Rithmic data.
+
 ### Two-finger zoom on the chart (2026-12-25)
 - On touch screens, two fingers zoom the main chart: side by side or diagonal changes the candle width (as the mouse wheel does), one above the other changes the price scale. The candle or price between the fingers stays there, and moving both fingers moves the chart. When one finger lifts, the other goes on moving the chart.
 - `pinch*` functions in `terminal.js`. They listen on `#plot` before every other chart listener, so the second finger never reaches a drawing tool, an alert or an order. What the first finger had just started is undone (`pinchUndo`; `ZafaTrade.cancelDrag` drops an order drag without sending a new price).
