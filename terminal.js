@@ -658,8 +658,8 @@ function depthHold(){return isHyper()&&!replaySession?6000:1500}
 let hlPast=null;const heatPast=()=>hlPast&&hlPast.sym===symbol&&isHyper()&&!replaySession?hlPast:null;
 function heatPastWant(left){const H=window.ZafaHeatPast;if(!H?.has(symbol)||!isHyper()||replaySession)return;if(hlPast?.sym!==symbol)hlPast={sym:symbol,hours:new Map(),rows:[],orders:[],traded:[],end:0,rev:0,busy:false,next:0,again:0,tried:'',fails:0,stop:false};
 const x=hlPast,now=Date.now(),cur=Math.floor(now/H.HOUR);if(x.busy||now<x.next)return;const live=Math.max(trades[0]?.t??now,depthHistory.find(s=>s.w)?.t??now);let h=null;
-if(!x.hours.has(cur))h=cur;else if(x.end<live-90000&&now>=x.again){h=x.end?Math.min(cur,Math.floor(x.end/H.HOUR)):cur;if(x.tried===h+'|'+x.end&&h<cur)h++;x.tried=h+'|'+x.end;x.again=now+70000}
-else if(!x.stop)for(let k=cur-1;k>cur-24&&(k+1)*H.HOUR>left-600000;k--)if(!x.hours.has(k)){h=k;break}
+if(!x.hours.has(cur))h=cur;else if(x.end>=live)x.filled=true;if(h===null&&x.end<live-(x.filled?600000:0)&&now>=Math.max(x.again,x.end+66000)){h=x.end?Math.min(cur,Math.floor(x.end/H.HOUR)):cur;if(x.tried===h+'|'+x.end&&h<cur)h++;x.tried=h+'|'+x.end;x.again=now+30000}
+if(h===null&&!x.stop)for(let k=cur-1;k>cur-24&&(k+1)*H.HOUR>left-600000;k--)if(!x.hours.has(k)){h=k;break}
 if(h!==null)void heatPastLoad(x,h,cur)}
 async function heatPastLoad(x,h,cur){const H=window.ZafaHeatPast,thin=h<=cur-3?H.THIN:1;x.busy=true;try{const list=await H.hour(x.sym,h,thin);if(hlPast!==x)return;x.fails=0;if(!list.length&&h<cur-1)x.stop=true;const part={rows:[],orders:[],traded:[]};
 for(const v of list){const k=v.step/TICK,key=i=>Number((i*k).toPrecision(14));for(const s of v.samples)part.rows.push({t:s.t,p:s.p===null?null:s.p/TICK,step:k,hold:H.HOLD+(thin-1)*5000,bins:new Map([...s.bins].map(([i,q])=>[key(i),q]))});for(const o of v.orders)part.orders.push({...o,p:o.p/TICK,low:o.low/TICK,high:o.high/TICK,pq:o.p*o.q/TICK,sure:true});part.traded.push({m:v.m,step:k,rows:[...v.traded].map(([i,q])=>[key(i),q])});x.end=Math.max(x.end,v.m+60000)}
