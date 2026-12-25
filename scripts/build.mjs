@@ -46,6 +46,7 @@ const gbT=spawnSync(process.execPath,[resolve(root,'scripts/game-board-tests.mjs
 const caT=spawnSync(process.execPath,[resolve(root,'scripts/calendar-tests.mjs')],{cwd:root,encoding:'utf8'});if(caT.status!==0)fail('Calendar tests failed: '+caT.stderr);console.log(caT.stdout.trim());
 const bhT=spawnSync(process.execPath,[resolve(root,'scripts/box-history-tests.mjs')],{cwd:root,encoding:'utf8'});if(bhT.status!==0)fail('Range and Renko history tests failed: '+bhT.stderr);console.log(bhT.stdout.trim());
 const hpT=spawnSync(process.execPath,[resolve(root,'scripts/heat-past-tests.mjs')],{cwd:root,encoding:'utf8'});if(hpT.status!==0)fail('Heatmap history tests failed: '+hpT.stderr);console.log(hpT.stdout.trim());
+const lqT=spawnSync(process.execPath,[resolve(root,'scripts/liq-tests.mjs')],{cwd:root,encoding:'utf8'});if(lqT.status!==0)fail('Liquidation map tests failed: '+lqT.stderr);console.log(lqT.stdout.trim());
 const tpT=spawnSync(process.execPath,[resolve(root,'scripts/tape-tests.mjs')],{cwd:root,encoding:'utf8'});if(tpT.status!==0)fail('Past trades tests failed: '+tpT.stderr);console.log(tpT.stdout.trim());
 const fbT=spawnSync(process.execPath,[resolve(root,'scripts/feedback-tests.mjs')],{cwd:root,encoding:'utf8'});if(fbT.status!==0)fail('Community messages tests failed: '+fbT.stderr);console.log(fbT.stdout.trim());
 const out=resolve(root,'dist');rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});for(const file of assets)copyFileSync(resolve(root,file),resolve(out,file));

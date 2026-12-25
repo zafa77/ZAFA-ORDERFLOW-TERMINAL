@@ -34,6 +34,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Community messages (`community.html`) | `community.js` (page), `server/feedback/` (Cloudflare Worker `zafa-feedback`, see its README for reading them) |
 | Past trades of XYZ100 (Range, Renko, Tick, Volume, footprint) | `tape.js` (page), `server/tape/` (Cloudflare Worker `zafa-tape`, see its README), `scripts/update-tape.py` (daily import) |
 | Past of the heatmap on BTC and ETH (book every 5 s, 20 largest orders a minute) | `heat-past.js` (reader), `heatPast*` in `terminal.js`, `server/book/` (Cloudflare Worker `zafa-book`, see its README) |
+| Liquidations, stops and targets of followed Hyperliquid traders, BTC and ETH | `server/liq/` (Cloudflare Worker `zafa-liq`, started by the cron of `zafa-book`, see its README), `scripts/update-liq.py` (list of traders, four times a day) |
 | Game leaderboard on the home page | `game-board.js` (page), `server/game/` (Cloudflare Worker `zafa-game`, see its README) |
 | Terms, questions and answers, privacy: each must match what works today, EN and RO | `terms.html`, `faq.html`, `privacy.html` |
 | Economic calendar (`calendar.html`) | `calendar.js` shows `calendar-data.json`; `scripts/update-calendar.mjs` + `scripts/calendar-sources.mjs` refresh it daily through `.github/workflows/update-calendar.yml` |
@@ -42,7 +43,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 
 ## Commands (run from this folder)
 
-- Build and all tests: `node scripts/build.mjs` — must print 26 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
+- Build and all tests: `node scripts/build.mjs` — must print 27 "passed" suites. Only the assets listed in it go to `dist/` and Pages.
 - Demo bridge with simulated Rithmic: `node scripts/bridge-demo.mjs 8779` (run in background, stop it after testing). Login: any user, password `good-pass`.
 - Real bridge (user's PC only): `node bridge/zafa-bridge.mjs --kit "<kit>\proto" --approved --gateway wss://rprotocol.rithmic.com:443 --log live-session.jsonl` on port 8770 (conformance passed as `anza:ZAFA Terminal`). Never start a second copy; a restart changes the token, so the user must press Ctrl+F5 and log in again.
 - Conformance log: `node scripts/conformance-check.mjs --since 2026-12-10T19`.

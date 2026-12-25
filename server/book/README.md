@@ -9,6 +9,7 @@ Past of the heatmap for BTC and ETH in the terminal (`heat-past.js`). Hyperliqui
 | `schema.sql` | The only table. Rows older than 21 days are deleted |
 
 - A minute holds: the wide book every 5 s (20 levels a side; BTC below 100,000: rows of 10 USDC, ETH: 1 USDC), the 20 largest orders (trades joined by exchange transaction), and what was bought and sold per price row. Format: `encode` in `worker.mjs`, read by `heat-past.js`; `scripts/heat-past-tests.mjs` checks both. About 3 KB a minute, 200 MB for 21 days and two markets.
+- The cron also starts `zafa-liq` (binding `LIQ`), because the free plan has no cron left. If that fails, the recording goes on.
 - The unfinished minute is written every 10 s as well, so a page opened now misses only a few seconds.
 - `whole` = 0: the minute is unfinished, or the connection dropped or started late. The page leaves holes longer than 11 s empty.
 
