@@ -26,4 +26,12 @@ assert.equal(out,['5000,5000,19,20,50000,100,9,10,1','2250,9,,,,,','2400,,,9,,,'
 // a new list counts only when all its parts were read
 const part=(v,i,n)=>({k:'p',v,i,n,t:v,users:1,m:'100,50000,50,1600',d:'BTC,1,45000'});assert.equal(W.newest([part(1,0,2),part(1,1,2),part(2,0,2)],'p')[0].v,1);assert.equal(W.newest([part(1,0,2),part(1,1,2),part(2,0,1)],'p')[0].v,2);assert.deepEqual(W.newest([],'p'),[]);
 assert.equal((await W.default.fetch(new Request('https://zafaterminal.com/api/liq/sol'),env,{})).status,404);assert.equal((await W.default.fetch(new Request('https://zafaterminal.com/run/5'),env,{})).status,404);
+// the page's side
+const L=createRequire(import.meta.url)('../liq-map.js'),d=L.decode(out);assert.deepEqual([d.step,d.mark,d.oi,d.stops,d.rows.length],[20,50000,100,1,4]);assert.equal(L.decode(''),null);assert.equal(L.decode('<html>'),null);
+assert.equal(Math.round(L.seen(d)*1000),95);assert.deepEqual([.5,1,2,3,7,30].map(n=>L.rowFactor(1,n)),[1,1,2,5,10,50]);
+const liq=L.group(d,5,'liq'),st=L.group(d,5,'stops');assert.deepEqual(liq.map(g=>[g.low,g.high,g.a,g.b]),[[45000,45100,9,0],[55000,55100,0,10]]);assert.deepEqual(st.map(g=>[g.low,g.a,g.b,g.v[2],g.v[3]]),[[48000,9,0,9,0],[52000,10,0,0,10]]);
+assert.equal(L.full(liq,50000),10);assert.equal(L.full(liq,100000),0,'far from the price does not set the scale');
+const b=L.beyond(liq,49000,51000,50000);assert.deepEqual([b.up.low,b.down.low],[55000,45000]);assert.deepEqual(L.beyond(liq,40000,60000,50000),{up:null,down:null});
+const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?s=>({width:s.length*5}):()=>{},set:(t,k,v)=>(t[k]=v,true)});
+const hits=L.draw(ctx,{rows:liq,full:10,y:p=>(60000-p)/20,top:0,bottom:1000,right:300,width:100,colors:['red','green'],label:String,font:'mono'});assert.deepEqual(hits.map(h=>[h.liq.k,h.x]),[[450,300-Math.sqrt(.9)*100],[550,200]]);
 console.log('Liquidations and stops map (server, format) tests passed');

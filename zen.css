@@ -344,6 +344,11 @@ body.zen #depth3d .d3-group button{padding:6px 10px;font-size:12px}body.zen #dep
 #depth3d .d3-read{position:absolute;left:10px;top:8px;right:10px;pointer-events:none;font:600 12px "JetBrains Mono",ui-monospace,monospace;color:var(--z-text)}#depth3d .note{margin:8px 0 0}
 
 /* smallest trade drawn as a circle on the heatmap: less, automatic or fixed, more */
+#liqChip{position:absolute;left:8px;z-index:3;display:flex;height:24px;background:rgba(8,12,24,.9);border:1px solid var(--z-line);border-radius:7px;overflow:hidden}
+#liqChip[hidden]{display:none}
+body.zen #liqChip button{all:unset;box-sizing:border-box;cursor:pointer;padding:0 10px;text-align:center;color:var(--z-muted,#8f9db3);font:600 11px "JetBrains Mono",Consolas,ui-monospace,monospace;white-space:nowrap}
+body.zen #liqChip button[aria-pressed=true]{background:rgba(148,163,184,.2);color:var(--z-text)}body.zen #liqChip button:focus-visible{outline:2px solid var(--z-up);outline-offset:-2px}
+@media (max-width:700px),(max-width:1000px) and (pointer:coarse){#liqChip{height:36px;border-radius:10px}body.zen #liqChip button{padding:0 13px;font-size:12px}}
 #heatSize{position:absolute;left:8px;z-index:3;display:flex;align-items:stretch;height:24px;background:rgba(8,12,24,.9);border:1px solid var(--z-line);border-radius:7px;overflow:hidden}
 #heatSize[hidden]{display:none}
 body.zen #heatSize button{all:unset;box-sizing:border-box;cursor:pointer;min-width:26px;padding:0 6px;text-align:center;color:var(--z-text);font:600 11px "JetBrains Mono",Consolas,ui-monospace,monospace;white-space:nowrap}

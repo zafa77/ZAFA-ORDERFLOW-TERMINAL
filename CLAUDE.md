@@ -34,7 +34,7 @@ Static order-flow trading terminal (https://zafaterminal.com on Cloudflare Pages
 | Community messages (`community.html`) | `community.js` (page), `server/feedback/` (Cloudflare Worker `zafa-feedback`, see its README for reading them) |
 | Past trades of XYZ100 (Range, Renko, Tick, Volume, footprint) | `tape.js` (page), `server/tape/` (Cloudflare Worker `zafa-tape`, see its README), `scripts/update-tape.py` (daily import) |
 | Past of the heatmap on BTC and ETH (book every 5 s, 20 largest orders a minute) | `heat-past.js` (reader), `heatPast*` in `terminal.js`, `server/book/` (Cloudflare Worker `zafa-book`, see its README) |
-| Liquidations, stops and targets of followed Hyperliquid traders, BTC and ETH | `server/liq/` (Cloudflare Worker `zafa-liq`, started by the cron of `zafa-book`, see its README), `scripts/update-liq.py` (list of traders, four times a day) |
+| Liquidations, stops and targets of followed Hyperliquid traders, BTC and ETH | `liq-map.js` (reader and drawing), `liq*` functions in `terminal.js`, `server/liq/` (Cloudflare Worker `zafa-liq`, started by the cron of `zafa-book`, see its README), `scripts/update-liq.py` (list of traders, four times a day) |
 | Game leaderboard on the home page | `game-board.js` (page), `server/game/` (Cloudflare Worker `zafa-game`, see its README) |
 | Terms, questions and answers, privacy: each must match what works today, EN and RO | `terms.html`, `faq.html`, `privacy.html` |
 | Economic calendar (`calendar.html`) | `calendar.js` shows `calendar-data.json`; `scripts/update-calendar.mjs` + `scripts/calendar-sources.mjs` refresh it daily through `.github/workflows/update-calendar.yml` |
