@@ -17,11 +17,17 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 25 "passed" suites before any push.
+- `node scripts/build.mjs` must print 26 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Heatmap history (2026-12-26)
+- Owner's ask: does the heatmap have history. Worker `zafa-book` (`server/book/`) records BTC and ETH all day since 2026-12-25 22:44 UTC; nothing exists from before. Hyperliquid's support allowed storing and showing its data (ticket of 2026-12-25).
+- The page loads it hour by hour when the heatmap is open: the last 15 minutes at the start, older hours as the view moves back, at most a day (hours older than three are thinned to one sample per 30 s). Kept on the server for 21 days.
+- The past has the wide book only, one sample every 5 s, and the 20 largest orders of each minute, so a smaller minimum size than those shows fewer circles in the past than live. Zoomed in to the finest book, only what this browser recorded is drawn.
+- Free plan: the account now uses all 5 cron triggers it allows.
 
 ### Heatmap with big trades (2026-12-26)
 - Owner's ask: a heatmap "of this kind" (Senzoukria screenshots). Own design and colours; nothing copied.
