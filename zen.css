@@ -252,7 +252,7 @@ body.zen.zen-ready>main{animation:zen-veil-in .5s cubic-bezier(.16,1,.3,1) both}
 html.zen-light{filter:invert(1) hue-rotate(180deg);background:#000}
 /* a modal window sits above the page filter (top layer), so it is inverted itself */
 html.zen-light dialog:modal{filter:invert(1) hue-rotate(180deg);box-shadow:none!important}
-html.zen-light #chart,html.zen-light #shareDialog canvas,html.zen-light img,html.zen-light video,html.zen-light iframe,html.zen-light #zenTheme .zen-sw,html.zen-light #zenTheme .zen-bgsw,html.zen-light #zenTheme [data-pair]{filter:invert(1) hue-rotate(180deg)}
+html.zen-light #chart,html.zen-light #shareDialog canvas,html.zen-light #depth3d canvas,html.zen-light img,html.zen-light video,html.zen-light iframe,html.zen-light #zenTheme .zen-sw,html.zen-light #zenTheme .zen-bgsw,html.zen-light #zenTheme [data-pair]{filter:invert(1) hue-rotate(180deg)}
 /* the data status row under the chart (trades buffered, history, Load older...) is hidden unless switched on in Chart Appearance;
    it still appears by itself when loading candles failed and Retry is offered. Older candles load when the chart is dragged to its start. */
 body.zen:not(.show-status) .mainchart .replay:not(:has(#historyRetry:not([hidden]))){display:none!important}
@@ -336,3 +336,9 @@ body.zen dialog.zt-conn[open]{animation:zen-modal var(--t-modal) var(--t-ease) b
 .ct-window .ct-row input{width:86px}.ct-window .ct-main{background:var(--z-accent,#ff6a4d)!important;color:#0f121b!important;border-color:transparent!important;font-weight:700}
 .ct-window .ct-list{display:flex;flex-wrap:wrap;gap:6px}.ct-window .ct-chip{display:inline-flex;gap:2px}
 #shareDialog{width:min(560px,calc(100vw - 16px))}#shareDialog canvas{display:block;width:100%;height:auto;max-height:46vh;object-fit:contain;border-radius:8px}#shareDialog .window-body>input{width:100%!important;max-width:none!important;box-sizing:border-box}
+/* Order book in 3D (depth3d.js) */
+#depth3d{width:min(900px,calc(100vw - 16px))}#depth3d .d3-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}#depth3d .d3-group{display:inline-flex;gap:4px}
+body.zen #depth3d .d3-group button{padding:6px 10px;font-size:12px}body.zen #depth3d .d3-group button[aria-pressed=true]{background:var(--z-accent)!important;color:#0f121b;border-color:transparent}
+#depth3d .d3-stage{position:relative;height:min(54vh,500px);border-radius:12px;overflow:hidden}#depth3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}#depth3d canvas:active{cursor:grabbing}#depth3d canvas:focus-visible{outline:2px solid var(--z-accent);outline-offset:-2px}
+@media (max-width:760px){#depth3d .d3-stage{height:min(42vh,380px)}}
+#depth3d .d3-read{position:absolute;left:10px;top:8px;right:10px;pointer-events:none;font:600 12px "JetBrains Mono",ui-monospace,monospace;color:var(--z-text)}#depth3d .note{margin:8px 0 0}

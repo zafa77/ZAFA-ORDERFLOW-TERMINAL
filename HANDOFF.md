@@ -17,11 +17,17 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 24 "passed" suites before any push.
+- `node scripts/build.mjs` must print 25 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Order book in 3D (2026-12-25)
+- Cube button in the chart toolbar, or Ctrl+K "3d". Price across, time into the distance, resting size as height; buy orders teal, sell orders red, traded price as a line. `depth3d.js`: `build`, `camera` and `order` are pure and tested, the rest is the window. No library: a painter's drawing on a 2D canvas.
+- Data is `ZafaTerminal.book3d({minutes, wide})`, the same samples as the heatmap (up to 30 minutes, only what this browser recorded). "Wide" uses the wide Hyperliquid book (20 levels a side, coarser step). While the window is open the book is read every second, as for the heatmap.
+- Prices the book did not reach are left out, not drawn as zero. Heights stop at the 99th percentile, so one huge order does not flatten the rest ("+" on the height label).
+- `build` takes any `{ms, step, last, slices}`, so an options surface can reuse it once a source allows public display (none does without written consent as of today).
 
 ### Chart basics (2026-12-25)
 - New indicators in the catalog: moving averages (three, EMA or SMA), Bollinger, RSI, MACD, ATR, open interest, funding. Formulas in `studies.js`. All panes together take at most half of the chart.
