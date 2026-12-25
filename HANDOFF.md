@@ -23,6 +23,11 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ## State on 2026-12-21
 
+### Two-finger zoom on the chart (2026-12-25)
+- On touch screens, two fingers zoom the main chart: side by side or diagonal changes the candle width (as the mouse wheel does), one above the other changes the price scale. The candle or price between the fingers stays there, and moving both fingers moves the chart. When one finger lifts, the other goes on moving the chart.
+- `pinch*` functions in `terminal.js`. They listen on `#plot` before every other chart listener, so the second finger never reaches a drawing tool, an alert or an order. What the first finger had just started is undone (`pinchUndo`; `ZafaTrade.cancelDrag` drops an order drag without sending a new price).
+- Check: `node scripts/pinch-qa.mjs` (phone screen in Chromium, invented prices). Not tried on a real iPhone from here.
+
 ### Order book in 3D (2026-12-25)
 - Cube button in the chart toolbar, or Ctrl+K "3d". Price across, time into the distance, resting size as height; buy orders teal, sell orders red, traded price as a line. `depth3d.js`: `build`, `camera` and `order` are pure and tested, the rest is the window. No library: a painter's drawing on a 2D canvas.
 - Data is `ZafaTerminal.book3d({minutes, wide})`, the same samples as the heatmap (up to 30 minutes, only what this browser recorded). "Wide" uses the wide Hyperliquid book (20 levels a side, coarser step). While the window is open the book is read every second, as for the heatmap.
