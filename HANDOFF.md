@@ -17,11 +17,16 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 - Talk to the owner in Romanian, short and plain.
 - The PC is off: do not try to reach port 8770, the Rithmic kit or any local path. Browser checks, if any browser tool exists, go to the public Pages URL.
 - Branches: `redesign-zen` holds the work; `main` is what Cloudflare Pages and GitHub Pages publish. After a change: commit on `redesign-zen`, fast-forward `main`, push both. Never force-push.
-- `node scripts/build.mjs` must print 24 "passed" suites before any push.
+- `node scripts/build.mjs` must print 25 "passed" suites before any push.
 - Bump `?v=` in every HTML page that loads a changed JS/CSS file.
 - `terminal.js` and the trade files are minified one-liners: small exact replacements that assert one match; no `//` comments inside them.
 
 ## State on 2026-12-21
+
+### Options and GEX page, demo (2026-12-25)
+- `options.html`: GEX per strike beside the price on one scale, call wall, put wall, gamma flip, option chain, large trades; QQQ and SPY, 0DTE and later. All figures come from `demo()` in `options-core.js` and the page says so. Linked from the footer and Ctrl+K, not from the main menu.
+- `options-core.js` is source-neutral: a real source only has to produce its chain format (comment at the top). Gamma is computed here from each contract's IV; calls plus, puts minus. Open interest is daily, so the page can also weigh by today's volume.
+- No provider is connected. Each user would bring an own data subscription, only after that provider agrees in writing. The page names no provider until then; its policy blocks all connections (`connect-src 'none'`).
 
 ### Chart basics (2026-12-25)
 - New indicators in the catalog: moving averages (three, EMA or SMA), Bollinger, RSI, MACD, ATR, open interest, funding. Formulas in `studies.js`. All panes together take at most half of the chart.
