@@ -42,7 +42,9 @@ async function connect(){const r=await fetch('https://api.hyperliquid.xyz/ws',{h
 const text=(body,cache,status=200)=>new Response(body,{status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':cache,'X-Content-Type-Options':'nosniff','Access-Control-Allow-Origin':'*'}});
 export default {
   // each market runs in its own call of this Worker (binding SELF), with its own processor allowance
-  async scheduled(event,env){const start=Math.floor(event.scheduledTime/MIN)*MIN+MIN;await Promise.all(Object.keys(COINS).map(k=>env.SELF.fetch('https://self/record/'+k+'/'+start).then(r=>r.text())));
+  async scheduled(event,env){const start=Math.floor(event.scheduledTime/MIN)*MIN+MIN,calls=Object.keys(COINS).map(k=>env.SELF.fetch('https://self/record/'+k+'/'+start).then(r=>r.text()));
+    // the free plan has no cron left for zafa-liq (server/liq), so this one starts it too; its failure must not touch the recording
+    if(env.LIQ)calls.push(env.LIQ.fetch('https://self/run/'+start/MIN).then(r=>r.text()).catch(()=>''));await Promise.all(calls);
     if(start%HOUR===20*MIN)await env.DB.prepare('DELETE FROM book WHERE c IN (?,?) AND m<?').bind(...Object.keys(COINS),start-KEEP).run()},
   async fetch(request,env,ctx){const u=new URL(request.url),now=Date.now();if(request.method!=='GET')return text('GET only','no-store',405);
     // only the binding reaches this host name; the public route is zafaterminal.com/api/book/*
