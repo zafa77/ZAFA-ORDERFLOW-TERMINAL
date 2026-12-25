@@ -23,6 +23,12 @@ Public pages work on Paper with live Hyperliquid data (BTC, ETH, SOL, XYZ100, SP
 
 ## State on 2026-12-21
 
+### Liquidations and stops map (2026-12-26)
+- Owner's choice on a card: a map of where Hyperliquid traders get liquidated and where their SL and TP wait, BTC and ETH. Indicator "Liquidations & Stops" (`liq`), over candles or the heatmap, with a switch on the chart: Liquidations or SL / TP.
+- Data: `server/liq/README.md`. Only the largest traders are followed, so the chart always says which share of the open interest is seen. Only sums per price leave the server.
+- Bars start at the right edge; the longest is the largest row within 30% of the price, on screen or not. Below the price longs are sold, above it shorts are bought back. ▲ ▼ show the largest level outside the view; a click or tap zooms out to it.
+- Live only: no history and nothing in replay.
+
 ### Heatmap: same look at every zoom (2026-12-26)
 - Owner's ask: "La zoom in se vede cumva, la zoom out altfel". The colours were scaled by what was on screen, so one wall of 250 BTC made the rest nearly black when zoomed out.
 - Now the automatic scale comes from the last 15 minutes of the whole book (`usualSize` in `flow-render.js`, `heatUsual` in `terminal.js`), without the largest tenth, so a wall keeps its colour at any zoom and only walls go to white. A maximum typed by hand still wins. When the row size changes (finer book), the scale follows the rows.
