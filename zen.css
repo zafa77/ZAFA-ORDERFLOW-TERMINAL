@@ -342,3 +342,11 @@ body.zen #depth3d .d3-group button{padding:6px 10px;font-size:12px}body.zen #dep
 #depth3d .d3-stage{position:relative;height:min(54vh,500px);border-radius:12px;overflow:hidden}#depth3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}#depth3d canvas:active{cursor:grabbing}#depth3d canvas:focus-visible{outline:2px solid var(--z-accent);outline-offset:-2px}
 @media (max-width:760px){#depth3d .d3-stage{height:min(42vh,380px)}}
 #depth3d .d3-read{position:absolute;left:10px;top:8px;right:10px;pointer-events:none;font:600 12px "JetBrains Mono",ui-monospace,monospace;color:var(--z-text)}#depth3d .note{margin:8px 0 0}
+
+/* smallest trade drawn as a circle on the heatmap: less, automatic or fixed, more */
+#heatSize{position:absolute;left:8px;z-index:3;display:flex;align-items:stretch;height:24px;background:rgba(8,12,24,.9);border:1px solid var(--z-line);border-radius:7px;overflow:hidden}
+#heatSize[hidden]{display:none}
+body.zen #heatSize button{all:unset;box-sizing:border-box;cursor:pointer;min-width:26px;padding:0 6px;text-align:center;color:var(--z-text);font:600 11px "JetBrains Mono",Consolas,ui-monospace,monospace;white-space:nowrap}
+body.zen #heatSize #heatSizeText{border:solid var(--z-line);border-width:0 1px;padding:0 9px}
+body.zen #heatSize button:hover{background:rgba(148,163,184,.16)}body.zen #heatSize button:focus-visible{outline:2px solid var(--z-up);outline-offset:-2px}
+@media (max-width:700px),(max-width:1000px) and (pointer:coarse){#heatSize{height:36px;border-radius:10px}body.zen #heatSize button{min-width:38px;font-size:12px}}
